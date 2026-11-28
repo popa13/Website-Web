@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Séries de Taylor — UQTR</title>
+<meta name="description" content="Séries de Taylor : les polynômes de Taylor d’une fonction, le reste et sa majoration de Lagrange, l’intervalle de convergence, pour les développements usuels de la section 4.3 ou pour une fonction au choix.">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="style.css">
+<script>
+  // Intégrée dans une page de mathopo.ca (index.html?embed=1) : sans en-tête, avec la police
+  // et les gris du site (règles « .integre » à la fin de style.css).
+  if (/[?&]embed=1(&|#|$)/.test(location.search)) {
+    document.documentElement.classList.add('integre');
+    var police = document.createElement('link');
+    police.rel = 'stylesheet';
+    police.href = 'https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(police);
+    // Sur un écran étroit, l'application défile comme une page : la page du site
+    // ajuste la hauteur du cadre à celle de l'application.
+    if (window.parent !== window) {
+      var envoyer = function () {
+        parent.postMessage({ type: 'mathopo:hauteur', hauteur: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+      };
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.ResizeObserver) new ResizeObserver(envoyer).observe(document.body);
+        envoyer();
+      });
+      window.addEventListener('load', envoyer);
+    }
+  }
+</script>
+</head>
+<body>
+
+<header class="entete">
+  <img src="logo-uqtr.png" alt="UQTR" class="logo">
+  <div class="titre">
+    <h1 data-i18n="titre">Séries de Taylor</h1>
+    <p class="sous-titre" data-i18n="sousTitre">Polynômes de Taylor, reste et intervalle de convergence : les développements usuels de la section 4.3, ou une fonction au choix.</p>
+  </div>
+  <nav class="actions">
+    <button id="btn-aide" class="btn" type="button" data-i18n="btnAide" data-i18n-title="btnAide" title="Aide (touche ?)">?&nbsp;Aide</button>
+    <button id="btn-panneau" class="btn masque-etroit" type="button" aria-pressed="true" data-i18n="btnPanneau" data-i18n-title="btnPanneau" title="Afficher ou masquer le panneau (touche P)">Panneau</button>
+    <button id="btn-plein-ecran" class="btn" type="button" data-i18n="btnPleinEcran" data-i18n-title="btnPleinEcran" title="Plein écran">⛶<span class="libelle">&nbsp;Plein écran</span></button>
+    <button id="btn-langue" class="btn langue" type="button" title="English version">EN</button>
+  </nav>
+</header>
+
+<main class="principal">
+
+  <!-- ===================== Les graphes ===================== -->
+  <section class="zone-graphe" aria-label="Graphes de la fonction et de ses polynômes de Taylor" data-i18n-aria="zoneGraphe">
+
+    <div class="onglets" role="tablist" aria-label="Ce que l’on étudie" data-i18n-aria="onglets">
+      <button class="onglet" role="tab" type="button" data-mode="polynomes" aria-selected="true" data-i18n-title="ongletPolynomes" title="Les polynômes de Taylor et la fonction (touche 1)">
+        <span class="onglet-nom" data-i18n="nomPolynomes"><span class="long">Polynômes de Taylor</span><span class="court">Polynômes</span></span>
+        <span class="onglet-formule"><span class="m long">P_n(x) \to f(x)</span><span class="m court">P_n \to f</span></span>
+      </button>
+      <button class="onglet" role="tab" type="button" data-mode="reste" aria-selected="false" data-i18n-title="ongletReste" title="Le reste et sa majoration de Lagrange (touche 2)">
+        <span class="onglet-nom" data-i18n="nomReste"><span class="long">Le reste</span><span class="court">Reste</span></span>
+        <span class="onglet-formule"><span class="m long">R_n(x) = f(x) - P_n(x)</span><span class="m court">R_n = f - P_n</span></span>
+      </button>
+      <button class="onglet" role="tab" type="button" data-mode="convergence" aria-selected="false" data-i18n-title="ongletConvergence" title="L’intervalle et le rayon de convergence (touche 3)">
+        <span class="onglet-nom" data-i18n="nomConvergence"><span class="long">Intervalle de convergence</span><span class="court">Convergence</span></span>
+        <span class="onglet-formule"><span class="m long">|x - c| &lt; R</span><span class="m court">|x - c| &lt; R</span></span>
+      </button>
+    </div>
+
+    <div class="graphe-conteneur courbes" id="conteneur-courbes">
+      <svg id="graphe-courbes" class="graphe" role="img" aria-label="La fonction et ses polynômes de Taylor" data-i18n-aria="grapheCourbes"></svg>
+      <div id="etiq-courbes" class="etiquettes" aria-hidden="true"></div>
+      <div class="titre-graphe" id="titre-courbes"></div>
+      <div class="legende" id="legende-courbes" aria-hidden="true"></div>
+    </div>
+
+    <div class="graphe-conteneur suite" id="conteneur-suite">
+      <svg id="graphe-suite" class="graphe" role="img" aria-label="La suite qui décide" data-i18n-aria="grapheSuite"></svg>
+      <div id="etiq-suite" class="etiquettes" aria-hidden="true"></div>
+      <div class="titre-graphe" id="titre-suite"></div>
+    </div>
+
+    <div class="commande" id="commande">
+      <label for="curseur-n" class="math-libelle" id="libelle-n" data-i18n-title="libelleN" title="Degré du polynôme de Taylor (touches ← et →)"><i>n</i> =</label>
+      <input id="curseur-n" type="range" min="0" max="40" step="1" value="3">
+      <output id="val-n" for="curseur-n">3</output>
+      <div class="groupe-btn">
+        <button id="btn-n-moins" class="btn petit" type="button" data-i18n-title="btnNMoins" title="Un terme de moins (touche ←)">−</button>
+        <button id="btn-n-plus" class="btn petit" type="button" data-i18n-title="btnNPlus" title="Un terme de plus (touche →)">+</button>
+      </div>
+      <button id="btn-additionner" class="btn petit primaire" type="button" data-i18n-title="btnAdditionner" title="Additionner les termes un à un, à partir du premier (Espace)">▶&nbsp;<span data-i18n="additionner">Additionner les termes</span></button>
+    </div>
+
+    <div class="barre-outils">
+      <div class="groupe-btn">
+        <button id="btn-zoom-moins" class="btn" type="button" data-i18n-title="btnZoomMoins" title="Voir plus large (molette)">−</button>
+        <button id="btn-zoom-plus" class="btn" type="button" data-i18n-title="btnZoomPlus" title="Agrandir (molette)">+</button>
+        <button id="btn-recadrer" class="btn" type="button" data-i18n="btnRecadrer" data-i18n-title="btnRecadrer" title="Revenir à la vue de départ (double-clic, touche F)">Recadrer</button>
+      </div>
+      <label class="bascule" data-i18n-title="btnPrecedents" title="Montrer aussi les polynômes de Taylor précédents, comme dans les figures des notes (touche S)">
+        <input id="case-precedents" type="checkbox" checked>
+        <span data-i18n="precedents">Polynômes précédents</span>
+      </label>
+      <label class="bascule" data-i18n-title="btnLog" title="Échelle logarithmique pour le graphe du bas (touche L)">
+        <input id="case-log" type="checkbox">
+        <span data-i18n="echelleLog">Échelle log</span>
+      </label>
+      <div class="groupe-btn droite">
+        <button id="btn-lien" class="btn" type="button" data-i18n="btnLien" data-i18n-title="btnLien" title="Copier l’adresse de cette configuration">🔗&nbsp;Copier le lien</button>
+      </div>
+    </div>
+    <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  </section>
+
+  <!-- ===================== Panneau ===================== -->
+  <aside class="panneau">
+
+    <section class="carte" id="carte-fonction">
+      <h2 data-i18n="carteFonction">La fonction</h2>
+      <label class="champ-terme y" for="champ-fonction">
+        <span class="pastille f" aria-hidden="true"></span>
+        <span class="math-libelle"><i>f</i>(<i>x</i>) =</span>
+        <input id="champ-fonction" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" value="e^x" aria-describedby="apercu-fonction erreur-fonction">
+      </label>
+      <div id="apercu-fonction" class="apercu-terme" aria-live="polite"></div>
+      <p id="erreur-fonction" class="erreur" role="alert" hidden></p>
+
+      <div class="intervalle centre">
+        <label data-i18n-title="libelleC" title="Le centre du développement : un nombre ou une expression comme pi/2 (on peut aussi glisser le point c sur le graphe)">
+          <span class="choix-libelle" data-i18n="libelleCentre">Centre</span>
+          <span class="math-libelle"><i>c</i> =</span>
+          <input id="champ-c" type="text" inputmode="text" spellcheck="false" autocomplete="off" autocapitalize="off" value="0">
+        </label>
+        <button id="btn-c-zero" class="btn petit" type="button" data-i18n="btnCZero" data-i18n-title="btnCZero" title="Revenir à c = 0 (série de Maclaurin)"><i>c</i> = 0</button>
+      </div>
+      <p id="erreur-c" class="erreur" role="alert" hidden></p>
+      <div class="parametre" id="param-m" hidden>
+        <label for="curseur-m" class="math-libelle"><i>m</i> =</label>
+        <input id="curseur-m" type="range" min="-3" max="4" step="0.25" value="0.5">
+        <output id="val-m" for="curseur-m"></output>
+      </div>
+      <p id="note-fonction" class="indice" hidden></p>
+
+      <div id="exemples"></div>
+    </section>
+
+    <section class="carte" id="carte-test">
+      <h2 id="titre-test">Polynômes de Taylor</h2>
+      <div class="enonce" id="enonce"></div>
+      <div id="apercu-polynome" class="apercu-terme polynome" aria-live="polite"></div>
+      <div class="parametre" id="param-x0">
+        <label for="curseur-x0" class="math-libelle"><i>x</i><sub>0</sub> =</label>
+        <input id="curseur-x0" type="range" min="0" max="1000" step="1" value="500">
+        <output id="val-x0" for="curseur-x0"></output>
+      </div>
+      <div class="parametre" id="param-eps" hidden>
+        <label for="curseur-eps" class="math-libelle"><i>ε</i> =</label>
+        <input id="curseur-eps" type="range" min="0" max="1000" step="1" value="500">
+        <output id="val-eps" for="curseur-eps"></output>
+      </div>
+      <p id="statut" class="statut"></p>
+    </section>
+
+    <section class="carte" id="carte-raisonnement">
+      <h2 data-i18n="carteRaisonnement">Le raisonnement</h2>
+      <ol class="etapes" id="etapes"></ol>
+      <div class="verdict" id="verdict"></div>
+      <p id="info-suite" class="indice" hidden></p>
+    </section>
+
+    <p class="pied" data-i18n="pied">Séries de Taylor · UQTR · P.-O. Parisé · 2026</p>
+  </aside>
+</main>
+
+<!-- ===================== Aide ===================== -->
+<dialog id="aide">
+  <div class="aide-corps">
+    <div data-i18n="aide">
+    <h2>Séries de Taylor</h2>
+    <p>La <b>série de Taylor</b> d’une fonction <span class="m">\(f\)</span> en un point <span class="m">\(c\)</span> est la série de puissances <span class="m">\(\sum_{n \ge 0} a_n (x - c)^n\)</span>, où <span class="m">\(a_n = \frac{f^{(n)}(c)}{n!}\)</span>. Ses sommes partielles sont les <b>polynômes de Taylor</b> <span class="m">\(P_n\)</span>. L’application trace <span class="m">\(P_n\)</span> (en or) et <span class="m">\(f\)</span> (en vert) pour les fonctions des notes de cours de la section 4.3, ou pour une fonction que vous tapez. Vous choisissez le centre <span class="m">\(c\)</span>, le degré <span class="m">\(n\)</span> et un point <span class="m">\(x_0\)</span>.</p>
+    <ul>
+      <li><b>Polynômes de Taylor :</b> près de <span class="m">\(c\)</span>, le graphe de <span class="m">\(P_n\)</span> épouse celui de <span class="m">\(f\)</span>, de mieux en mieux quand <span class="m">\(n\)</span> augmente. Le segment rouge est le <b>reste</b> <span class="m">\(R_n(x_0) = f(x_0) - P_n(x_0)\)</span>. En bas, la suite <span class="m">\(P_n(x_0)\)</span> : la série de Taylor converge vers <span class="m">\(f(x_0)\)</span> si et seulement si <span class="m">\(R_n(x_0) \to 0\)</span>.</li>
+      <li><b>Le reste :</b> le graphe du haut montre <span class="m">\(R_n(x)\)</span>. Par le théorème de Taylor (reste de Lagrange), <span class="m">\(|R_n(x)| \le \frac{M}{(n + 1)!} \, |x - c|^{n + 1}\)</span> dès que <span class="m">\(|f^{(n + 1)}| \le M\)</span> entre <span class="m">\(c\)</span> et <span class="m">\(x\)</span> : c’est l’enveloppe verte. La barre verte de l’axe est l’ensemble où <span class="m">\(|R_n(x)| &lt; \varepsilon\)</span> ; ce qui dépasse <span class="m">\(\pm \varepsilon\)</span> est en rouge. En bas, la suite <span class="m">\(|R_n(x_0)|\)</span> et sa majoration.</li>
+      <li><b>Intervalle de convergence :</b> la série de Taylor converge si <span class="m">\(|x - c| &lt; R\)</span> et diverge si <span class="m">\(|x - c| &gt; R\)</span>, où <span class="m">\(R\)</span> est son rayon de convergence (section 4.2). En bas, la suite <span class="m">\(|a_n|^{1/n}\)</span> de la formule de la racine. Attention : une série de Taylor peut diverger là où <span class="m">\(f\)</span> est pourtant définie, ou même converger vers autre chose que <span class="m">\(f\)</span>.</li>
+    </ul>
+    <h3>Les graphes</h3>
+    <ul>
+      <li><b>En haut :</b> glissez le point <span class="m">\(c\)</span> le long de l’axe, la droite <span class="m">\(x_0\)</span> ou, dans l’onglet du reste, les droites <span class="m">\(\pm \varepsilon\)</span>. Un clic place <span class="m">\(x_0\)</span>. Molette = zoom (avec <kbd>Maj</kbd> : en largeur seulement), glisser = déplacer, double-clic ou <kbd>F</kbd> = recadrer.</li>
+      <li><b>En bas :</b> la suite de nombres qui décide. Glissez la ligne <span class="m">\(n\)</span>, ou cliquez pour la placer ; l’échelle logarithmique montre les très petites valeurs.</li>
+      <li><b>« Additionner les termes »</b> repart de <span class="m">\(P_0\)</span> et ajoute les termes un à un. « Polynômes précédents » montre aussi les polynômes de degré plus petit, comme dans les figures des notes.</li>
+      <li><b>Clavier :</b> <kbd>1</kbd> à <kbd>3</kbd> : l’onglet · <kbd>←</kbd> <kbd>→</kbd> : <span class="m">\(n\)</span> · <kbd>↑</kbd> <kbd>↓</kbd> : <span class="m">\(x_0\)</span> (ou <span class="m">\(\varepsilon\)</span>, dans l’onglet du reste) · <kbd>Espace</kbd> : additionner · <kbd>S</kbd> : polynômes précédents · <kbd>L</kbd> : échelle logarithmique · <kbd>P</kbd> : panneau.</li>
+    </ul>
+    <h3>Écrire la fonction</h3>
+    <p>En fonction de <span class="m">\(x\)</span> : <code>+ - * / ^</code>, parenthèses, <code>sqrt</code>, <code>log</code> (logarithme naturel, comme dans les notes ; aussi <code>ln</code>), <code>exp</code> ou <code>e^</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>arctan</code>, <code>arcsin</code>, <code>sinh</code>, <code>cosh</code>, <code>|x|</code>, <code>pi</code>. Le produit peut être sous-entendu : <code>x e^x</code>, <code>sin(x)/x</code>, <code>1/(1+x^2)</code>. La lettre <code>m</code> est un paramètre, réglé par un curseur : <code>(1+x)^m</code>. Le centre <span class="m">\(c\)</span> peut être un nombre ou une expression comme <code>pi/2</code> ou <code>1/3</code>.</p>
+    <p class="indice">Les coefficients de Taylor sont calculés à partir de la formule, sans dériver : l’application développe chaque opération (somme, produit, quotient, <span class="m">\(\exp\)</span>, <span class="m">\(\log\)</span>, <span class="m">\(\sin\)</span>…) terme à terme, comme on le fait à la main dans la section 4.3. Lorsque c’est possible, ils sont <b>exacts</b> (des fractions). Pour une fonction du catalogue, le rayon de convergence et le raisonnement sont ceux des notes. Pour une fonction au choix, le rayon de convergence est <b>estimé</b> à partir des coefficients et la majoration de Lagrange est calculée sur une grille de points : l’application montre des valeurs, mais ne démontre rien.</p>
+    </div>
+    <div class="rangee droite"><button id="btn-fermer-aide" class="btn primaire" type="button" data-i18n="btnFermer">Fermer</button></div>
+  </div>
+</dialog>
+
+<div id="annonce" class="visuellement-cache" aria-live="polite"></div>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script src="taylor-core.js"></script>
+<script src="catalogue.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

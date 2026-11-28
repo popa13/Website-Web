@@ -156,6 +156,8 @@ public/apps/jeux-mpu1054/
 public/apps/tests-convergence/
 # Séries de fonctions : même principe, build.py copie apps/series-fonctions/ dans public/apps/series-fonctions/.
 public/apps/series-fonctions/
+# Séries de Taylor : même principe, build.py copie apps/series-taylor/ dans public/apps/series-taylor/.
+public/apps/series-taylor/
 # Prix de l’essence : même principe, build.py copie apps/essence/ dans public/apps/essence/.
 public/apps/essence/
 # Wing Foil Simulation : même principe, build.py copie apps/wing-foil/ dans public/apps/wing-foil/.

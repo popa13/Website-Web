@@ -13,7 +13,7 @@ wide: true
 <details class="app-aide">
 <summary>How to use it</summary>
 <div class="app-aide-contenu">
-<p>The cards are the statements of the course notes, with their numbers: definitions, theorems, corollaries, lemmas and important examples of Sections 1.1 to 3.4. First choose the material: a few sections, a whole chapter or the whole course (<i>Toute la matière</i>).</p>
+<p>The cards are the statements of the course notes, with their numbers: definitions, theorems, corollaries, lemmas, propositions and important examples of Sections 1.1 to 4.3. First choose the material: a few sections, a whole chapter or the whole course (<i>Toute la matière</i>).</p>
 <ul>
 <li><b>Révision</b> (review): the front shows the name of a statement, to be stated, or the statement itself, with its defined terms hidden, to be named. Flip the card and rate yourself: <i>À revoir</i> (again), <i>Hésitant</i> (hard) or <i>Je savais</i> (known). Difficult cards come back later in the session, and each card keeps a mastery level from one session to the next.</li>
 <li><b>Défi éclair</b> (timed challenge): one statement, four names and a timer. Streaks of right answers earn more points, and the best score is kept for each choice of material.</li>

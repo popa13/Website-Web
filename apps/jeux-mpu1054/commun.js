@@ -76,10 +76,18 @@
     return sortie + typo(s.slice(dernier));
   }
 
-  // Texte brut (titres d'onglet, attributs) : formules et balises retirées.
+  // Texte brut (attributs, annonces, bannière de fin d'Agents ε) : balises retirées, formules
+  // réduites à du texte (quelques commandes remplacées par leur symbole, les autres retirées).
+  const SYMBOLES = {
+    sum: '∑', int: '∫', infty: '∞', pi: 'π', eps: 'ε', varepsilon: 'ε', zeta: 'ζ', xi: 'ξ',
+    sqrt: '√', log: 'log', exp: 'exp', sin: 'sin', cos: 'cos', cdots: '⋯', ldots: '…',
+    leq: '≤', geq: '≥', neq: '≠', ra: '→', to: '→',
+  };
   function brut(str) {
     return String(str == null ? '' : str).replace(/⟦|⟧/g, '').replace(/\$\$?([^$]+)\$\$?/g, '$1')
-      .replace(/<[^>]+>/g, '').replace(/\\[a-zA-Z]+/g, '').replace(/[{}]/g, '');
+      .replace(/<[^>]+>/g, '').replace(/\\[,;:! ]/g, ' ')
+      .replace(/([_^])\{([^{}]*)\}/g, (m, op, x) => op + (x.length > 1 && !/^\(.*\)$/.test(x) ? '(' + x + ')' : x))
+      .replace(/\\([a-zA-Z]+)/g, (m, c) => SYMBOLES[c] || '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
   }
 
   /* ------------------------------------------------------------ banque */
@@ -87,7 +95,7 @@
     definition: 'Définition', theoreme: 'Théorème', corollaire: 'Corollaire',
     lemme: 'Lemme', proposition: 'Proposition', exemple: 'Exemple',
   };
-  // catégories des filtres : définitions, résultats (théorèmes, corollaires, lemmes), exemples
+  // catégories des filtres : définitions, résultats (théorèmes, corollaires, lemmes, propositions), exemples
   const CATEGORIE = { definition: 'def', theoreme: 'res', corollaire: 'res', lemme: 'res', proposition: 'res', exemple: 'ex' };
 
   function etiquette(n) {
@@ -149,9 +157,22 @@
   // conteneur : élément vide ; opts.compter(sections) -> texte du compteur ;
   // opts.auChangement(sections) ; opts.cle : clé de mémorisation du choix.
   function selecteurMatiere(conteneur, opts) {
+    // Choix mémorisé : { choix, connues }, où connues sont les sections de la banque au moment du
+    // choix. Une section ajoutée depuis est cochée d'office si toutes les sections connues
+    // l'étaient (« toute la matière » le reste). Un simple tableau est l'ancien format, écrit
+    // quand la banque s'arrêtait au chapitre 3.
+    function choixMemorise() {
+      const m = stock.lire(opts.cle || 'matiere', null);
+      if (!m) return null;
+      const choix = Array.isArray(m) ? m : (m.choix || []);
+      const connues = Array.isArray(m) ? B.SECTIONS.map(x => x.s).filter(s => parseInt(s, 10) <= 3) : (m.connues || []);
+      const nouvelles = B.SECTIONS.map(x => x.s).filter(s => !connues.includes(s));
+      return connues.every(s => choix.includes(s)) ? choix.concat(nouvelles) : choix;
+    }
+
     const choisies = new Set();
     const depuisAdresse = (PARAMS.get('s') || '').split(',').filter(s => section(s));
-    const memo = stock.lire(opts.cle || 'matiere', null);
+    const memo = choixMemorise();
     (depuisAdresse.length ? depuisAdresse : (memo || B.SECTIONS.map(x => x.s))).forEach(s => { if (section(s)) choisies.add(s); });
 
     conteneur.classList.add('matiere');
@@ -188,7 +209,7 @@
       });
       const liste = liste_();
       conteneur.querySelector('.matiere-compte').textContent = opts.compter ? opts.compter(liste) : '';
-      stock.ecrire(opts.cle || 'matiere', liste);
+      stock.ecrire(opts.cle || 'matiere', { choix: liste, connues: B.SECTIONS.map(x => x.s) });
       if (notifier && opts.auChangement) opts.auChangement(liste);
     }
     function liste_() { return B.SECTIONS.map(x => x.s).filter(s => choisies.has(s)); }
@@ -232,9 +253,12 @@
     });
     const morceaux = runs.map(r => r.length === 1 ? r[0] : r.length === 2 ? r[0] + ', ' + r[1] : r[0] + ' à ' + r[r.length - 1]);
     const nbSec = runs.reduce((t, r) => t + r.length, 0);
-    const partChap = chap.length ? (chap.length === 1 ? 'chapitre ' : 'chapitres ') + chap.join(' et ') : '';
+    // « chapitres 1 et 2 », « chapitres 1 à 3 », « chapitres 1, 2 et 4 »
+    const suite = chap.length > 2 && chap.every((c, i) => !i || +c === +chap[i - 1] + 1);
+    const partChap = !chap.length ? '' : chap.length === 1 ? 'chapitre ' + chap[0]
+      : 'chapitres ' + (suite ? chap[0] + ' à ' + chap[chap.length - 1] : chap.slice(0, -1).join(', ') + ' et ' + chap[chap.length - 1]);
     const partSec = morceaux.length ? (nbSec === 1 ? 'section ' : 'sections ') + morceaux.join(', ') : '';
-    return [partChap, partSec].filter(Boolean).join(' et ');
+    return [partChap, partSec].filter(Boolean).join(partChap.includes(' et ') ? ', ' : ' et ');
   }
 
   /* ------------------------------------------------------------ confettis */

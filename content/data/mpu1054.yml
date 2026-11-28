@@ -190,6 +190,36 @@ projects:
         - page: series-fonctions.html
           label: {en: "Open the application", fr: "Ouvrir l’application"}
 
+    - id: SeriesTaylor
+      title: {en: "Taylor series", fr: "Séries de Taylor"}
+      kind: {en: "Section 4.3", fr: "Section 4.3"}
+      languages: [en, fr]
+      thumb: images/thumbs/series-taylor.jpg
+      image: {en: images/mpu1054/series-taylor-en.jpg, fr: images/mpu1054/series-taylor.jpg}
+      alt:
+        en: "The Taylor polynomials of the sine at 0, in gold, next to the sine, in green, with the remainder at a point and, below, the sequence of the values of the polynomials at that point"
+        fr: "Les polynômes de Taylor du sinus en 0, en or, près du sinus, en vert, avec le reste en un point et, en dessous, la suite des valeurs des polynômes en ce point"
+      text:
+        en: >-
+          The Taylor series of Section 4.3: the standard expansions of the table of my lecture notes
+          (\( e^x \), \( \sin x \), \( \cos x \), \( \frac{1}{1 - x} \), \( \log (1 + x) \),
+          \( (1 + x)^m \)), the other examples and the applications of the section. Draw the Taylor
+          polynomials \( P_n \) and the function \( f \), move the centre \( c \), and each tab
+          illustrates a result of the section, namely the Taylor polynomials, the remainder
+          \( R_n = f - P_n \) and its Lagrange bound, and the interval of convergence, with the
+          reasoning of the notes, step by step. You can also type in your own function.
+        fr: >-
+          Les séries de Taylor de la section 4.3 : les développements usuels du tableau des notes de
+          cours (\( e^x \), \( \sin x \), \( \cos x \), \( \frac{1}{1 - x} \), \( \log (1 + x) \),
+          \( (1 + x)^m \)), les autres exemples et les applications de la section. On trace les
+          polynômes de Taylor \( P_n \) et la fonction \( f \), on déplace le centre \( c \), et
+          chaque onglet illustre un résultat de la section, soit les polynômes de Taylor, le reste
+          \( R_n = f - P_n \) et sa majoration de Lagrange, et l’intervalle de convergence, avec le
+          raisonnement des notes, étape par étape. On peut aussi entrer sa propre fonction.
+      links:
+        - page: series-taylor.html
+          label: {en: "Open the application", fr: "Ouvrir l’application"}
+
   # ---------------- activities ----------------
   activities:
 

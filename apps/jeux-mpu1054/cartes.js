@@ -136,7 +136,7 @@
   }
   function consigne(n) {
     return { definition: 'Énoncez la définition.', exemple: 'Que montre cet exemple ?' }[n.type] ||
-      `Énoncez ${n.type === 'lemme' ? 'le lemme' : n.type === 'corollaire' ? 'le corollaire' : 'le théorème'}.`;
+      `Énoncez ${{ lemme: 'le lemme', corollaire: 'le corollaire', proposition: 'la proposition' }[n.type] || 'le théorème'}.`;
   }
   function question(n) {
     return n.type === 'exemple' ? 'Quel est cet exemple ?' : n.type === 'definition' ? 'Quelle notion cette définition introduit-elle ?' : 'De quel résultat s’agit-il ?';

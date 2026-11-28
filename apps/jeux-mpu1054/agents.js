@@ -71,7 +71,9 @@
       Array(T.a).fill(debut), Array(T.b).fill(autre(debut)), Array(T.neutres).fill('neutre'), ['piege']), alea);
     return { debut, cols: T.cols, cartes: mots.map((m, i) => ({ mot: m.mot, id: m.id, couleur: couleurs[i], revele: false })) };
   }
-  const notion = (id) => B.NOTIONS.find(n => n.id === id);
+  // une partie conservée dans le navigateur peut contenir une notion retirée depuis de la banque
+  const notion = (id) => B.NOTIONS.find(n => n.id === id) ||
+    { id, s: '—', type: 'exemple', nom: 'Notion retirée', mots: [], enonce: 'Cette notion ne fait plus partie des notes de cours.' };
 
   /* ------------------------------------------------------------ préparation */
   const matiere = J.selecteurMatiere($('#matiere'), {
