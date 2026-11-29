@@ -6,7 +6,7 @@
      preuves/<id>.js ;
    - rendu des formules par KaTeX avec les macros du cours ;
    - mode professeur protégé par mot de passe (empreinte SHA-256 dans prof.js) ;
-   - boîte d'aide et icône ☰ de la barre du site (petits écrans).
+   - boîte d'aide (page seule ; sur le site, le mode d'emploi est dans la page).
 
    Chargé avant app.js ou ordre.js ; expose window.PreuvesCommun.
    ============================================================================= */
@@ -233,11 +233,9 @@
   }
 
   /* ------------------------------------------------------------ Barre du site */
-  // Sur petit écran, l'icône ☰ déroule les onglets (myFunction() du site).
-  function brancherBarre() {
-    const b = $('#btn-barre');
-    if (b) b.addEventListener('click', () => $('#topnav').classList.toggle('responsive'));
-  }
+  // Ancienne icône ☰ de la barre de navigation du site, que l'application ne contient plus
+  // (la page du site la fournit) : conservée sans effet pour app.js et ordre.js.
+  function brancherBarre() {}
 
   // Page qui sert une entrée du catalogue : index.html (preuve à trous, défaut) ou
   // ordre.html (démonstration à remettre en ordre, type: 'ordre').
@@ -256,7 +254,8 @@
     const estDuType = (e) => (e.type || 'trous') === typeAttendu;
     let entree = catalogue.find(e => e.id === voulu);
     if (entree && !estDuType(entree)) {
-      location.replace(pageDe(entree) + '?preuve=' + encodeURIComponent(entree.id));
+      // « embed=1 » (application intégrée dans une page du site) suit la redirection.
+      location.replace(pageDe(entree) + '?preuve=' + encodeURIComponent(entree.id) + (params.get('embed') === '1' ? '&embed=1' : ''));
       return new Promise(() => {});
     }
     if (!entree) entree = catalogue.find(estDuType) || null;

@@ -236,7 +236,7 @@ projects:
         en: 'The proof that \( |f| \), \( f^2 \) and \( fg \) are integrable.'
         fr: 'La démonstration de l’intégrabilité de \( |f| \), \( f^2 \) et \( fg \).'
       links:
-        - url: "apps/preuves-a-trous/index.html?preuve=corollaire-1-34"
+        - page: corollaire-1-34.html
           label: {en: "Open the activity", fr: "Ouvrir l’activité"}
 
     - id: Exemple21
@@ -259,7 +259,7 @@ projects:
           La limite simple cas par cas, la continuité de la limite et le rang \( N(\varepsilon, x) \)
           qui dépend de \( x \) : la convergence simple ne conserve pas la continuité.
       links:
-        - url: "apps/preuves-a-trous/index.html?preuve=exemple-2-1-puissances"
+        - page: exemple-2-1-puissances.html
           label: {en: "Open the activity", fr: "Ouvrir l’activité"}
 
     - id: Theoreme26
@@ -281,7 +281,7 @@ projects:
           la convergence uniforme de \( (f_n) \), la dérivabilité de \( f \) avec \( f' = g \)), dont les
           étapes sont présentées dans le désordre, mêlées d’étapes intruses à écarter.
       links:
-        - url: "apps/preuves-a-trous/ordre.html?preuve=theoreme-2-6-derivation"
+        - page: theoreme-2-6-derivation.html
           label: {en: "Open the activity", fr: "Ouvrir l’activité"}
 
     - id: CartesMemoire

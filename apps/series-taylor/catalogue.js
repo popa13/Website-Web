@@ -218,12 +218,12 @@
         fr: [
           R`<b>Coefficients.</b> $f^{(n)}(x) = m (m - 1) \cdots (m - n + 1) \, (1 + x)^{m - n}$ : les coefficients de Taylor en $0$ sont les coefficients binomiaux généralisés $\binom{m}{n} = \frac{m (m - 1) \cdots (m - n + 1)}{n!}$.`,
           R`<b>Rayon de convergence.</b> $\big| \binom{m}{n} \big/ \binom{m}{n + 1} \big| = \frac{n + 1}{|m - n|} \to 1$ : par la formule du quotient (section 4.2), $R = 1$.`,
-          R`<b>Somme.</b> On peut montrer que $(1 + x)^m = \sum_{n = 0}^\infty \binom{m}{n} \, x^n$ pour $|x| < 1$ (exercice P2 pour $0 \le x < 1$).`,
+          R`<b>Somme.</b> La somme $g$ de la série vérifie $(1 + x) \, g'(x) = m \, g(x)$ pour $|x| < 1$ (exercice P2) ; alors $h(x) := g(x) \, (1 + x)^{-m}$ a une dérivée nulle et $h(0) = 1$, d'où $(1 + x)^m = \sum_{n = 0}^\infty \binom{m}{n} \, x^n$ pour $|x| < 1$.`,
         ],
         en: [
           R`<b>Coefficients.</b> $f^{(n)}(x) = m (m - 1) \cdots (m - n + 1) \, (1 + x)^{m - n}$: the Taylor coefficients at $0$ are the generalized binomial coefficients $\binom{m}{n} = \frac{m (m - 1) \cdots (m - n + 1)}{n!}$.`,
           R`<b>Radius of convergence.</b> $\big| \binom{m}{n} \big/ \binom{m}{n + 1} \big| = \frac{n + 1}{|m - n|} \to 1$: by the ratio formula (Section 4.2), $R = 1$.`,
-          R`<b>Sum.</b> One can show that $(1 + x)^m = \sum_{n = 0}^\infty \binom{m}{n} \, x^n$ for $|x| < 1$ (Exercise P2 for $0 \le x < 1$).`,
+          R`<b>Sum.</b> The sum $g$ of the series satisfies $(1 + x) \, g'(x) = m \, g(x)$ for $|x| < 1$ (Exercise P2); then $h(x) := g(x) \, (1 + x)^{-m}$ has zero derivative and $h(0) = 1$, so $(1 + x)^m = \sum_{n = 0}^\infty \binom{m}{n} \, x^n$ for $|x| < 1$.`,
         ],
         cibles: ['coefs', 'intervalle', 'f'],
       },
@@ -322,12 +322,12 @@
       fenetre: { xmin: -3.4, xmax: 3.4, ymin: -0.3, ymax: 1.3 }, nDefaut: 4, x0Defaut: 2,
       raison0: {
         fr: [
-          R`<b>Coefficients.</b> $f$ possède des dérivées de tous les ordres sur $\bR$ et $f^{(n)}(0) = 0$ pour tout $n \ge 0$ (exercice P1) : $a_n = 0$.`,
+          R`<b>Coefficients.</b> $f$ possède des dérivées de tous les ordres sur $\bR$ et $f^{(n)}(0) = 0$ pour tout $n \ge 0$ (exercice D1) : $a_n = 0$.`,
           R`<b>Série de Taylor.</b> C'est la série nulle $\sum 0 \cdot x^n$ : elle converge pour tout $x \in \bR$, vers $0$.`,
           R`<b>Mise en garde.</b> Mais $f(x) \ne 0$ lorsque $x \ne 0$ : ici, $R_n(x) = f(x)$ ne tend pas vers $0$.`,
         ],
         en: [
-          R`<b>Coefficients.</b> $f$ has derivatives of all orders on $\bR$ and $f^{(n)}(0) = 0$ for all $n \ge 0$ (Exercise P1): $a_n = 0$.`,
+          R`<b>Coefficients.</b> $f$ has derivatives of all orders on $\bR$ and $f^{(n)}(0) = 0$ for all $n \ge 0$ (Exercise D1): $a_n = 0$.`,
           R`<b>Taylor series.</b> It is the zero series $\sum 0 \cdot x^n$: it converges for all $x \in \bR$, to $0$.`,
           R`<b>Warning.</b> But $f(x) \ne 0$ when $x \ne 0$: here, $R_n(x) = f(x)$ does not tend to $0$.`,
         ],
@@ -494,7 +494,7 @@
     binome: { fr: 'la série du binôme', en: 'the binomial series' },
     gauss: { fr: 'développement par substitution', en: 'expansion by substitution' },
     lorentz: { fr: 'un rayon de convergence fini', en: 'a finite radius of convergence' },
-    plate: { fr: 'mise en garde (exercice P1)', en: 'a warning (Exercise P1)' },
+    plate: { fr: 'mise en garde (exercice D1)', en: 'a warning (Exercise D1)' },
     integrale: { fr: 'une intégrale sans primitive usuelle', en: 'an integral with no elementary antiderivative' },
     limiteSin: { fr: 'calcul de limites', en: 'computing limits' },
     limiteExp: { fr: 'calcul de limites', en: 'computing limits' },
