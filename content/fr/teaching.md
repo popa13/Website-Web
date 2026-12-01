@@ -14,16 +14,18 @@ description: Les cours donnés par Pierre-Olivier Parisé et les applications in
 <h3 id="Ressources">Applications pour mes cours</h3>
 <ul>
     <li><strong>MAP1006 Mathématiques appliquées I</strong> : <a href="masse-ressort.html">oscillateur masse-ressort amorti</a>, aussi en <a href="https://www.desmos.com/calculator/zqllfcdlj3" target="_blank">version Desmos</a>.</li>
+    <li><strong>MAP1007 Mathématiques appliquées II</strong> : <a href="surfaces-traces.html">surfaces et traces</a>.</li>
     <li><strong>MPU1054 Analyse à une variable réelle II</strong> : <a href="riemann-darboux.html">sommes de Riemann et de Darboux</a>, <a href="convergence-uniforme.html">convergence simple et uniforme</a>, <a href="rearrangements.html">réarranger une série</a>.</li>
 </ul>
 </article>
 
 <article>
 <details class="dd-section dd-cours" id="UQTR" open>
-<summary class="dd-summary"><span class="dd-summary-title">Université du Québec à Trois-Rivières, professeur adjoint</span> <span class="dd-count">8</span></summary>
+<summary class="dd-summary"><span class="dd-summary-title">Université du Québec à Trois-Rivières, professeur adjoint</span> <span class="dd-count">9</span></summary>
 <table class="compact-table">
 <thead><tr><th>Session</th><th>Cours</th><th class="course-link">Page du cours</th><th>Étudiants</th></tr></thead>
 <tbody>
+<tr class="new-term"><td>Hiver 2027</td><td>MAP1007 Mathématiques appliquées II</td><td class="course-link"><a href="map1007.html">Page web</a></td><td>—</td></tr>
 <tr class="new-term"><td>Automne 2026</td><td>MPU1054 Analyse à une variable réelle II</td><td class="course-link"><a href="mpu1054.html">Page web</a></td><td>26</td></tr>
 <tr class="new-term"><td>Hiver 2026</td><td>MAP1003 Analyse numérique</td><td class="course-link"></td><td>21</td></tr>
 <tr><td></td><td>MPU1045 Analyse à une variable réelle I</td><td class="course-link"></td><td>22</td></tr>

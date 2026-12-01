@@ -1,0 +1,91 @@
+# =====================================================================
+#  Applications and activities of the MAP1007 course page — read by build.py
+#
+#  Same file as mpu1054.yml (see the top of that file): in content/<lang>/map1007.md,
+#  the tokens
+#      <!-- PROJECTS:map1007/applications -->   <!-- PROJECTS:map1007/activities -->
+#  each become a list like the ones of the MPU1054 page: one row per application
+#  (small picture, title, part of the course, languages). Clicking a row opens it:
+#  screenshot, description and button. A link to map1007.html#<id> opens that row.
+#
+#  Fields: id, title, kind (here: the sections of the course), languages, thumb
+#  (192×108, public/images/thumbs/), image (1280×720, public/images/map1007/), alt,
+#  text, links (page: a page of the site in the same language). Text fields accept
+#  {en: ..., fr: ...}. Formulas: \( ... \), inside single quotes or after >-.
+#
+#  A category with no entry yet shows its intro and its "empty" text (build.py).
+# =====================================================================
+
+# column titles (Type becomes "Part of the course") and the line above the first table
+head:
+  kind: {en: "Part of the course", fr: "Partie du cours"}
+hint:
+  en: "Click a row to see the description and the link."
+  fr: "Cliquez sur une ligne pour voir la description et le lien."
+
+sections:
+  applications:
+    id: {en: Applications, fr: Applications}       # the apps link back to map1007.html#Applications
+    title: {en: "Applications", fr: "Applications"}
+    head:
+      project: {en: "Application", fr: "Application"}
+    intro:
+      en: >-
+        Interactive applications to explore the notions of the course. They run in the browser,
+        on a phone as well as on a computer, and can be projected in class. They are in French
+        and in English.
+      fr: >-
+        Des applications interactives pour explorer les notions du cours. Elles fonctionnent
+        dans le navigateur, sur un téléphone comme sur un ordinateur, et peuvent être projetées en classe.
+  activities:
+    id: {en: Activities, fr: Activites}            # the activities link back to fr/map1007.html#Activites
+    title: {en: "Activities", fr: "Activités"}
+    head:
+      project: {en: "Activity", fr: "Activité"}
+    intro:
+      en: >-
+        Activities to practise the notions of the course, with immediate feedback.
+        The activities are in French.
+      fr: >-
+        Des activités pour pratiquer les notions du cours, avec rétroaction immédiate.
+    empty:
+      en: "The activities will be added here during the term."
+      fr: "Les activités s’ajouteront ici au fil de la session."
+
+projects:
+
+  # ---------------- applications ----------------
+  applications:
+
+    - id: SurfacesTraces
+      title: {en: "Surfaces and traces", fr: "Surfaces et traces"}
+      kind: {en: "Sections 3.1 to 3.3", fr: "Sections 3.1 à 3.3"}
+      languages: [en, fr]
+      thumb: images/thumbs/surfaces-traces.jpg
+      image: {en: images/map1007/surfaces-traces-en.jpg, fr: images/map1007/surfaces-traces.jpg}
+      alt:
+        en: "A hyperboloid of one sheet cut by the planes x = a, y = b and z = c, with its three traces drawn on the right in their own planes: two hyperbolas and an ellipse"
+        fr: "Un hyperboloïde à une nappe coupé par les plans x = a, y = b et z = c, avec ses trois traces dessinées à droite dans leur plan : deux hyperboles et une ellipse"
+      text:
+        en: >-
+          The surface of an equation in \( x \), \( y \) and \( z \), in 3D: the graph of a function
+          \( z = f(x, y) \), a cylinder or a quadric surface of Table 3.5. Move the planes \( x = a \),
+          \( y = b \) and \( z = c \) and follow each trace in its own plane, with its type (ellipse,
+          hyperbola, parabola, pair of lines…). Draw the level curves \( f(x, y) = k \) of a function in
+          the \( xy \)-plane, one or several at a time, and compare the limits of \( f \) along several
+          paths to a point (Section 3.2). The examples of the lecture notes, of the textbook and
+          of the workbook open with one click.
+        fr: >-
+          La surface d’une équation en \( x \), \( y \) et \( z \), en 3D : le graphe d’une fonction
+          \( z = f(x, y) \), un cylindre ou une surface quadrique du tableau 3.5. On déplace les plans
+          \( x = a \), \( y = b \) et \( z = c \) et on suit chaque trace dans son plan, avec son type
+          (ellipse, hyperbole, parabole, paire de droites…). On trace les courbes de niveau
+          \( f(x, y) = k \) d’une fonction dans le plan \( xy \), une ou plusieurs à la fois, et on
+          compare les limites de \( f \) le long de plusieurs chemins vers un point (section 3.2). Les exemples des
+          notes de cours, du manuel et du cahier s’ouvrent d’un clic.
+      links:
+        - page: surfaces-traces.html
+          label: {en: "Open the application", fr: "Ouvrir l’application"}
+
+  # ---------------- activities ----------------
+  activities: []

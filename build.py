@@ -491,9 +491,10 @@ def _links_html(links, lang: str) -> str:
 
 def _dd_section(*, sec_id: str, title: str, count: int, head: list[str], hide_sm: set[int],
                 body_rows: list[str], lang: str, hint: str, kind: str,
-                intro: str = "", note: str = "", open_: bool = True) -> str:
+                intro: str = "", note: str = "", open_: bool = True, empty: str = "") -> str:
     """intro / note: optional HTML shown above the table / below it.
-    open_=False: the section starts closed (a link to one of its rows still opens it)."""
+    open_=False: the section starts closed (a link to one of its rows still opens it).
+    empty: text shown instead of the table when the section has no row yet."""
     L = DD_LABELS[lang]
     parts = [f"<details class='dd-section' id='{html.escape(sec_id)}'{' open' if open_ else ''}>"]
     parts.append(
@@ -502,6 +503,11 @@ def _dd_section(*, sec_id: str, title: str, count: int, head: list[str], hide_sm
     )
     if intro:
         parts.append(f"<p class='dd-intro'>{intro}</p>")
+    if count == 0 and empty:
+        # a category with no entry yet (e.g. the activities of a new course page)
+        parts.append(f"<p class='dd-after dd-vide'>{empty}</p>")
+        parts.append("</details>")
+        return "\n".join(parts)
     # hint line and "Expand all" button (the button only when there is more than one row)
     button = (f"<button type='button' class='dd-expand' aria-pressed='false' "
               f"data-open='{html.escape(L['open_all'])}' data-close='{html.escape(L['close_all'])}' "
@@ -763,7 +769,7 @@ def render_projects(group: str, lang: str) -> str:
         body_rows=rows, lang=lang_l, kind="projects",
         hint=L["hint"],
         intro=_get_lang_field(sec.get("intro"), lang), note=_get_lang_field(sec.get("note"), lang),
-        open_=not data.get("collapsed"),
+        open_=not data.get("collapsed"), empty=html.escape(_get_lang_field(sec.get("empty"), lang)),
     )
 
 
@@ -919,6 +925,7 @@ STANDALONE_DIRS = [
     ("apps/series-fonctions", "apps/series-fonctions"),   # séries de fonctions (cours MPU1054)
     ("apps/series-taylor", "apps/series-taylor"),   # séries de Taylor (cours MPU1054)
     ("apps/jeux-mpu1054", "apps/jeux-mpu1054"),   # cartes mémoire et Agents ε (cours MPU1054)
+    ("apps/surfaces-traces", "apps/surfaces-traces"),   # surfaces et traces (cours MAP1007, sections 3.1 à 3.3)
     ("apps/wing-foil", "apps/wing-foil"),   # Wing Foil Simulation (page wing-foil.md, Divers) ; mise à jour : sh update-wing-foil.sh
 ]
 

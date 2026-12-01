@@ -162,3 +162,5 @@ public/apps/series-taylor/
 public/apps/essence/
 # Wing Foil Simulation : même principe, build.py copie apps/wing-foil/ dans public/apps/wing-foil/.
 public/apps/wing-foil/
+# Surfaces et traces (MAP1007) : même principe, build.py copie apps/surfaces-traces/ dans public/apps/surfaces-traces/.
+public/apps/surfaces-traces/

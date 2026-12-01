@@ -497,7 +497,7 @@
     plate: { fr: 'mise en garde (exercice D1)', en: 'a warning (Exercise D1)' },
     integrale: { fr: 'une intégrale sans primitive usuelle', en: 'an integral with no elementary antiderivative' },
     limiteSin: { fr: 'calcul de limites', en: 'computing limits' },
-    limiteExp: { fr: 'calcul de limites', en: 'computing limits' },
+    limiteExp: { fr: 'calcul de limites (exercice P4 (a))', en: 'computing limits (Exercise P4 (a))' },
   };
   for (const c of CATALOGUE) { c.nom = NOMS[c.id]; c.source = SOURCES[c.groupe]; }
 

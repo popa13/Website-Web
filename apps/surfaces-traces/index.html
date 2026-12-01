@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surfaces et traces — UQTR</title>
+<meta name="description" content="Surfaces et traces : le graphe d'une fonction de deux variables ou une surface donnée par son équation, ses traces x = a, y = b et z = c, ses courbes de niveau et les limites le long de chemins (sections 3.1 à 3.3).">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="style.css">
+<script>
+  // Intégrée dans une page de mathopo.ca (index.html?embed=1) : sans en-tête, avec la police
+  // et les gris du site (règles « .integre » à la fin de style.css).
+  if (/[?&]embed=1(&|#|$)/.test(location.search)) {
+    document.documentElement.classList.add('integre');
+    var police = document.createElement('link');
+    police.rel = 'stylesheet';
+    police.href = 'https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(police);
+    // Sur un écran étroit, l'application défile comme une page : la page du site
+    // ajuste la hauteur du cadre à celle de l'application.
+    if (window.parent !== window) {
+      var envoyer = function () {
+        parent.postMessage({ type: 'mathopo:hauteur', hauteur: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+      };
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.ResizeObserver) new ResizeObserver(envoyer).observe(document.body);
+        envoyer();
+      });
+      window.addEventListener('load', envoyer);
+    }
+  }
+</script>
+</head>
+<body>
+
+<header class="entete">
+  <img src="logo-uqtr.png" alt="UQTR" class="logo">
+  <div class="titre">
+    <h1 data-i18n="titre">Surfaces et traces</h1>
+    <p class="sous-titre" data-i18n="sousTitre">Graphes, cylindres et surfaces quadriques : les traces x = a, y = b et z = c, les courbes de niveau f(x, y) = k et les limites le long de chemins (sections 3.1 à 3.3).</p>
+  </div>
+  <nav class="actions">
+    <button id="btn-aide" class="btn" type="button" data-i18n="btnAide" data-i18n-title="btnAide" title="Aide (touche ?)">?&nbsp;Aide</button>
+    <button id="btn-panneau" class="btn masque-etroit" type="button" aria-pressed="true" data-i18n="btnPanneau" data-i18n-title="btnPanneau" title="Afficher ou masquer le panneau (touche P)">Panneau</button>
+    <button id="btn-plein-ecran" class="btn" type="button" data-i18n="btnPleinEcran" data-i18n-title="btnPleinEcran" title="Plein écran">⛶<span class="libelle">&nbsp;Plein écran</span></button>
+    <button id="btn-langue" class="btn langue" type="button" title="English version">EN</button>
+  </nav>
+</header>
+
+<main class="principal">
+
+  <!-- ===================== La surface et les vues ===================== -->
+  <section class="zone-graphe" aria-label="La surface en 3D et ses traces" data-i18n-aria="zoneGraphe">
+
+    <div class="entete-zone">
+      <div class="onglets" role="tablist" aria-label="Ce que l’on étudie" data-i18n-aria="onglets">
+        <button class="onglet" role="tab" type="button" data-mode="traces" aria-selected="true" data-i18n-title="ongletTraces" title="Les traces dans les plans x = a, y = b et z = c (touche 1)">
+          <span class="onglet-nom" data-i18n="nomTraces"><span class="long">Les traces</span><span class="court">Traces</span></span>
+          <span class="onglet-formule"><span class="m long">x = a,\ y = b,\ z = c</span><span class="m court">x, y, z</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="niveau" aria-selected="false" data-i18n-title="ongletNiveau" title="Les courbes de niveau f(x, y) = k, dans le plan xy (touche 2)">
+          <span class="onglet-nom" data-i18n="nomNiveau"><span class="long">Courbes de niveau</span><span class="court">Niveaux</span></span>
+          <span class="onglet-formule"><span class="m long">f(x, y) = k</span><span class="m court">f = k</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="limites" aria-selected="false" data-i18n-title="ongletLimites" title="Les limites le long de chemins vers un point (a, b) (touche 3)">
+          <span class="onglet-nom" data-i18n="nomLimites"><span class="long">Limites et chemins</span><span class="court">Limites</span></span>
+          <span class="onglet-formule"><span class="m long">(x, y) \to (a, b)</span><span class="m court">\lim</span></span>
+        </button>
+      </div>
+      <!-- la disposition des vues : une vue en grand (colonne ou bandeau), grille, côte à côte, une seule -->
+      <div class="dispositions" role="group" aria-label="Disposition des vues" data-i18n-aria="dispositions">
+        <button type="button" class="btn-dispo" data-dispo="colonne" aria-pressed="true" data-i18n-title="dispoColonne" data-i18n-aria="dispoColonne" title="Une vue en grand, les autres en colonne à droite" aria-label="Une vue en grand, les autres en colonne à droite"><svg viewBox="0 0 22 15" aria-hidden="true"><rect x="1" y="1" width="13.5" height="13" rx="1"/><rect x="16" y="1" width="5" height="3.6" rx=".7"/><rect x="16" y="5.7" width="5" height="3.6" rx=".7"/><rect x="16" y="10.4" width="5" height="3.6" rx=".7"/></svg></button>
+        <button type="button" class="btn-dispo" data-dispo="bandeau" aria-pressed="false" data-i18n-title="dispoBandeau" data-i18n-aria="dispoBandeau" title="Une vue en grand, les autres en bandeau dessous" aria-label="Une vue en grand, les autres en bandeau dessous"><svg viewBox="0 0 22 15" aria-hidden="true"><rect x="1" y="1" width="20" height="8" rx="1"/><rect x="1" y="10.5" width="5.6" height="3.5" rx=".7"/><rect x="8.2" y="10.5" width="5.6" height="3.5" rx=".7"/><rect x="15.4" y="10.5" width="5.6" height="3.5" rx=".7"/></svg></button>
+        <button type="button" class="btn-dispo" data-dispo="grille" aria-pressed="false" data-i18n-title="dispoGrille" data-i18n-aria="dispoGrille" title="Les vues en grille" aria-label="Les vues en grille"><svg viewBox="0 0 22 15" aria-hidden="true"><rect x="1" y="1" width="9.4" height="5.9" rx="1"/><rect x="11.6" y="1" width="9.4" height="5.9" rx="1"/><rect x="1" y="8.1" width="9.4" height="5.9" rx="1"/><rect x="11.6" y="8.1" width="9.4" height="5.9" rx="1"/></svg></button>
+        <button type="button" class="btn-dispo" data-dispo="cote" aria-pressed="false" data-i18n-title="dispoCote" data-i18n-aria="dispoCote" title="Deux vues côte à côte" aria-label="Deux vues côte à côte"><svg viewBox="0 0 22 15" aria-hidden="true"><rect x="1" y="1" width="9.4" height="13" rx="1"/><rect x="11.6" y="1" width="9.4" height="13" rx="1"/></svg></button>
+        <button type="button" class="btn-dispo" data-dispo="seule" aria-pressed="false" data-i18n-title="dispoSeule" data-i18n-aria="dispoSeule" title="Une seule vue (touche S)" aria-label="Une seule vue (touche S)"><svg viewBox="0 0 22 15" aria-hidden="true"><rect x="1" y="1" width="20" height="13" rx="1"/></svg></button>
+      </div>
+    </div>
+
+    <div class="vue3d-conteneur" id="conteneur-3d">
+      <canvas id="vue3d" class="vue3d" role="img" aria-label="La surface en trois dimensions" data-i18n-aria="vue3d"></canvas>
+      <div id="etiq-3d" class="etiquettes" aria-hidden="true"></div>
+      <div class="titre-graphe" id="titre-3d"></div>
+      <div class="outils-3d">
+        <div class="vues-rapides" role="group" aria-label="Points de vue" data-i18n-aria="vuesRapides">
+          <button type="button" class="btn mini" data-vue="3d" data-i18n-title="vue3dTitre" title="Vue en perspective (touche V)">3D</button>
+          <button type="button" class="btn mini" data-vue="xy" data-i18n-title="vueXYTitre" title="Vue de dessus : le plan xy">xy</button>
+          <button type="button" class="btn mini" data-vue="yz" data-i18n-title="vueYZTitre" title="Vue de face : le plan yz">yz</button>
+          <button type="button" class="btn mini" data-vue="xz" data-i18n-title="vueXZTitre" title="Vue de côté : le plan xz">xz</button>
+        </div>
+        <div class="boutons-vue" data-cadre="v3d" role="group" aria-label="Cette vue" data-i18n-aria="boutonsVue">
+          <span class="autres-vues"></span>
+          <button type="button" class="btn-vue" data-action="grand" data-i18n-title="btnGrand" data-i18n-aria="btnGrand" title="Mettre cette vue en grand (touche G)" aria-label="Mettre cette vue en grand (touche G)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5 8 6M5.5 12.5h-4v-4M1.5 12.5 6 8"/></svg></button>
+          <button type="button" class="btn-vue" data-action="seule" data-i18n-title="btnSeule" title="N’afficher que cette vue (touche S)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="9" rx="1.2"/></svg><span class="libelle-vue" data-i18n="seule">Seule</span></button>
+          <button type="button" class="btn-vue" data-action="retour" data-i18n-title="btnRetour" title="Revenir à toutes les vues (touche S ou Échap)" hidden><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 6l3 3M2 6h6.5a3.5 3.5 0 0 1 0 7H6"/></svg><span class="libelle-vue" data-i18n="toutesVues">Toutes les vues</span></button>
+        </div>
+      </div>
+      <p id="message-3d" class="message-3d" hidden></p>
+    </div>
+
+    <div class="vues2d" id="vues2d">
+      <!-- traces : trois vignettes (une par plan) ; limites : le graphe des chemins.
+           La zone graphique est une grille : la disposition (app.js) place la 3D et les vignettes. -->
+      <div class="vignette" id="vignette-0" data-plan="0">
+        <div class="vignette-tete" id="tete-0"></div>
+        <svg class="graphe2d" id="svg-0" role="img" aria-label="La trace dans le plan x = a" data-i18n-aria="svgX"></svg>
+        <div class="etiquettes" id="etiq2d-0" aria-hidden="true"></div>
+        <div class="boutons-vue" data-cadre="vx" role="group" aria-label="Cette vue" data-i18n-aria="boutonsVue">
+          <span class="autres-vues"></span>
+          <button type="button" class="btn-vue" data-action="grand" data-i18n-title="btnGrand" data-i18n-aria="btnGrand" title="Mettre cette vue en grand (touche G)" aria-label="Mettre cette vue en grand (touche G)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5 8 6M5.5 12.5h-4v-4M1.5 12.5 6 8"/></svg></button>
+          <button type="button" class="btn-vue" data-action="seule" data-i18n-title="btnSeule" title="N’afficher que cette vue (touche S)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="9" rx="1.2"/></svg><span class="libelle-vue" data-i18n="seule">Seule</span></button>
+          <button type="button" class="btn-vue" data-action="retour" data-i18n-title="btnRetour" title="Revenir à toutes les vues (touche S ou Échap)" hidden><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 6l3 3M2 6h6.5a3.5 3.5 0 0 1 0 7H6"/></svg><span class="libelle-vue" data-i18n="toutesVues">Toutes les vues</span></button>
+        </div>
+      </div>
+      <div class="vignette" id="vignette-1" data-plan="1">
+        <div class="vignette-tete" id="tete-1"></div>
+        <svg class="graphe2d" id="svg-1" role="img" aria-label="La trace dans le plan y = b" data-i18n-aria="svgY"></svg>
+        <div class="etiquettes" id="etiq2d-1" aria-hidden="true"></div>
+        <div class="boutons-vue" data-cadre="vy" role="group" aria-label="Cette vue" data-i18n-aria="boutonsVue">
+          <span class="autres-vues"></span>
+          <button type="button" class="btn-vue" data-action="grand" data-i18n-title="btnGrand" data-i18n-aria="btnGrand" title="Mettre cette vue en grand (touche G)" aria-label="Mettre cette vue en grand (touche G)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5 8 6M5.5 12.5h-4v-4M1.5 12.5 6 8"/></svg></button>
+          <button type="button" class="btn-vue" data-action="seule" data-i18n-title="btnSeule" title="N’afficher que cette vue (touche S)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="9" rx="1.2"/></svg><span class="libelle-vue" data-i18n="seule">Seule</span></button>
+          <button type="button" class="btn-vue" data-action="retour" data-i18n-title="btnRetour" title="Revenir à toutes les vues (touche S ou Échap)" hidden><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 6l3 3M2 6h6.5a3.5 3.5 0 0 1 0 7H6"/></svg><span class="libelle-vue" data-i18n="toutesVues">Toutes les vues</span></button>
+        </div>
+      </div>
+      <div class="vignette" id="vignette-2" data-plan="2">
+        <div class="vignette-tete" id="tete-2"></div>
+        <svg class="graphe2d" id="svg-2" role="img" aria-label="La trace dans le plan z = c" data-i18n-aria="svgZ"></svg>
+        <div class="etiquettes" id="etiq2d-2" aria-hidden="true"></div>
+        <div class="boutons-vue" data-cadre="vz" role="group" aria-label="Cette vue" data-i18n-aria="boutonsVue">
+          <span class="autres-vues"></span>
+          <button type="button" class="btn-vue" data-action="grand" data-i18n-title="btnGrand" data-i18n-aria="btnGrand" title="Mettre cette vue en grand (touche G)" aria-label="Mettre cette vue en grand (touche G)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5 8 6M5.5 12.5h-4v-4M1.5 12.5 6 8"/></svg></button>
+          <button type="button" class="btn-vue" data-action="seule" data-i18n-title="btnSeule" title="N’afficher que cette vue (touche S)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="9" rx="1.2"/></svg><span class="libelle-vue" data-i18n="seule">Seule</span></button>
+          <button type="button" class="btn-vue" data-action="retour" data-i18n-title="btnRetour" title="Revenir à toutes les vues (touche S ou Échap)" hidden><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 6l3 3M2 6h6.5a3.5 3.5 0 0 1 0 7H6"/></svg><span class="libelle-vue" data-i18n="toutesVues">Toutes les vues</span></button>
+        </div>
+      </div>
+      <!-- courbes de niveau : le plan xy, les courbes f(x, y) = k -->
+      <div class="vignette" id="vignette-niveaux" data-plan="3">
+        <div class="vignette-tete" id="tete-niveaux"></div>
+        <svg class="graphe2d" id="svg-niveaux" role="img" aria-label="Les courbes de niveau, dans le plan xy" data-i18n-aria="svgNiveaux"></svg>
+        <div class="etiquettes" id="etiq2d-niveaux" aria-hidden="true"></div>
+        <div class="boutons-vue" data-cadre="vn" role="group" aria-label="Cette vue" data-i18n-aria="boutonsVue">
+          <span class="autres-vues"></span>
+          <button type="button" class="btn-vue" data-action="grand" data-i18n-title="btnGrand" data-i18n-aria="btnGrand" title="Mettre cette vue en grand (touche G)" aria-label="Mettre cette vue en grand (touche G)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5 8 6M5.5 12.5h-4v-4M1.5 12.5 6 8"/></svg></button>
+          <button type="button" class="btn-vue" data-action="seule" data-i18n-title="btnSeule" title="N’afficher que cette vue (touche S)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="9" rx="1.2"/></svg><span class="libelle-vue" data-i18n="seule">Seule</span></button>
+          <button type="button" class="btn-vue" data-action="retour" data-i18n-title="btnRetour" title="Revenir à toutes les vues (touche S ou Échap)" hidden><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 6l3 3M2 6h6.5a3.5 3.5 0 0 1 0 7H6"/></svg><span class="libelle-vue" data-i18n="toutesVues">Toutes les vues</span></button>
+        </div>
+      </div>
+      <div class="vignette large" id="vignette-carte">
+        <div class="vignette-tete tete-chemins" id="tete-carte">
+          <div class="choix-chemins" id="choix-chemins" role="group" aria-label="Les chemins" data-i18n-aria="choixChemins"></div>
+          <span class="point-limite" data-i18n-title="pointLimite" title="Le point (a, b) (on peut aussi cliquer sur la surface)"><span class="math-libelle">(<i>a</i>, <i>b</i>) =</span> (<input id="champ-pa" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="a">, <input id="champ-pb" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="b">)</span>
+          <span class="type verdict-court" id="verdict-court" aria-live="polite"></span>
+        </div>
+        <svg class="graphe2d" id="svg-carte" role="img" aria-label="Les valeurs de f le long des chemins" data-i18n-aria="svgCarte"></svg>
+        <div class="etiquettes" id="etiq2d-carte" aria-hidden="true"></div>
+        <div class="boutons-vue" data-cadre="chemins" role="group" aria-label="Cette vue" data-i18n-aria="boutonsVue">
+          <span class="autres-vues"></span>
+          <button type="button" class="btn-vue" data-action="grand" data-i18n-title="btnGrand" data-i18n-aria="btnGrand" title="Mettre cette vue en grand (touche G)" aria-label="Mettre cette vue en grand (touche G)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5 8 6M5.5 12.5h-4v-4M1.5 12.5 6 8"/></svg></button>
+          <button type="button" class="btn-vue" data-action="seule" data-i18n-title="btnSeule" title="N’afficher que cette vue (touche S)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="9" rx="1.2"/></svg><span class="libelle-vue" data-i18n="seule">Seule</span></button>
+          <button type="button" class="btn-vue" data-action="retour" data-i18n-title="btnRetour" title="Revenir à toutes les vues (touche S ou Échap)" hidden><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 6l3 3M2 6h6.5a3.5 3.5 0 0 1 0 7H6"/></svg><span class="libelle-vue" data-i18n="toutesVues">Toutes les vues</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="commande" id="commande">
+      <!-- traces : pour chaque plan, son curseur et, dessous, « plusieurs courbes » -->
+      <div class="colonne-plan" data-plan="0" data-pour="traces">
+        <div class="rangee-plan" data-plan="0">
+          <label class="bascule-plan x" data-i18n-title="basculeX" title="Afficher le plan x = a (touche X)"><input type="checkbox" id="actif-0" checked><span class="math-libelle"><i>x</i> =</span></label>
+          <input type="range" id="curseur-0" min="0" max="1000" step="1" value="500" aria-label="a">
+          <output id="val-0" for="curseur-0"></output>
+          <button type="button" class="btn petit balayer" id="balayer-0" data-i18n-title="balayer" title="Balayer : le plan traverse la surface (Espace)">▶</button>
+        </div>
+        <!-- plusieurs courbes : les traces x = k pour plusieurs valeurs de k -->
+        <div class="rangee-famille" data-plan="0">
+          <label class="bascule-famille" data-i18n-title="familleX" title="Afficher les traces x = k pour plusieurs valeurs de k (Maj + X)"><input type="checkbox" id="famille-0"><span data-i18n="plusieurs">Plusieurs courbes</span></label>
+          <span class="reglages-famille" id="reglages-0" hidden>
+            <button type="button" class="btn petit" data-famille="0" data-pas="-1" data-i18n-title="moinsCourbes" title="Une courbe de moins">−</button>
+            <output class="nb-famille" id="nb-0" for="valeurs-0"></output>
+            <button type="button" class="btn petit" data-famille="0" data-pas="1" data-i18n-title="plusCourbes" title="Une courbe de plus">+</button>
+            <input type="text" class="valeurs-famille" id="valeurs-0" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Les valeurs de a" data-i18n-aria="valeursA" data-i18n-title="valeursFamille" title="Les valeurs, séparées par des points-virgules (Entrée pour appliquer)">
+          </span>
+        </div>
+      </div>
+      <div class="colonne-plan" data-plan="1" data-pour="traces">
+        <div class="rangee-plan" data-plan="1">
+          <label class="bascule-plan y" data-i18n-title="basculeY" title="Afficher le plan y = b (touche Y)"><input type="checkbox" id="actif-1" checked><span class="math-libelle"><i>y</i> =</span></label>
+          <input type="range" id="curseur-1" min="0" max="1000" step="1" value="500" aria-label="b">
+          <output id="val-1" for="curseur-1"></output>
+          <button type="button" class="btn petit balayer" id="balayer-1" data-i18n-title="balayer" title="Balayer : le plan traverse la surface (Espace)">▶</button>
+        </div>
+        <!-- plusieurs courbes : les traces y = k pour plusieurs valeurs de k -->
+        <div class="rangee-famille" data-plan="1">
+          <label class="bascule-famille" data-i18n-title="familleY" title="Afficher les traces y = k pour plusieurs valeurs de k (Maj + Y)"><input type="checkbox" id="famille-1"><span data-i18n="plusieurs">Plusieurs courbes</span></label>
+          <span class="reglages-famille" id="reglages-1" hidden>
+            <button type="button" class="btn petit" data-famille="1" data-pas="-1" data-i18n-title="moinsCourbes" title="Une courbe de moins">−</button>
+            <output class="nb-famille" id="nb-1" for="valeurs-1"></output>
+            <button type="button" class="btn petit" data-famille="1" data-pas="1" data-i18n-title="plusCourbes" title="Une courbe de plus">+</button>
+            <input type="text" class="valeurs-famille" id="valeurs-1" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Les valeurs de b" data-i18n-aria="valeursB" data-i18n-title="valeursFamille" title="Les valeurs, séparées par des points-virgules (Entrée pour appliquer)">
+          </span>
+        </div>
+      </div>
+      <div class="colonne-plan" data-plan="2" data-pour="traces">
+        <div class="rangee-plan" data-plan="2">
+          <label class="bascule-plan z" data-i18n-title="basculeZ" title="Afficher le plan z = c (touche Z)"><input type="checkbox" id="actif-2" checked><span class="math-libelle"><i>z</i> =</span></label>
+          <input type="range" id="curseur-2" min="0" max="1000" step="1" value="500" aria-label="c">
+          <output id="val-2" for="curseur-2"></output>
+          <button type="button" class="btn petit balayer" id="balayer-2" data-i18n-title="balayer" title="Balayer : le plan traverse la surface (Espace)">▶</button>
+        </div>
+        <!-- plusieurs courbes : les traces z = k pour plusieurs valeurs de k -->
+        <div class="rangee-famille" data-plan="2">
+          <label class="bascule-famille" data-i18n-title="familleZ" title="Afficher les traces z = k pour plusieurs valeurs de k (Maj + Z)"><input type="checkbox" id="famille-2"><span data-i18n="plusieurs">Plusieurs courbes</span></label>
+          <span class="reglages-famille" id="reglages-2" hidden>
+            <button type="button" class="btn petit" data-famille="2" data-pas="-1" data-i18n-title="moinsCourbes" title="Une courbe de moins">−</button>
+            <output class="nb-famille" id="nb-2" for="valeurs-2"></output>
+            <button type="button" class="btn petit" data-famille="2" data-pas="1" data-i18n-title="plusCourbes" title="Une courbe de plus">+</button>
+            <input type="text" class="valeurs-famille" id="valeurs-2" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Les valeurs de c" data-i18n-aria="valeursC" data-i18n-title="valeursFamille" title="Les valeurs, séparées par des points-virgules (Entrée pour appliquer)">
+          </span>
+        </div>
+      </div>
+      <!-- courbes de niveau : le curseur de k et, dessous, « plusieurs courbes » -->
+      <div class="colonne-plan" data-plan="3" data-pour="niveau" hidden>
+        <div class="rangee-plan" data-plan="3">
+          <label class="bascule-plan k" data-i18n-title="basculeK" title="Afficher la courbe de niveau f(x, y) = k (touche K)"><input type="checkbox" id="actif-3" checked><span class="math-libelle"><i>k</i> =</span></label>
+          <input type="range" id="curseur-3" min="0" max="1000" step="1" value="500" aria-label="k">
+          <output id="val-3" for="curseur-3"></output>
+          <button type="button" class="btn petit balayer" id="balayer-3" data-i18n-title="balayerNiveau" title="Balayer : k parcourt les valeurs de f (Espace)">▶</button>
+        </div>
+        <!-- plusieurs courbes : les courbes de niveau f(x, y) = k pour plusieurs valeurs de k -->
+        <div class="rangee-famille" data-plan="3">
+          <label class="bascule-famille" data-i18n-title="familleK" title="Afficher les courbes de niveau f(x, y) = k pour plusieurs valeurs de k (Maj + K)"><input type="checkbox" id="famille-3"><span data-i18n="plusieurs">Plusieurs courbes</span></label>
+          <span class="reglages-famille" id="reglages-3" hidden>
+            <button type="button" class="btn petit" data-famille="3" data-pas="-1" data-i18n-title="moinsCourbes" title="Une courbe de moins">−</button>
+            <output class="nb-famille" id="nb-3" for="valeurs-3"></output>
+            <button type="button" class="btn petit" data-famille="3" data-pas="1" data-i18n-title="plusCourbes" title="Une courbe de plus">+</button>
+            <input type="text" class="valeurs-famille" id="valeurs-3" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Les valeurs de k" data-i18n-aria="valeursK" data-i18n-title="valeursFamille" title="Les valeurs, séparées par des points-virgules (Entrée pour appliquer)">
+          </span>
+        </div>
+      </div>
+      <!-- limites : la pente m des droites et le coefficient des paraboles -->
+      <div class="rangee-plan" data-pour="limites" data-chemin="droite" hidden>
+        <span class="bascule-plan chemin-droite"><span class="math-libelle"><i>m</i> =</span></span>
+        <input type="range" id="curseur-m" min="-3" max="3" step="0.05" value="1" aria-label="m">
+        <output id="val-m" for="curseur-m"></output>
+        <span class="indice-commande" data-i18n="penteDroite">pente de la droite</span>
+      </div>
+      <div class="rangee-plan" data-pour="limites" data-chemin="parabole" hidden>
+        <span class="bascule-plan chemin-parabole"><span class="math-libelle"><i>p</i> =</span></span>
+        <input type="range" id="curseur-p" min="-3" max="3" step="0.05" value="1" aria-label="p">
+        <output id="val-p" for="curseur-p"></output>
+        <span class="indice-commande" data-i18n="coefParaboles">coefficient des paraboles</span>
+      </div>
+    </div>
+
+    <div class="barre-outils">
+      <div class="groupe-btn">
+        <button id="btn-zoom-moins" class="btn" type="button" data-i18n-title="btnZoomMoins" title="Agrandir la fenêtre (−)">−</button>
+        <button id="btn-zoom-plus" class="btn" type="button" data-i18n-title="btnZoomPlus" title="Réduire la fenêtre (+)">+</button>
+        <button id="btn-recadrer" class="btn" type="button" data-i18n="btnRecadrer" data-i18n-title="btnRecadrer" title="Revenir à la fenêtre et à la vue de départ (double-clic, touche F)">Recadrer</button>
+      </div>
+      <label class="bascule" data-i18n-title="btnMaillage" title="Le maillage : des traces x = cte, y = cte et z = cte à intervalles réguliers (touche M)">
+        <input id="case-maillage" type="checkbox" checked>
+        <span data-i18n="maillage">Maillage</span>
+      </label>
+      <label class="bascule" data-i18n-title="btnTranslucide" title="Surface translucide (touche T)">
+        <input id="case-translucide" type="checkbox">
+        <span data-i18n="translucide">Translucide</span>
+      </label>
+      <label class="bascule" data-i18n-title="btnEchelle" title="Même échelle sur les trois axes (touche E)">
+        <input id="case-echelle" type="checkbox" checked>
+        <span data-i18n="memeEchelle">Même échelle</span>
+      </label>
+      <label class="bascule" data-i18n-title="btnRotation" title="Rotation automatique (touche R)">
+        <input id="case-rotation" type="checkbox">
+        <span data-i18n="rotation">Rotation</span>
+      </label>
+      <div class="groupe-btn droite">
+        <button id="btn-lien" class="btn" type="button" data-i18n="btnLien" data-i18n-title="btnLien" title="Copier l’adresse de cette configuration">🔗&nbsp;Copier le lien</button>
+      </div>
+    </div>
+    <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  </section>
+
+  <!-- ===================== Panneau ===================== -->
+  <aside class="panneau">
+
+    <section class="carte" id="carte-surface">
+      <h2 data-i18n="carteSurface">La surface</h2>
+      <label class="champ-terme" for="champ-equation">
+        <span class="pastille s" aria-hidden="true"></span>
+        <input id="champ-equation" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" value="z = 4x^2 + y^2" aria-describedby="apercu-equation erreur-equation" data-i18n-title="champEquation" title="Une équation en x, y et z, par exemple z = x^2 - y^2 ou x^2 + y^2/4 + z^2 = 1">
+      </label>
+      <div id="apercu-equation" class="apercu-terme" aria-live="polite"></div>
+      <p id="erreur-equation" class="erreur" role="alert" hidden></p>
+      <div id="exemples"></div>
+    </section>
+
+    <p class="pied" data-i18n="pied">Surfaces et traces · UQTR · P.-O. Parisé · 2026</p>
+  </aside>
+</main>
+
+<!-- ===================== Aide ===================== -->
+<dialog id="aide">
+  <div class="aide-corps">
+    <div data-i18n="aide">
+    <h2>Surfaces et traces</h2>
+    <p>Le <b>graphe</b> d’une fonction de deux variables est une surface de l’espace. Pour l’esquisser, on coupe la surface par des plans parallèles aux plans de coordonnées : les courbes obtenues sont ses <b>traces</b> (ou sections). L’application trace la surface d’une équation en <span class="m">\(x\)</span>, <span class="m">\(y\)</span> et <span class="m">\(z\)</span>, ses traces et, pour une fonction <span class="m">\(f(x, y)\)</span>, ses courbes de niveau et ses valeurs le long de chemins vers un point.</p>
+    <ul>
+      <li><b>Les traces :</b> les plans <span class="m">\(x = a\)</span> (parallèle au plan <span class="m">\(yz\)</span>), <span class="m">\(y = b\)</span> (parallèle au plan <span class="m">\(xz\)</span>) et <span class="m">\(z = c\)</span> (parallèle au plan <span class="m">\(xy\)</span>) coupent la surface ; chaque trace est aussi dessinée dans son plan, dans sa propre vue (à droite, par défaut), avec son type (ellipse, hyperbole, parabole…). En gris pâle : les traces pour d’autres valeurs, comme dans les figures du manuel. Pour le graphe d’une fonction <span class="m">\(f\)</span>, la trace <span class="m">\(z = c\)</span> est la courbe de niveau <span class="m">\(f(x, y) = c\)</span>, et les traces grises forment le diagramme de courbes de niveau. Le bouton ▶ fait traverser la surface par le plan.</li>
+      <li><b>Plusieurs courbes :</b> sous chaque curseur, cette case trace les traces <span class="m">\(x = k\)</span> (ou <span class="m">\(y = k\)</span>, ou <span class="m">\(z = k\)</span>) pour plusieurs valeurs de <span class="m">\(k\)</span>, sur la surface et dans sa vue. Les boutons − et + changent le nombre de courbes (des valeurs régulièrement espacées) ; on peut aussi taper ses propres valeurs, séparées par des points-virgules, puis Entrée.</li>
+      <li><b>Courbes de niveau :</b> pour une fonction <span class="m">\(z = f(x, y)\)</span>, la courbe de niveau <span class="m">\(f(x, y) = k\)</span> est l’ensemble des points du plan où <span class="m">\(f\)</span> vaut <span class="m">\(k\)</span>. Elle est tracée seulement dans le plan <span class="m">\(xy\)</span> : dans sa propre vue et, en 3D, dans le plan <span class="m">\(z = 0\)</span> (jamais sur la surface). Le curseur règle <span class="m">\(k\)</span> (le bouton ▶ lui fait parcourir les valeurs de <span class="m">\(f\)</span>) ; <b>Plusieurs courbes</b> trace les courbes de niveau pour plusieurs valeurs de <span class="m">\(k\)</span> : le diagramme de courbes de niveau.</li>
+      <li><b>Limites et chemins :</b> les valeurs de <span class="m">\(f\)</span> le long de chemins vers <span class="m">\((a, b)\)</span> (les axes, les droites, les paraboles), en fonction du paramètre <span class="m">\(t\)</span> du chemin, avec la limite le long de chaque chemin. Si deux chemins donnent des limites différentes, la limite n’existe pas. Pour une fonction rationnelle, la limite le long de chaque chemin est calculée exactement.</li>
+    </ul>
+    <h3>Les vues</h3>
+    <ul>
+      <li>Le bouton <b>⤢</b> d’une vue la met en grand ; <b>Seule</b> n’affiche qu’elle, et <b>Toutes les vues</b> ramène les autres.</li>
+      <li>Les icônes en haut à droite choisissent la disposition : une vue en grand et les autres en colonne à droite (par défaut), une vue en grand et les autres en bandeau dessous, les vues en grille, deux vues côte à côte (le sélecteur en haut de la vue de droite choisit la seconde vue), ou une seule vue. Chaque onglet garde sa propre disposition ; celui des courbes de niveau s’ouvre sur la carte seule. Sur un téléphone, les vues s’empilent.</li>
+      <li><kbd>G</kbd> : la vue suivante en grand · <kbd>S</kbd> : une seule vue, ou toutes · <kbd>Échap</kbd> : toutes les vues.</li>
+    </ul>
+    <h3>La vue 3D</h3>
+    <ul>
+      <li>Glisser = tourner, molette ou pincement = rapprocher, double-clic ou <kbd>F</kbd> = recadrer. Les boutons <b>xy</b>, <b>yz</b> et <b>xz</b> regardent la surface de dessus, de face ou de côté.</li>
+      <li>Un clic sur la surface fait passer les trois plans par ce point (onglet des traces), y fait passer la courbe de niveau (onglet des courbes de niveau), ou y déplace le point <span class="m">\((a, b)\)</span> (onglet des limites).</li>
+      <li>Les parties cachées des courbes sont en pointillé. Le maillage montre des traces à intervalles réguliers.</li>
+      <li><b>Clavier :</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> : l’onglet · <kbd>←</kbd> <kbd>→</kbd> : déplacer le plan choisi (ou <span class="m">\(k\)</span>, ou <span class="m">\(m\)</span>) · <kbd>↑</kbd> <kbd>↓</kbd> : choisir le plan · <kbd>Espace</kbd> : balayer · <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> : afficher un plan · <kbd>Maj</kbd> + <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> (ou <kbd>K</kbd>) : plusieurs courbes · <kbd>K</kbd> : la courbe de niveau · <kbd>M</kbd> : maillage · <kbd>T</kbd> : translucide · <kbd>E</kbd> : même échelle · <kbd>R</kbd> : rotation · <kbd>V</kbd> : vue 3D · <kbd>P</kbd> : panneau.</li>
+    </ul>
+    <h3>Écrire l’équation</h3>
+    <p>Une équation en <span class="m">\(x\)</span>, <span class="m">\(y\)</span>, <span class="m">\(z\)</span> : <code>z = 4x^2 + y^2</code>, <code>x^2 + y^2/9 + z^2/4 = 1</code>, <code>x^2 + y^2 = 1</code>, <code>4x^2 - y^2 + 2z^2 + 4 = 0</code>. Une expression seule en <span class="m">\(x\)</span> et <span class="m">\(y\)</span> est lue comme <span class="m">\(z = f(x, y)\)</span>, et <code>f(x, y) = …</code> est aussi accepté. Opérations : <code>+ - * / ^</code>, parenthèses, <code>sqrt</code>, <code>ln</code> (aussi <code>log</code>), <code>exp</code> ou <code>e^</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>arctan</code>, <code>arcsin</code>, <code>|x|</code>, <code>pi</code>. Le produit peut être sous-entendu : <code>2xy</code>, <code>x e^y</code>, <code>3x^2 y</code>. La virgule décimale est acceptée : <code>0,5</code>.</p>
+    <p class="indice">L’application reconnaît une variable isolée (<span class="m">\(z = f(x, y)\)</span>, ou une variable qui n’apparaît qu’au premier degré, comme <span class="m">\(y\)</span> dans <span class="m">\(x^2 + 2z^2 - 6x - y + 10 = 0\)</span>) et trace alors le graphe d’une fonction ; sinon, elle trace la surface <span class="m">\(F(x, y, z) = 0\)</span>. Le type de chaque trace (ellipse, hyperbole, parabole…) est calculé à partir de son équation.</p>
+    </div>
+    <div class="rangee droite"><button id="btn-fermer-aide" class="btn primaire" type="button" data-i18n="btnFermer">Fermer</button></div>
+  </div>
+</dialog>
+
+<div id="annonce" class="visuellement-cache" aria-live="polite"></div>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script src="surfaces-core.js"></script>
+<script src="surfaces-maillage.js"></script>
+<script src="rendu3d.js"></script>
+<script src="catalogue.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
