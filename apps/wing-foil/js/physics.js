@@ -45,6 +45,105 @@
   function expK(dt, tau) { return 1 - Math.exp(-dt / tau); }
 
   // ------------------------------------------------------------------
+  // Modèle avancé : outils (voir PHYSIQUE.md, § 13)
+  // ------------------------------------------------------------------
+  // générateur pseudo-aléatoire à graine (mulberry32) : les essais restent reproductibles
+  function rng32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  // système linéaire n × n (élimination de Gauss, pivot partiel) ; la solution remplace b
+  function solveLin(M, b, n) {
+    var i, j, k, p, mx, t, f;
+    for (k = 0; k < n; k++) {
+      p = k; mx = Math.abs(M[k * n + k]);
+      for (i = k + 1; i < n; i++) { t = Math.abs(M[i * n + k]); if (t > mx) { mx = t; p = i; } }
+      if (mx < 1e-12) continue;
+      if (p !== k) {
+        for (j = k; j < n; j++) { t = M[k * n + j]; M[k * n + j] = M[p * n + j]; M[p * n + j] = t; }
+        t = b[k]; b[k] = b[p]; b[p] = t;
+      }
+      for (i = k + 1; i < n; i++) {
+        f = M[i * n + k] / M[k * n + k];
+        if (f === 0) continue;
+        for (j = k + 1; j < n; j++) M[i * n + j] -= f * M[k * n + j];
+        b[i] -= f * b[k];
+      }
+    }
+    for (i = n - 1; i >= 0; i--) {
+      t = b[i];
+      for (j = i + 1; j < n; j++) t -= M[i * n + j] * b[j];
+      b[i] = Math.abs(M[i * n + i]) > 1e-12 ? t / M[i * n + i] : 0;
+    }
+  }
+  // Portance instationnaire : fonction indicielle de Wagner, approximation de R. T. Jones
+  //   φ(s) = 1 − 0,165·e^(−0,0455 s) − 0,335·e^(−0,3 s),  s = 2·U·t/c (demi-cordes parcourues).
+  // w est la vitesse normale au 3/4 de corde ; la fonction renvoie la vitesse « effective » vue par la circulation.
+  var WAG_A1 = 0.165, WAG_B1 = 0.0455, WAG_A2 = 0.335, WAG_B2 = 0.3;
+  function wagner(sp, w, U, dt) {
+    if (sp.wq === null || sp.wq === undefined) { sp.wq = w; sp.X1 = 0; sp.X2 = 0; return w; }
+    var ds = 2 * U * dt / sp.c, dw = w - sp.wq;
+    sp.wq = w;
+    var e1 = Math.exp(-WAG_B1 * ds), e2 = Math.exp(-WAG_B2 * ds);
+    sp.X1 = sp.X1 * e1 + WAG_A1 * dw * Math.sqrt(e1);
+    sp.X2 = sp.X2 * e2 + WAG_A2 * dw * Math.sqrt(e2);
+    return w - sp.X1 - sp.X2;
+  }
+  // Surface libre à nombre de Froude fini, pour une ligne portante de charge elliptique d'envergure b à la profondeur h.
+  // La traînée due à la portance vaut D_i·(1 + σ + δ) : D_i en milieu infini, σ(2h/b) l'interférence « biplan » de l'image
+  // (limite des grandes vitesses), δ(h/b, β) la correction de Froude fini, β = g·b/U². δ = W − 2σ, où W est l'intégrale de
+  // résistance de vague (type Havelock) de la ligne portante. Table calculée hors ligne (tests/table-surface-libre.py) ;
+  // vérifications : σ redonne les valeurs de Prandtl, W → 2σ quand β → 0, et la limite bidimensionnelle quand β → ∞.
+  var FS_ETA = [0, 0.02, 0.04, 0.07, 0.1, 0.14, 0.18, 0.23, 0.3, 0.38, 0.48, 0.6, 0.75, 0.95, 1.2, 1.6];
+  var FS_BETA = [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6];
+  var FS_SIGMA = [1.0000, 0.8163, 0.7027, 0.5778, 0.4842, 0.3901, 0.3194, 0.2535, 0.1886, 0.1393, 0.0995, 0.0700, 0.0480, 0.0315, 0.0204, 0.0118];
+  var FS_DELTA = [
+    [0.0000, 0.0438, 0.0895, 0.1368, 0.1856, 0.2869, 0.3925, 0.5020, 0.6726, 0.8499, 1.0953, 1.4145, 1.7455, 2.4360, 3.1566, 3.9002, 5.4374, 7.0207, 8.6344],
+    [0.0000, 0.0385, 0.0787, 0.1204, 0.1634, 0.2524, 0.3451, 0.4408, 0.5891, 0.7421, 0.9519, 1.2213, 1.4965, 2.0568, 2.6219, 3.1845, 4.2838, 5.3302, 6.3116],
+    [0.0000, 0.0342, 0.0700, 0.1072, 0.1454, 0.2245, 0.3066, 0.3909, 0.5209, 0.6539, 0.8345, 1.0631, 1.2927, 1.7477, 2.1892, 2.6110, 3.3817, 4.0457, 4.6016],
+    [0.0000, 0.0290, 0.0596, 0.0912, 0.1237, 0.1908, 0.2600, 0.3306, 0.4383, 0.5470, 0.6921, 0.8715, 1.0465, 1.3776, 1.6775, 1.9426, 2.3659, 2.6544, 2.8247],
+    [0.0000, 0.0250, 0.0513, 0.0786, 0.1066, 0.1642, 0.2231, 0.2828, 0.3728, 0.4623, 0.5794, 0.7203, 0.8532, 1.0908, 1.2877, 1.4437, 1.6417, 1.7114, 1.6832],
+    [0.0000, 0.0208, 0.0428, 0.0656, 0.0889, 0.1365, 0.1848, 0.2331, 0.3046, 0.3742, 0.4625, 0.5641, 0.6549, 0.8020, 0.9039, 0.9646, 0.9848, 0.9075, 0.7716],
+    [0.0000, 0.0176, 0.0363, 0.0556, 0.0753, 0.1153, 0.1554, 0.1949, 0.2523, 0.3066, 0.3731, 0.4456, 0.5058, 0.5900, 0.6302, 0.6340, 0.5628, 0.4300, 0.2737],
+    [0.0000, 0.0147, 0.0302, 0.0462, 0.0625, 0.0952, 0.1275, 0.1586, 0.2026, 0.2425, 0.2888, 0.3349, 0.3682, 0.4001, 0.3938, 0.3595, 0.2420, 0.1009, -0.0344],
+    [0.0000, 0.0117, 0.0241, 0.0369, 0.0497, 0.0751, 0.0994, 0.1222, 0.1527, 0.1785, 0.2052, 0.2269, 0.2365, 0.2266, 0.1890, 0.1356, 0.0136, -0.0988, -0.1877],
+    [0.0000, 0.0094, 0.0194, 0.0296, 0.0397, 0.0593, 0.0774, 0.0935, 0.1135, 0.1286, 0.1412, 0.1460, 0.1407, 0.1087, 0.0608, 0.0077, -0.0903, -0.1632, -0.2112],
+    [0.0000, 0.0075, 0.0155, 0.0235, 0.0313, 0.0459, 0.0586, 0.0692, 0.0807, 0.0873, 0.0892, 0.0827, 0.0688, 0.0287, -0.0163, -0.0583, -0.1223, -0.1602, -0.1803],
+    [0.0000, 0.0060, 0.0124, 0.0186, 0.0246, 0.0352, 0.0437, 0.0499, 0.0550, 0.0556, 0.0508, 0.0383, 0.0214, -0.0162, -0.0510, -0.0787, -0.1134, -0.1293, -0.1359],
+    [0.0000, 0.0048, 0.0098, 0.0147, 0.0191, 0.0264, 0.0314, 0.0342, 0.0346, 0.0313, 0.0228, 0.0085, -0.0072, -0.0365, -0.0588, -0.0738, -0.0888, -0.0938, -0.0954],
+    [0.0000, 0.0038, 0.0077, 0.0113, 0.0143, 0.0188, 0.0210, 0.0212, 0.0183, 0.0129, 0.0035, -0.0093, -0.0213, -0.0397, -0.0509, -0.0570, -0.0616, -0.0627, -0.0629],
+    [0.0000, 0.0030, 0.0060, 0.0085, 0.0105, 0.0128, 0.0130, 0.0115, 0.0071, 0.0013, -0.0069, -0.0163, -0.0239, -0.0334, -0.0378, -0.0396, -0.0407, -0.0408, -0.0408],
+    [0.0000, 0.0023, 0.0043, 0.0059, 0.0069, 0.0072, 0.0059, 0.0035, -0.0011, -0.0057, -0.0111, -0.0161, -0.0193, -0.0223, -0.0232, -0.0235, -0.0236, -0.0236, -0.0236]
+  ];
+  function tabIndex(t, x) {            // indice i tel que t[i] <= x < t[i+1] (borné)
+    var n = t.length, i = 0;
+    if (x >= t[n - 1]) return n - 2;
+    while (i < n - 2 && x >= t[i + 1]) i++;
+    return i;
+  }
+  function interp1(t, y, x) {
+    var i = tabIndex(t, x), u = clamp((x - t[i]) / (t[i + 1] - t[i]), 0, 1);
+    return y[i] + (y[i + 1] - y[i]) * u;
+  }
+  function fsSigma(eta) {              // au-delà de la table, σ décroît comme 1/η² (deux doublets éloignés)
+    var n = FS_ETA.length - 1;
+    if (eta >= FS_ETA[n]) return FS_SIGMA[n] * Math.pow(FS_ETA[n] / eta, 2);
+    return interp1(FS_ETA, FS_SIGMA, eta < 0 ? 0 : eta);
+  }
+  function fsDelta(eta, beta) {
+    if (!(eta > 0)) eta = 0;
+    if (!(beta > 0)) return 0;
+    var i = tabIndex(FS_ETA, eta), j = tabIndex(FS_BETA, beta);
+    var u = clamp((eta - FS_ETA[i]) / (FS_ETA[i + 1] - FS_ETA[i]), 0, 1), v = clamp((beta - FS_BETA[j]) / (FS_BETA[j + 1] - FS_BETA[j]), 0, 1);
+    var a = FS_DELTA[i], b = FS_DELTA[i + 1];
+    return (a[j] + (a[j + 1] - a[j]) * v) * (1 - u) + (b[j] + (b[j + 1] - b[j]) * v) * u;
+  }
+
+  // ------------------------------------------------------------------
   // Matériel
   // ------------------------------------------------------------------
   var GEAR = {
@@ -124,19 +223,22 @@
   function makeAssist(level) {
     // trimK     : le manche commande un taux de montée, le rider tient la hauteur tout seul
     // heightK   : rappel vers le milieu du mât
-    // rollTrimK : le rider tient son cap tout seul (manche de carre = taux de virage)
+    // rollTrimK : le rider tient son cap tout seul (manche de carre = taux de virage) ; 0 : c'est la carre du joueur qui tient le cap
+    // heelAuto  : part de la contre-gîte d'équilibre que le rider prend tout seul face à la traction latérale de la wing.
+    //             Le reste est à la charge du joueur : sans carre au vent, la planche abat, d'autant plus vite que la wing tire.
     // reflexTau : temps de réaction des appuis ; leanTau : temps de réaction du corps face à la wing
+    // swimMin   : après une chute, temps pour rejoindre la planche et récupérer la wing ; mountDur : durée de la remontée
     if (level === 'assiste' || level === 'debutant') {
-      return { level: 'assiste', trimK: 0.22, heightK: 0.12, hTarget: 0.55, rollTrimK: 1.2,
-               reflexTau: 0.05, leanTau: 0.10, autoFlip: true, autoFeet: true, liftoffTrim: true };
+      return { level: 'assiste', trimK: 0.22, heightK: 0.12, hTarget: 0.55, rollTrimK: 1.2, heelAuto: 1,
+               reflexTau: 0.05, leanTau: 0.10, autoFlip: true, autoFeet: true, liftoffTrim: true, swimMin: 1.5, mountDur: 2.2 };
     }
     if (level === 'expert') {
-      return { level: 'expert', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0,
-               reflexTau: 0.14, leanTau: 0.35, autoFlip: false, autoFeet: false, liftoffTrim: false };
+      return { level: 'expert', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0, heelAuto: 0.2,
+               reflexTau: 0.14, leanTau: 0.35, autoFlip: false, autoFeet: false, liftoffTrim: false, swimMin: 3.5, mountDur: 3.8 };
     }
     // « réaliste » : la hauteur de vol se pilote au pied avant / pied arrière, comme en vrai
-    return { level: 'realiste', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0.9,
-             reflexTau: 0.08, leanTau: 0.20, autoFlip: false, autoFeet: false, liftoffTrim: false };
+    return { level: 'realiste', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0, heelAuto: 0.4,
+             reflexTau: 0.08, leanTau: 0.20, autoFlip: false, autoFeet: false, liftoffTrim: false, swimMin: 2.5, mountDur: 3.2 };
   }
 
   // ------------------------------------------------------------------
@@ -165,11 +267,12 @@
   // ------------------------------------------------------------------
   // Géométrie dérivée du matériel (clé d'un préréglage, ou objet de valeurs libres)
   // ------------------------------------------------------------------
-  function buildGeometry(spec) {
-    var gr, key;
+  // model : 'standard' (défaut) ou 'avance' (ligne portante, portance instationnaire, masse ajoutée : § 13 de PHYSIQUE.md)
+  function buildGeometry(spec, model) {
+    var gr, key, adv = model === 'avance';
     if (spec && typeof spec === 'object') { gr = customGear(spec); key = 'custom:' + JSON.stringify(gr.custom); }
     else { key = GEAR[spec] ? spec : 'freeride'; gr = GEAR[key]; }
-    var B = gr.board, geo = { gear: gr, key: key };
+    var B = gr.board, geo = { gear: gr, key: key, model: adv ? 'avance' : 'standard' };
 
     geo.xMast = -0.26 + (gr.mastPos || 0);   // mât derrière le centre des appuis
     geo.xTail = -0.66;
@@ -205,21 +308,53 @@
     geo.xStab = geo.xMast - 0.52;
     var strips = [], i;
 
-    var W = gr.wing, b = Math.sqrt(W.AR * W.S), c0 = 4 * W.S / (Math.PI * b), Nw = 6, sumA = 0, tmp = [];
+    var W = gr.wing, b = Math.sqrt(W.AR * W.S), c0 = 4 * W.S / (Math.PI * b), Nw = adv ? 10 : 6, sumA = 0, tmp = [];
     for (i = 0; i < Nw; i++) {
+      if (adv) {
+        // modèle avancé : tranches resserrées vers les bouts (répartition en cosinus), bords zL et zR
+        var zL = -0.5 * b * Math.cos(Math.PI * i / Nw), zR = -0.5 * b * Math.cos(Math.PI * (i + 1) / Nw), thc = Math.PI * (i + 0.5) / Nw;
+        tmp.push({ z: -0.5 * b * Math.cos(thc), ch: c0 * Math.sin(thc), a: c0 * Math.sin(thc) * (zR - zL), dz: zR - zL, zL: zL, zR: zR });
+        sumA += c0 * Math.sin(thc) * (zR - zL);
+        continue;
+      }
       var z = b * ((i + 0.5) / Nw - 0.5);
       var ch = c0 * Math.sqrt(1 - Math.pow(2 * z / b, 2));
       tmp.push({ z: z, ch: ch, a: ch * b / Nw }); sumA += ch * b / Nw;
     }
     var pw = { a: 0.95 * 2 * Math.PI * W.AR / (W.AR + 2), a0: W.a0 * DEG, clmax: W.clmax, w: 5 * DEG,
                cd0: W.cd0, k: 1 / (Math.PI * 0.9 * W.AR), cp: 1.0, cdp: 1.6 };
+    // modèle avancé : polaire du profil seul (pente bidimensionnelle) ; l'effet de l'envergure finie et la traînée induite
+    // viennent de la ligne portante. La part de traînée que le facteur d'Oswald 0,9 attribuait au profil reste dans k.
+    var pw2 = { a: 0.95 * 2 * Math.PI, a0: W.a0 * DEG, clmax: W.clmax, w: 5 * DEG,
+                cd0: W.cd0, k: (1 / 0.9 - 1) / (Math.PI * W.AR), cp: 1.0, cdp: 1.6 };
     var iw = W.inc * DEG, ew = [Math.cos(iw), Math.sin(iw), 0], nw = [-Math.sin(iw), Math.cos(iw), 0];
     for (i = 0; i < Nw; i++) {
-      strips.push({ kind: 0, r: [geo.xWing, geo.yFoil, tmp[i].z], S: tmp[i].a * W.S / sumA, c: tmp[i].ch,
-                    e: ew, n: nw, pol: pw, wet: 1 });
+      var Si = tmp[i].a * W.S / sumA;
+      if (adv) {
+        var ci = Si / tmp[i].dz;                               // corde moyenne de la tranche
+        strips.push({ kind: 0, r: [geo.xWing, geo.yFoil, tmp[i].z], S: Si, c: ci, dz: tmp[i].dz,
+                      e: ew, n: nw, pol: pw2, wet: 1, ma: RHO_W * Math.PI * ci * ci * tmp[i].dz / 4 });
+      } else {
+        strips.push({ kind: 0, r: [geo.xWing, geo.yFoil, tmp[i].z], S: Si, c: tmp[i].ch,
+                      e: ew, n: nw, pol: pw, wet: 1 });
+      }
     }
-    geo.wingSpan = b; geo.wingChord = c0; geo.wingPolar = pw;
+    geo.wingSpan = b; geo.wingChord = c0; geo.wingPolar = adv ? pw2 : pw;
     geo.dwK = 2 / (Math.PI * W.AR);          // déflexion sur le stab : eps = dwK * CL
+    if (adv) {
+      // ligne portante : points de contrôle zc, bords ze, matrice d'influence A0 des tourbillons de sillage en milieu infini
+      //   (vitesse induite vers le bas en zc[i] par une circulation unité sur la tranche j)
+      var n1 = Nw + 1, AD = { N: Nw, zc: new Float64Array(Nw), ze: new Float64Array(n1), dz: new Float64Array(Nw),
+        A0: new Float64Array(Nw * Nw), A: new Float64Array(Nw * Nw), M: new Float64Array(Nw * Nw), rhs: new Float64Array(Nw),
+        gam: new Float64Array(Nw), g: new Float64Array(Nw * n1), de: new Float64Array(n1), delta: 0, sig: 0, eps2: Math.pow(0.02 * c0, 2) };
+      for (i = 0; i < Nw; i++) { AD.zc[i] = tmp[i].z; AD.ze[i] = tmp[i].zL; AD.dz[i] = tmp[i].dz; }
+      AD.ze[Nw] = tmp[Nw - 1].zR;
+      for (i = 0; i < Nw; i++) for (j = 0; j < Nw; j++) {
+        AD.A0[i * Nw + j] = (1 / (AD.ze[j + 1] - AD.zc[i]) + 1 / (AD.zc[i] - AD.ze[j])) / (4 * Math.PI);
+      }
+      geo.adv = AD;
+      geo.xLag = geo.xWing - geo.xStab;      // distance aile → stabilisateur (retard du sillage)
+    }
 
     var St = gr.stab, bt = Math.sqrt(St.AR * St.S);
     var pt = { a: 0.95 * 2 * Math.PI * St.AR / (St.AR + 2), a0: 0, clmax: 0.9, w: 5 * DEG,
@@ -240,9 +375,16 @@
     // surface verticale équivalente à l'arrière (fuselage, winglets du stab)
     strips.push({ kind: 3, r: [geo.xStab, geo.yFoil, 0], S: 0.004, c: 0.08, e: [1, 0, 0], n: [0, 0, 1],
                   pol: { a: 2.5, a0: 0, clmax: 0.8, w: 8 * DEG, cd0: 0.02, k: 0.2, cp: 0.9, cdp: 1.2 }, wet: 1 });
+    if (adv) {
+      // masse d'eau entraînée par chaque élément (plaque plane : ρ·π·c²/4 par unité de longueur)
+      for (i = 0; i < strips.length; i++) {
+        if (strips[i].kind === 1) strips[i].ma = RHO_W * Math.PI * strips[i].c * strips[i].c * (bt / 2) / 4;
+        else if (strips[i].kind === 2) strips[i].ma = RHO_W * Math.PI * strips[i].c * strips[i].c * strips[i].len / 4;
+      }
+    }
     geo.strips = strips;
     geo.fuseCdA = 0.0006;
-    geo.pumpEta = 0.55;                      // rendement du pumping de la planche (foil battant)
+    geo.pumpEta = 0.55;                      // rendement du pumping de la planche (foil battant) — modèle standard seulement
 
     // --- masses et inerties
     geo.mRider = gr.riderMass + gr.kitMass;
@@ -274,6 +416,10 @@
     // ventilation : portance locale à partir de laquelle l'air est aspiré (seuil, plage), profondeur d'aspiration
     // et profondeur de maintien d'une poche déjà formée (en cordes)
     geo.ventA = 0.6; geo.ventB = 0.3; geo.ventC = 0.6; geo.ventH = 0.5; geo.ventN = 0.04; geo.ventT = 0.05; geo.ventCd = 0.05; geo.nWing = Nw;
+    // modèle avancé : la poche d'air gagne plus loin le long de l'envergure (essais en bassin : elle remonte la demi-aile),
+    // et le seuil de déclenchement fluctue avec l'état de la surface (écart type, temps de corrélation en secondes)
+    // (ventRip : amplitude des rides de surface, en mètres, sur eau plate)
+    if (adv) { geo.ventN = 0.14; geo.ventSig = 0.30; geo.ventTau = 0.5; geo.ventRip = 0.01; }
     // repères utiles : vitesse de décrochage du foil (portance = poids)
     geo.vStall = Math.sqrt(2 * geo.M * G / (RHO_W * W.S * W.clmax));
     return geo;
@@ -291,6 +437,10 @@
     this.env = { windDir: 0, windSpeed: 17 * KN, gust: 0.12, shift: 4 * DEG, chop: 0.03, swellH: 0, swellT: 5, swellDir: null };
     if (opts.env) for (var k in opts.env) this.env[k] = opts.env[k];
     this.assist = makeAssist(opts.assist || 'realiste');
+    this.model = opts.model === 'avance' ? 'avance' : 'standard';      // modèle physique du foil
+    this._rnd = rng32(opts.seed || 20261203);
+    this.K = new Float64Array(21); this.HF = new Float64Array(16);       // modèle avancé : cinématique en entrée, efforts en sortie
+    this.dwBuf = new Float64Array(512); this.dwI = 0; this.vNoise = 0;
     this.stance = opts.stance === -1 ? -1 : 1;     // +1 regular (pied gauche devant), -1 goofy
     this.fullStart = !!opts.fullStart;             // séquence complète : dans l'eau → à genoux → debout
     this.t = 0;
@@ -302,8 +452,27 @@
     this.reset({});
   }
 
-  FoilSim.prototype.setGear = function (spec) { this.geo = buildGeometry(spec); };
+  FoilSim.prototype.setGear = function (spec) { this._spec = spec; this.geo = buildGeometry(spec, this.model); };
   FoilSim.prototype.setAssist = function (level) { this.assist = makeAssist(level); };
+  // change de modèle physique en cours de route : la position et la vitesse sont conservées
+  FoilSim.prototype.setModel = function (model) {
+    model = model === 'avance' ? 'avance' : 'standard';
+    if (model === this.model) return;
+    this.model = model;
+    this.geo = buildGeometry(this._spec, model);
+    this.resetFoilState();
+  };
+  FoilSim.prototype.resetFoilState = function () {
+    var st = this.geo.strips, i, sp;
+    for (i = 0; i < st.length; i++) { sp = st[i]; sp.wet = 1; sp.cl = 0; sp.lp = 0; sp.X1 = 0; sp.X2 = 0; sp.wq = null; sp.vmP = null; sp.af = 0; }
+    if (this.geo.adv) { this.geo.adv.gam.fill(0); this.geo.adv.delta = 0; this.geo.adv.sig = 0; }
+    this.dwBuf.fill(0); this.dwI = 0; this.vNoise = 0;
+  };
+  // tirage gaussien (Box-Muller)
+  FoilSim.prototype.gauss = function () {
+    var u = this._rnd(), v = this._rnd();
+    return Math.sqrt(-2 * Math.log(u > 1e-12 ? u : 1e-12)) * Math.cos(2 * Math.PI * v);
+  };
 
   // ------------------------------------------------------------------
   // Mer : clapot (ondes courtes) + houle (ondes de gravité en eau profonde, ω² = g·k)
@@ -439,7 +608,7 @@
                     : (posture === 'swim' ? e0 + geo.T - 0.015 : e0 + 0.012);
     this.posture = posture;
     this.kn = posture === 'stand' ? 0 : 1; this.knT = this.kn;
-    this.mountT = 0; this.swimT = 0; this.standT = 0; this.moveT = 0; this._actHeld = false;
+    this.mountT = 0; this.swimT = 0; this.standT = 0; this.moveT = 0; this._actHeld = false; this._wantMount = false;
     this.cx = -0.15; this.cz = 0; this.czVel = 0;
     this.s = geo.sMax; this.sVel = 0;
     var cy = this.kn > 0.5 ? geo.cyKneel : geo.cy0;
@@ -464,7 +633,7 @@
     this.hPrev = null; this.hRate = 0;
     this.touchT = 0; this.airT = flying ? 1 : 0;
     this.lastTackSide = side;
-    for (var i = 0; i < geo.strips.length; i++) { geo.strips[i].wet = 1; geo.strips[i].cl = 0; geo.strips[i].lp = 0; }
+    this.resetFoilState();
     this.tel = {};
     this.updateTelemetryOnly();
   };
@@ -491,17 +660,20 @@
   };
 
   // ------------------------------------------------------------------
-  // Dans l'eau à côté de la planche : on dérive doucement, on remonte à la demande
+  // Dans l'eau à côté de la planche : on dérive sous le vent, on remonte à la demande
+  //   - dérive : 4 % de la vitesse du vent (la wing posée sur l'eau lui donne prise), soit 0,7 nœud par 18 nœuds ;
+  //   - il faut d'abord rejoindre la planche et récupérer la wing (swimMin), puis se hisser (mountDur) ;
+  //     un appui sur le bouton pendant l'attente est retenu : la remontée commence dès que possible.
   // ------------------------------------------------------------------
   FoilSim.prototype.swimStep = function (dt, u) {
-    var S = this, e = S.env, geo = S.geo;
+    var S = this, e = S.env, geo = S.geo, A = S.assist;
     S.swimT += dt;
-    var dx = -Math.sin(e.windDir) * 0.22, dz = Math.cos(e.windDir) * 0.22;      // dérive sous le vent
+    var kd = 0.04 * e.windSpeed, dx = -Math.sin(e.windDir) * kd, dz = Math.cos(e.windDir) * kd;      // dérive sous le vent
     S.p[0] += dx * dt; S.p[2] += dz * dt; S.v[0] = dx; S.v[1] = 0; S.v[2] = dz;
     var O = S.tel.O || [S.p[0], 0, S.p[2]];
-    var want = (u.action && !S._actHeld) || (S.assist.autoFeet && S.swimT > 1.0);
+    if ((u.action && !S._actHeld) || A.autoFeet) S._wantMount = true;
     S._actHeld = !!u.action;
-    if (want && S.mountT <= 0) { S.mountT = 1.6; S.events.push({ type: 'mounting', t: S.t }); }
+    if (S._wantMount && S.swimT >= A.swimMin && S.mountT <= 0) { S._wantMount = false; S.mountT = A.mountDur; S.events.push({ type: 'mounting', t: S.t }); }
     if (S.mountT > 0) {
       S.mountT -= dt;
       if (S.mountT <= 0) {
@@ -515,6 +687,216 @@
     var Ox = S.p[0] - Math.sin(psi) * cx, Oz = S.p[2] + Math.cos(psi) * cx;
     S.p[1] = S.eta(Ox, Oz) + geo.T - 0.015 + geo.cyKneel;
     S.updateTelemetryOnly();
+  };
+
+  // ------------------------------------------------------------------
+  // Modèle avancé : efforts hydrodynamiques du foil (aile avant, stabilisateur, mât). Voir PHYSIQUE.md, § 13.
+  //   - aile avant : ligne portante à 10 tranches ; les tourbillons de sillage ont leur image au-dessus de la surface
+  //     (effet « biplan » : portance réduite et traînée induite accrue près de la surface), plus une correction de
+  //     Froude fini (vagues) ; le facteur local (1 + 16ζ²)/(2 + 16ζ²) reste appliqué à chaque profil ;
+  //   - portance instationnaire : la circulation suit la vitesse normale au 3/4 de corde avec le retard de Wagner ;
+  //   - masse d'eau entraînée : force opposée à l'accélération normale de chaque élément (aile, stabilisateur, mât) ;
+  //   - stabilisateur : il voit la déflexion de l'aile avec le retard du sillage (distance / vitesse) ;
+  //   - ventilation : la poche gagne plus loin en envergure, le seuil de déclenchement fluctue avec la surface.
+  // Entrée : S.K (orientation, position et vitesse de O, vitesse angulaire). Sortie : S.HF (force et moment en O, monde).
+  // ------------------------------------------------------------------
+  FoilSim.prototype.hydroAdv = function (dt) {
+    var S = this, geo = S.geo, AD = geo.adv, K = S.K, HF = S.HF;
+    var r00 = K[0], r01 = K[1], r02 = K[2], r10 = K[3], r11 = K[4], r12 = K[5], r20 = K[6], r21 = K[7], r22 = K[8];
+    var Ox = K[9], Oy = K[10], Oz = K[11], vOx = K[12], vOy = K[13], vOz = K[14];
+    var wwx = K[15], wwy = K[16], wwz = K[17], wx = K[18], wy = K[19], wz = K[20];
+    var strips = geo.strips, ns = strips.length, Nw = AD.N, n1 = Nw + 1, i, j, sp, r, e, nn;
+    var Fx = 0, Fy = 0, Fz = 0, Tx = 0, Ty = 0, Tz = 0, clS = 0, stall = 0, breach = 0, liftN = 0, mastSub = 0;
+    var rwx, rwy, rwz, px, py, pz, depth, vx, vy, vz, kf, acl, vd, vh, e16, bx, by, bz, ve, vn, hc, dvn, vm, araw;
+    var U, U2, wn, Ue, qS, qD, cdx, me, mn, fe, fn, fbx, fby, fbz, fwx, fwy, fwz, al;
+
+    // état de la surface (rides, gouttes, clapot non résolu) : bruit corrélé de variance unité (Ornstein-Uhlenbeck).
+    // Il déplace de quelques centimètres la surface vue par la ventilation, et module la profondeur d'aspiration.
+    S.vNoise += -S.vNoise * dt / geo.ventTau + Math.sqrt(2 * dt / geo.ventTau) * S.gauss();
+    var vfac = clamp(1 + (geo.ventSig + 1.5 * S.env.chop) * S.vNoise, 0.25, 2.5);
+    var vOff = (geo.ventRip + 0.25 * S.env.chop) * clamp(S.vNoise, -2.5, 2.5), dv;
+
+    // ---------- passe 1 : immersion, ventilation, vitesses de chaque élément ----------
+    var sVx = 0, sVy = 0, sVz = 0;
+    for (i = 0; i < ns; i++) {
+      sp = strips[i]; r = sp.r;
+      rwx = r00 * r[0] + r01 * r[1] + r02 * r[2];
+      rwy = r10 * r[0] + r11 * r[1] + r12 * r[2];
+      rwz = r20 * r[0] + r21 * r[1] + r22 * r[2];
+      px = Ox + rwx; py = Oy + rwy; pz = Oz + rwz;
+      S.wave(px, pz, py);
+      depth = _eta - py;
+      if (sp.kind === 2) {
+        kf = clamp(0.5 + depth / (sp.len * Math.max(0.3, r11)), 0, 1);
+        sp.wet = kf; mastSub += kf * sp.len;
+      } else {
+        acl = Math.abs(sp.cl || 0);
+        vd = sp.c * geo.ventC * smooth01((acl - geo.ventA) / geo.ventB) * (sp.kind === 0 ? vfac : 1);
+        if (sp.kind === 0 && ((i > 0 && strips[i - 1].wet < 0.5) || (i < Nw - 1 && strips[i + 1].wet < 0.5))) {
+          var vnb = geo.ventN * (sp.lp || 0);
+          if (vnb > vd) vd = vnb;
+        }
+        vh = sp.c * geo.ventH * smooth01((acl - 0.3) / 0.5) * (1 + 0.5 * S.nDry * 6 / Nw);
+        dv = sp.kind === 0 ? depth - vOff : depth;             // profondeur vue par la ventilation (aile avant)
+        if (dv <= 0) sp.wet += (0 - sp.wet) * expK(dt, 0.02);
+        else if (dv < vd && sp.kind === 0) sp.wet += (0 - sp.wet) * expK(dt, geo.ventT);
+        else if (dv > Math.max(0.25 * sp.c, vd * 1.3, vh)) sp.wet += (1 - sp.wet) * expK(dt, S.breachT < 1.2 ? 0.50 : 0.10);
+        if (depth > 0) { e16 = 16 * (depth / sp.c) * (depth / sp.c); kf = sp.wet * (1 + e16) / (2 + e16); }
+        else kf = 0;
+      }
+      if (sp.kind === 0 && sp.wet < 0.5) breach++;
+      vx = vOx + (wwy * rwz - wwz * rwy) - _ux; vy = vOy + (wwz * rwx - wwx * rwz) - _uy; vz = vOz + (wwx * rwy - wwy * rwx) - _uz;
+      bx = r00 * vx + r10 * vy + r20 * vz; by = r01 * vx + r11 * vy + r21 * vz; bz = r02 * vx + r12 * vy + r22 * vz;
+      e = sp.e; nn = sp.n;
+      ve = bx * e[0] + by * e[1] + bz * e[2]; vn = bx * nn[0] + by * nn[1] + bz * nn[2];
+      // la rotation de la planche change la vitesse normale le long de la corde : on la prend au 3/4 de corde
+      // pour la portance (théorie des profils minces), à mi-corde pour la masse ajoutée
+      hc = 0.5 * sp.c;
+      dvn = -hc * ((wy * e[2] - wz * e[1]) * nn[0] + (wz * e[0] - wx * e[2]) * nn[1] + (wx * e[1] - wy * e[0]) * nn[2]);
+      vm = vn + 0.5 * dvn;
+      if (sp.ma) {
+        if (sp.vmP === null || sp.vmP === undefined) { sp.vmP = vm; sp.af = 0; }
+        araw = clamp((vm - sp.vmP) / dt, -80, 80);
+        sp.vmP = vm;
+        sp.af += (araw - sp.af) * expK(dt, 0.006);
+      }
+      sp.ve = ve; sp.vn0 = vn; sp.vq = vn + dvn; sp.dp = depth; sp.kf = kf; sp.rx = rwx; sp.ry = rwy; sp.rz = rwz;
+      if (sp.kind === 0) { sVx += vx; sVy += vy; sVz += vz; }
+    }
+
+    // ---------- passe 2 : aile avant, ligne portante avec images ----------
+    var A = AD.A, A0 = AD.A0, gam = AD.gam, zc = AD.zc, ze = AD.ze, dzs = AD.dz, de = AD.de, g = AD.g, Mx = AD.M, rhs = AD.rhs;
+    var pol = strips[0].pol, N2 = Nw * Nw;
+    var Vm = Math.sqrt(sVx * sVx + sVy * sVy + sVz * sVz) / Nw;
+    var bImm = 0, hSum = 0, hW = 0, wgt;
+    for (i = 0; i < N2; i++) A[i] = A0[i];
+    for (i = 0; i < Nw; i++) {
+      sp = strips[i];
+      if (sp.dp > 0) { bImm += dzs[i]; wgt = dzs[i] * (Math.abs(gam[i]) + 1e-4); hSum += sp.dp * wgt; hW += wgt; }
+    }
+    AD.delta = 0;
+    if (Vm > 0.6 && bImm > 0) {
+      // direction aval de l'image d'un tourbillon de sillage : celle de l'écoulement, composante verticale inversée
+      var dxw = -sVx / (Nw * Vm), dyw = sVy / (Nw * Vm), dzw = -sVz / (Nw * Vm);
+      var tx = r02, ty = r12, tz = r22, nx = r01, ny = r11, nz = r21, eps2 = AD.eps2;
+      var ia, dd, dl, Dx, Dy, Dz, aa, qx, qy, qz, r2, Dm, cxp, cyp, czp;
+      // immersion des bords de tranche (interpolée le long de l'envergure, bornée à la surface)
+      for (j = 0; j <= Nw; j++) {
+        ia = j === 0 ? 0 : (j === Nw ? Nw - 2 : j - 1);
+        dd = strips[ia].dp + (strips[ia + 1].dp - strips[ia].dp) * (ze[j] - zc[ia]) / (zc[ia + 1] - zc[ia]);
+        de[j] = dd > 0 ? dd : 0;
+      }
+      // vitesse induite en zc[i], normale à l'aile, par l'image du tourbillon de sillage issu du bord j
+      // (demi-droite de Biot-Savart ; l'image est symétrique du tourbillon par rapport à la surface, de même sens)
+      for (i = 0; i < Nw; i++) {
+        for (j = 0; j <= Nw; j++) {
+          dl = zc[i] - ze[j];
+          Dx = dl * tx; Dy = dl * ty - 2 * de[j]; Dz = dl * tz;
+          aa = Dx * dxw + Dy * dyw + Dz * dzw;
+          qx = Dx - aa * dxw; qy = Dy - aa * dyw; qz = Dz - aa * dzw;
+          r2 = qx * qx + qy * qy + qz * qz + eps2;
+          Dm = Math.sqrt(Dx * Dx + Dy * Dy + Dz * Dz) + 1e-9;
+          cxp = dyw * qz - dzw * qy; cyp = dzw * qx - dxw * qz; czp = dxw * qy - dyw * qx;
+          g[i * n1 + j] = -(1 + aa / Dm) * (cxp * nx + cyp * ny + czp * nz) / (4 * Math.PI * r2);
+        }
+        for (j = 0; j < Nw; j++) A[i * Nw + j] += g[i * n1 + j + 1] - g[i * n1 + j];
+      }
+      // correction de Froude fini : incidence induite uniforme δ·(incidence induite d'une aile elliptique de même portance)
+      var dlt = fsDelta((hW > 0 ? hSum / hW : 0) / bImm, G * bImm / (Vm * Vm));
+      var kw = 2 * dlt / (Math.PI * bImm * bImm);
+      for (i = 0; i < Nw; i++) for (j = 0; j < Nw; j++) A[i * Nw + j] += kw * dzs[j];
+      AD.delta = dlt;
+    }
+    // circulation de chaque tranche : Γ_i = ½·c·k·U·Cz(α_i), α_i = incidence effective moins l'incidence induite Σ A_ij·Γ_j / U.
+    // Un pas de Newton par pas de temps (exact tant que la polaire est linéaire).
+    var w0, Gi, sl, gs;
+    for (i = 0; i < Nw; i++) {
+      sp = strips[i];
+      ve = sp.ve; U = Math.sqrt(ve * ve + sp.vq * sp.vq);
+      if (sp.dp <= 0 || ve < 0.3) sp.wq = null;                // hors de l'eau ou à l'arrêt : pas de mémoire du sillage
+      sp.wE = wagner(sp, -sp.vq, U, dt);
+      sp.U = U;
+      w0 = 0; for (j = 0; j < Nw; j++) w0 += A[i * Nw + j] * gam[j];
+      Gi = (sp.dp > 0 && ve > 0.3) ? 0.5 * sp.c * sp.kf * U : 0;
+      polar(Math.atan2(sp.wE - w0, ve), pol);
+      sl = pol.a * (1 - _st) + 0.05 * pol.a;
+      gs = Gi * sl / (U > 0.3 ? U : 0.3);
+      for (j = 0; j < Nw; j++) Mx[i * Nw + j] = gs * A[i * Nw + j];
+      Mx[i * Nw + i] += 1;
+      rhs[i] = Gi * _cl + gs * w0;
+    }
+    solveLin(Mx, rhs, Nw);
+    for (i = 0; i < Nw; i++) gam[i] = rhs[i];
+
+    var gsum = 0, wsum = 0, wrsum = 0, wi, wr;
+    for (i = 0; i < Nw; i++) {
+      sp = strips[i];
+      wi = 0; wr = 0;
+      for (j = 0; j < Nw; j++) { wi += A[i * Nw + j] * gam[j]; wr += A0[i * Nw + j] * gam[j]; }
+      ve = sp.ve; U = sp.U; wn = sp.wE - wi;                   // vitesse normale effective (venant du dessous si wn > 0)
+      polar(Math.atan2(wn, ve), pol);
+      sp.cl = _cl;
+      sp.lp = 0.5 * U * U * Math.abs(_cl) / G;                 // dépression d'extrados, en mètres d'eau
+      if (sp.dp <= 0 || ve < 0.3) continue;
+      Ue = Math.sqrt(ve * ve + wn * wn);
+      qS = 0.5 * RHO_W * U * U * sp.S * sp.kf;
+      me = ve / Ue; mn = -wn / Ue;
+      cdx = (sp.wet - sp.kf) * pol.cd0 + (1 - sp.wet) * geo.ventCd;
+      qD = 0.5 * RHO_W * U * U * sp.S * cdx;
+      fe = qS * (-_cl * mn - _cd * me) - qD * me; fn = qS * (_cl * me - _cd * mn) - qD * mn;
+      fn -= sp.ma * sp.wet * sp.af;                            // masse d'eau entraînée
+      e = sp.e; nn = sp.n;
+      fbx = fe * e[0] + fn * nn[0]; fby = fe * e[1] + fn * nn[1]; fbz = fe * e[2] + fn * nn[2];
+      fwx = r00 * fbx + r01 * fby + r02 * fbz; fwy = r10 * fbx + r11 * fby + r12 * fbz; fwz = r20 * fbx + r21 * fby + r22 * fbz;
+      Fx += fwx; Fy += fwy; Fz += fwz;
+      Tx += sp.ry * fwz - sp.rz * fwy; Ty += sp.rz * fwx - sp.rx * fwz; Tz += sp.rx * fwy - sp.ry * fwx;
+      clS += _cl * sp.S * sp.kf; if (_st > stall && U > 1.5) stall = _st; liftN += fby;
+      gsum += gam[i] * dzs[i]; wsum += gam[i] * dzs[i] * wi / U; wrsum += gam[i] * dzs[i] * wr / U;
+    }
+    // facteur sur la traînée induite : 1 en milieu infini, 1 + σ + δ près de la surface (pour la télémétrie et les essais)
+    AD.sig = Math.abs(wrsum) > 1e-9 ? wsum / wrsum : 1;
+
+    // déflexion vue par le stabilisateur : deux fois l'incidence induite moyenne de l'aile, avec le retard du sillage
+    var epsNow = Math.abs(gsum) > 1e-6 ? clamp(2 * wsum / gsum, -0.25, 0.25) : 0;
+    var DWN = S.dwBuf.length, lag = Math.min(DWN - 1, Math.round(geo.xLag / Math.max(Vm, 0.8) / dt));
+    S.dwBuf[S.dwI] = epsNow;
+    S.downwash += (S.dwBuf[(S.dwI - lag + DWN) % DWN] - S.downwash) * expK(dt, 0.02);
+    S.dwI = (S.dwI + 1) % DWN;
+
+    // ---------- passe 3 : stabilisateur, mât, surface verticale arrière ----------
+    for (i = S.benchWingOnly ? ns : Nw; i < ns; i++) {
+      sp = strips[i]; kf = sp.kf; depth = sp.dp; e = sp.e; nn = sp.n; ve = sp.ve;
+      if (sp.kind === 1) {
+        U2 = ve * ve + sp.vq * sp.vq;
+        if (U2 < 1e-4) { sp.cl = 0; sp.lp = 0; continue; }
+        U = Math.sqrt(U2);
+        if (depth <= 0 || ve < 0.3) sp.wq = null;
+        wn = wagner(sp, -sp.vq, U, dt);
+        al = Math.atan2(wn, ve) - S.downwash;
+      } else {
+        U2 = ve * ve + sp.vn0 * sp.vn0;
+        if (U2 < 1e-4) { sp.cl = 0; sp.lp = 0; continue; }
+        U = Math.sqrt(U2);
+        wn = -sp.vn0;
+        al = Math.atan2(wn, ve);
+      }
+      polar(al, sp.pol);
+      sp.cl = _cl;
+      if (sp.kind === 2 ? kf < 1e-4 : depth <= 0) continue;
+      Ue = Math.sqrt(ve * ve + wn * wn);
+      qS = 0.5 * RHO_W * U2 * sp.S * kf;
+      me = ve / Ue; mn = -wn / Ue;
+      cdx = sp.kind === 2 ? 0 : (sp.wet - kf) * sp.pol.cd0 + (1 - sp.wet) * geo.ventCd;
+      qD = 0.5 * RHO_W * U2 * sp.S * cdx;
+      fe = qS * (-_cl * mn - _cd * me) - qD * me; fn = qS * (_cl * me - _cd * mn) - qD * mn;
+      if (sp.ma) fn -= sp.ma * (sp.kind === 2 ? kf : sp.wet) * sp.af;
+      fbx = fe * e[0] + fn * nn[0]; fby = fe * e[1] + fn * nn[1]; fbz = fe * e[2] + fn * nn[2];
+      fwx = r00 * fbx + r01 * fby + r02 * fbz; fwy = r10 * fbx + r11 * fby + r12 * fbz; fwz = r20 * fbx + r21 * fby + r22 * fbz;
+      Fx += fwx; Fy += fwy; Fz += fwz;
+      Tx += sp.ry * fwz - sp.rz * fwy; Ty += sp.rz * fwx - sp.rx * fwz; Tz += sp.rx * fwy - sp.ry * fwx;
+    }
+    HF[0] = Fx; HF[1] = Fy; HF[2] = Fz; HF[3] = Tx; HF[4] = Ty; HF[5] = Tz;
+    HF[6] = clS; HF[7] = stall; HF[8] = breach; HF[9] = liftN; HF[10] = mastSub; HF[11] = AD.delta; HF[12] = AD.sig; HF[13] = Vm;
   };
 
   // ------------------------------------------------------------------
@@ -646,7 +1028,18 @@
     var strips = geo.strips, ns = strips.length, i;
     var clS = 0, stall = 0, breach = 0, liftN = 0, mastSub = 0;
     var rwx, rwy, rwz, px, py, pz, depth, vx, vy, vz, fwx, fwy, fwz;
-    for (i = 0; i < ns; i++) {
+    var ADV = geo.model === 'avance';
+    if (ADV) {
+      // modèle avancé : le calcul est dans hydroAdv (cinématique passée par S.K, efforts rendus par S.HF)
+      var KK = S.K, HF = S.HF;
+      KK[0] = r00; KK[1] = r01; KK[2] = r02; KK[3] = r10; KK[4] = r11; KK[5] = r12; KK[6] = r20; KK[7] = r21; KK[8] = r22;
+      KK[9] = Ox; KK[10] = Oy; KK[11] = Oz; KK[12] = vOx; KK[13] = vOy; KK[14] = vOz;
+      KK[15] = wwx; KK[16] = wwy; KK[17] = wwz; KK[18] = wx; KK[19] = wy; KK[20] = wz;
+      S.hydroAdv(dt);
+      Fx = HF[0]; Fy = HF[1]; Fz = HF[2]; Tx = HF[3]; Ty = HF[4]; Tz = HF[5];
+      clS = HF[6]; stall = HF[7]; breach = HF[8]; liftN = HF[9]; mastSub = HF[10];
+    }
+    for (i = 0; !ADV && i < ns; i++) {
       var sp = strips[i], r = sp.r;
       rwx = r00 * r[0] + r01 * r[1] + r02 * r[2];
       rwy = r10 * r[0] + r11 * r[1] + r12 * r[2];
@@ -705,9 +1098,9 @@
       Tx += rwy * fwz - rwz * fwy; Ty += rwz * fwx - rwx * fwz; Tz += rwx * fwy - rwy * fwx;
       if (sp.kind === 0) { clS += _cl * sp.S * kf; if (_st > stall && U > 1.5) stall = _st; liftN += fby; }
     }
-    S.downwash += (geo.dwK * clS / geo.gear.wing.S - S.downwash) * expK(dt, 0.05);
+    if (!ADV) S.downwash += (geo.dwK * clS / geo.gear.wing.S - S.downwash) * expK(dt, 0.05);
     // sortie complète du foil : l'air aspiré met du temps à se résorber, la portance revient lentement
-    if (breach >= 6) { if (S.breachT > 1.2) S.events.push({ type: 'breach', t: S.t }); S.breachT = 0; } else S.breachT += dt;
+    if (breach >= geo.nWing) { if (S.breachT > 1.2) S.events.push({ type: 'breach', t: S.t }); S.breachT = 0; } else S.breachT += dt;
     S.nDry = breach;
 
     // fuselage : traînée seule
@@ -722,9 +1115,10 @@
     }
 
     // pumping de la planche : le travail des jambes est converti en poussée par le foil battant
-    // (modèle énergétique : poussée = rendement × puissance des jambes / vitesse)
+    // (modèle énergétique : poussée = rendement × puissance des jambes / vitesse).
+    // Modèle avancé : pas de poussée ajoutée ; elle vient de la portance instationnaire des tranches.
     var pumpT = 0;
-    if (liftN > 50) {
+    if (!ADV && liftN > 50) {
       var pw = liftN * S.sVel;                      // puissance fournie quand on pousse (extension)
       if (pw > 0) {
         pumpT = geo.pumpEta * Math.min(pw, 900) / Math.max(Vh, 1.5);
@@ -885,7 +1279,9 @@
     var czMaxW = (heelside ? 0.55 : 0.40) * (1 - 0.6 * ks);
     var kHt = 0.5 + 0.45 * smooth01((Math.abs(S.cz) / czMaxW - 0.75) / 0.25);
     S.kHeel += (kHt - S.kHeel) * expK(dt, 0.5);
-    var phiFFt = clamp(-S.kHeel * Math.atan2(Ylat, Math.max(Fvert, 250)), -24 * DEG, 24 * DEG) * foil;
+    // part du rider : kHeel en Assisté ; ailleurs kHeel - (1 - heelAuto)/2, si bien que la part laissée au joueur,
+    // (1 - heelAuto)/2 de l'angle d'équilibre, ne dépend que de la traction de la wing (pas de l'état du corps)
+    var phiFFt = clamp(-(S.kHeel - 0.5 * (1 - A.heelAuto)) * Math.atan2(Ylat, Math.max(Fvert, 250)), -24 * DEG, 24 * DEG) * foil;
     S.phiFF += (phiFFt - S.phiFF) * expK(dt, A.leanTau);
     var Ybeta = 0.5 * RHO_W * Vh * Vh * mastSub * geo.gear.mast.chord * 3.2;            // N par radian de dérive
     var bDesT = Ybeta > 200 ? clamp((1 - S.kHeel) * Ylat / Ybeta, -5 * DEG, 5 * DEG) * foil : 0;
@@ -1082,12 +1478,14 @@
     tel.stall = stall; tel.breach = breach; tel.liftFoil = liftN;
     tel.tipDepth = tipDepth; tel.beta = beta; tel.betaDes = S.betaDes; tel.kHeel = S.kHeel; tel.psiDot = psiDot;
     tel.pumpT = pumpT; tel.dynB = S.dynB;
+    tel.model = geo.model; tel.legPower = Fny * S.sVel;                 // puissance des jambes (W) : appui × vitesse d'extension
+    tel.fsDelta = ADV ? S.HF[11] : 0; tel.indK = ADV ? S.HF[12] : 1;    // modèle avancé : correction de Froude, facteur de traînée induite
     tel.overpower = S.sheetCap < 0.985; tel.sheetCap = S.sheetCap; tel.Fhold = Fhold; tel.wingForceF = S.wForceF;
     tel.lift = [lx, ly, lz]; tel.app = [axn, ayn, azn];
     tel.hand = [hwx, hwy, hwz];
     tel.wind = [wxw, 0, wzw];
     tel.hydroDrag = -(Fx * S.v[0] + Fz * S.v[2]) / (Vh > 0.1 ? Vh : 0.1);
-    tel.posture = S.posture; tel.kn = S.kn; tel.knT = S.knT; tel.mountT = 0; tel.unstable = unst;
+    tel.posture = S.posture; tel.kn = S.kn; tel.knT = S.knT; tel.mountT = 0; tel.swimWait = 0; tel.wantMount = false; tel.unstable = unst;
     tel.crashed = S.crashed;
     if (S.debug) {
       tel.dbg = { tauX0: tauX0, FyTot: FyTot, MdesR: MdesR, Thbx: Thbx, Tabx: Tabx, cby: cby, Fhbz: Fhbz, Fabz: Fabz, Faby: Faby,
@@ -1130,6 +1528,7 @@
     tel.windSide = S.sigma; tel.flipT = S.flipT; tel.flipDur = S.flipDur; tel.feetT = S.feetT; tel.feetDur = S.feetDur;
     tel.cx = S.cx; tel.legs = S.s; tel.wind = [S._wx, 0, S._wz];
     tel.posture = S.posture; tel.kn = S.kn; tel.knT = S.knT; tel.mountT = S.mountT;
+    tel.mountDur = S.assist.mountDur; tel.swimWait = S.posture === 'swim' ? Math.max(0, S.assist.swimMin - S.swimT) : 0; tel.wantMount = S._wantMount || S.mountT > 0;
     tel.crashed = S.crashed;
   };
 
@@ -1139,16 +1538,21 @@
   // Essai de décollage standard (plan d'eau plat, vent régulier, départ debout, sans pomper) :
   // sert à estimer le vent minimal d'un matériel donné. Renvoie { ok, t, v } (temps et vitesse de décollage).
   // ------------------------------------------------------------------
-  function takeoffTest(spec, kn, T) {
-    var sim = new FoilSim({ gear: spec });
+  function takeoffTest(spec, kn, T, model) {
+    var sim = new FoilSim({ gear: spec, model: model });
     sim.env.windSpeed = kn * KN; sim.env.gust = 0; sim.env.shift = 0; sim.env.chop = 0; sim.env.swellH = 0;
     sim.reset({});
-    var dt = 1 / 480, t = 0, tTake = -1, vTake = 0, u = { sheet: 0.8, lean: 0, wingFA: 0 }, i, ev;
+    var dt = 1 / 480, t = 0, tTake = -1, vTake = 0, u = { sheet: 0.8, lean: 0, wingFA: 0, roll: 0 }, i, ev, aPrev = null, hold = 0.2;
     T = T || 40;
     while (t < T && !sim.crashed) {
-      var s = sim.tel;
-      if (s.flying) { u.lean = clamp(1.2 * (s.boardH - 0.5 * s.mast) + 0.9 * (s.vy || 0), -1, 1); u.sheet = 0.7; u.wingFA = 0; }
-      else { u.sheet = 0.8; u.wingFA = clamp(0.08 * (95 - Math.abs(s.twa) / DEG), -1, 1); u.lean = s.speed > 0.93 * sim.geo.vStall ? -1 : 0; }
+      var s = sim.tel, a = Math.abs(s.twa || 0);
+      if (s.flying) {
+        u.lean = clamp(1.2 * (s.boardH - 0.5 * s.mast) + 0.9 * (s.vy || 0), -1, 1); u.sheet = 0.7; u.wingFA = 0;
+        // en vol, le pilote d'essai garde le travers à la carre (sans elle, la planche abat) ; il la prend dès le décollage
+        var eA = a - 95 * DEG; hold = clamp(hold + 0.9 * eA * dt, -0.9, 0.9);
+        u.roll = -(s.sigma || 1) * clamp(2.2 * eA + hold + 0.6 * (aPrev === null ? 0 : (a - aPrev) / dt), -1, 1);
+      } else { u.sheet = 0.8; u.roll = 0; u.wingFA = clamp(0.08 * (95 - a / DEG), -1, 1); u.lean = s.speed > 0.93 * sim.geo.vStall ? -1 : 0; }
+      aPrev = a;
       sim.step(dt, u); t += dt;
       if (sim.events.length) {
         ev = sim.drainEvents();
@@ -1159,9 +1563,38 @@
     return { ok: tTake >= 0 && sim.tel.flying && !sim.crashed, t: tTake, v: vTake };
   }
 
+  // ------------------------------------------------------------------
+  // Banc d'essai du foil en régime établi (modèle avancé) : la planche est tenue à l'assiette et à la gîte données,
+  // le centre de l'aile avant à la profondeur h, et avance en ligne droite à la vitesse U sur eau plate.
+  // Renvoie la portance (verticale) et la traînée, leurs coefficients rapportés à l'aile avant, le facteur de
+  // traînée induite (1 en milieu infini) et la correction de Froude. o.wingOnly = false ajoute stabilisateur et mât.
+  // ------------------------------------------------------------------
+  function foilBench(spec, o) {
+    o = o || {};
+    var sim = new FoilSim({ gear: spec, model: 'avance' });
+    sim.env.chop = 0; sim.env.swellH = 0; sim.buildSea();
+    sim.resetFoilState();
+    sim.benchWingOnly = o.wingOnly !== false;
+    var geo = sim.geo, U = o.U || 8, h = o.h === undefined ? 0.4 : o.h;
+    var q = quatFromYPR(Math.PI / 2, (o.pitch || 0) * DEG, (o.heel || 0) * DEG);       // cap à l'est : on avance vers +X
+    var qw = q[0], qx = q[1], qy = q[2], qz = q[3], K = sim.K, i;
+    K[0] = 1 - 2 * (qy * qy + qz * qz); K[1] = 2 * (qx * qy - qw * qz); K[2] = 2 * (qx * qz + qw * qy);
+    K[3] = 2 * (qx * qy + qw * qz); K[4] = 1 - 2 * (qx * qx + qz * qz); K[5] = 2 * (qy * qz - qw * qx);
+    K[6] = 2 * (qx * qz - qw * qy); K[7] = 2 * (qy * qz + qw * qx); K[8] = 1 - 2 * (qx * qx + qy * qy);
+    K[9] = -(K[0] * geo.xWing + K[1] * geo.yFoil); K[10] = -h - (K[3] * geo.xWing + K[4] * geo.yFoil); K[11] = -(K[6] * geo.xWing + K[7] * geo.yFoil);
+    K[12] = U; K[13] = 0; K[14] = 0;
+    for (i = 15; i < 21; i++) K[i] = 0;
+    var n = o.n || (sim.benchWingOnly ? 60 : 600);
+    for (i = 0; i < n; i++) { sim.t += 1 / 480; sim.hydroAdv(1 / 480); }
+    var HF = sim.HF, qd = 0.5 * RHO_W * U * U * geo.gear.wing.S;
+    return { L: HF[1], D: -HF[0], side: HF[2], CL: HF[1] / qd, CD: -HF[0] / qd, indK: HF[12], delta: HF[11],
+             gam: Array.prototype.slice.call(geo.adv.gam), breach: HF[8], geo: geo };
+  }
+
   return {
     FoilSim: FoilSim, GEAR: GEAR, CUSTOM_DEFAULT: CUSTOM_DEFAULT, CUSTOM_RANGE: CUSTOM_RANGE, customGear: customGear,
-    makeAssist: makeAssist, buildGeometry: buildGeometry, takeoffTest: takeoffTest,
+    makeAssist: makeAssist, buildGeometry: buildGeometry, takeoffTest: takeoffTest, foilBench: foilBench,
+    fsDelta: fsDelta, fsSigma: fsSigma, wagner: wagner,
     DEG: DEG, KN: KN, G: G, RHO_W: RHO_W, RHO_A: RHO_A,
     clamp: clamp, wrapPi: wrapPi, smooth01: smooth01, polar: function (a, p) { polar(a, p); return { cl: _cl, cd: _cd, stall: _st }; }
   };

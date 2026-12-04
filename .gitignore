@@ -158,6 +158,8 @@ public/apps/tests-convergence/
 public/apps/series-fonctions/
 # Séries de Taylor : même principe, build.py copie apps/series-taylor/ dans public/apps/series-taylor/.
 public/apps/series-taylor/
+# Atelier des preuves : même principe, build.py copie apps/atelier-preuves/ dans public/apps/atelier-preuves/.
+public/apps/atelier-preuves/
 # Prix de l’essence : même principe, build.py copie apps/essence/ dans public/apps/essence/.
 public/apps/essence/
 # Wing Foil Simulation : même principe, build.py copie apps/wing-foil/ dans public/apps/wing-foil/.

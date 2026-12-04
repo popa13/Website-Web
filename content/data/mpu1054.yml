@@ -49,13 +49,17 @@ sections:
       en: >-
         Proofs and examples from the course to complete by choosing, for each blank, the right
         option from a menu, or to reconstruct by putting their steps back in order, with immediate
-        feedback and a printable version for the course notes, and two games to review the notions
-        of the sections of your choice: flashcards and a team game. The activities are in French.
+        feedback and a printable version for the course notes; a workshop to prove the results of
+        Chapters 3 and 4 step by step, where an engine puts every idea to the test; and two games
+        to review the notions of the sections of your choice: flashcards and a team game. The
+        activities are in French.
       fr: >-
         Des démonstrations et des exemples du cours à compléter en choisissant, pour chaque blanc,
         la bonne option dans un menu, ou à reconstituer en remettant leurs étapes dans l’ordre,
-        avec rétroaction immédiate et version imprimable pour le cahier de notes, ainsi que deux
-        jeux pour réviser les notions des sections de son choix : des cartes mémoire et un jeu d’équipes.
+        avec rétroaction immédiate et version imprimable pour le cahier de notes ; un atelier pour
+        démontrer pas à pas les résultats des chapitres 3 et 4, où un moteur met chaque idée à
+        l’épreuve ; et deux jeux pour réviser les notions des sections de son choix : des cartes
+        mémoire et un jeu d’équipes.
     note:
       en: "“Voir la solution” (show the solution) only appears after a few attempts: try by yourself first."
       fr: "« Voir la solution » n’apparaît qu’après quelques essais : essayez d’abord par vous-mêmes."
@@ -282,6 +286,40 @@ projects:
           étapes sont présentées dans le désordre, mêlées d’étapes intruses à écarter.
       links:
         - page: theoreme-2-6-derivation.html
+          label: {en: "Open the activity", fr: "Ouvrir l’activité"}
+
+    - id: AtelierPreuves
+      title: {en: "Proof workshop", fr: "Atelier des preuves"}
+      kind: {en: "Chapters 3 and 4", fr: "Chapitres 3 et 4"}
+      languages: [fr]
+      thumb: images/thumbs/atelier-preuves.jpg
+      image: images/mpu1054/atelier-preuves.jpg
+      alt:
+        en: "The Proof workshop: the proof of Theorem 3.4, the limit comparison test, with the hypotheses and the goal at the top and a frame for each direction of the equivalence, next to the current step, where a typed expression fails the test of the engine, with a counterexample"
+        fr: "L’Atelier des preuves : la démonstration du Théorème 3.4, le test de comparaison par limite, avec les hypothèses et le but en tête et un cadre pour chaque sens de l’équivalence, à côté de l’étape en cours, où une expression tapée échoue au test du moteur, avec un contre-exemple"
+      text:
+        en: >-
+          The proofs of Chapters 3 and 4 (series of real numbers, series of functions, power series,
+          Taylor series) and their theoretical exercises, step by step, as a game with levels,
+          experience points and stars. Each level bears the number of the result in my lecture notes and
+          starts by ticking the hypotheses of the statement and choosing what has to be proved (for an
+          “if and only if”, again for each direction); then, at each step, choose an idea, type an expression or put
+          the lines of the proof back in order, and an engine says yes or no, and why. A typed
+          expression is tested on hundreds of random cases, and the first case that fails is shown as
+          a counterexample. The proof is written alongside, as in my lecture notes.
+        fr: >-
+          Les démonstrations des chapitres 3 et 4 (séries numériques, séries de fonctions, séries de
+          puissances, séries de Taylor) et leurs exercices théoriques, étape par étape, sous forme de
+          jeu, avec des niveaux, des points d’expérience et des étoiles. Chaque niveau porte le numéro
+          du résultat dans les notes de cours et commence par les hypothèses de l’énoncé, à cocher, et
+          par ce qu’il faut démontrer (pour un « si et seulement si », de nouveau pour chaque sens) ;
+          puis, à chaque étape,
+          on choisit une idée, on écrit une expression ou on remet les lignes de la démonstration en
+          ordre, et un moteur répond oui ou non, en expliquant pourquoi. Une expression est testée sur
+          des centaines de cas tirés au hasard, et le premier cas qui échoue est montré comme
+          contre-exemple. La démonstration s’écrit à côté, comme dans les notes de cours.
+      links:
+        - page: atelier-preuves.html
           label: {en: "Open the activity", fr: "Ouvrir l’activité"}
 
     - id: CartesMemoire

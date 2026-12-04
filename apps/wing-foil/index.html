@@ -16,7 +16,7 @@
     <header>
       <div>
         <h1 id="menuTitle">Wing Foil Simulation</h1>
-        <p class="sub" id="menuSub">Version 2</p>
+        <p class="sub" id="menuSub">Version 3.1</p>
       </div>
       <div class="headBtns">
         <button id="btnFull" class="ghost" type="button">Plein écran</button>
@@ -34,6 +34,15 @@
           </div>
         </div>
         <p class="hint" id="assistHint"></p>
+
+        <div class="row" data-row>
+          <span class="lab">Physique</span>
+          <div class="segs">
+            <button class="nav seg" data-set="physics" data-val="standard" type="button">Standard</button>
+            <button class="nav seg" data-set="physics" data-val="avance" type="button">Avancée</button>
+          </div>
+        </div>
+        <p class="hint" id="physHint"></p>
 
         <div class="row" data-row>
           <span class="lab">Plan d'eau</span>
@@ -118,6 +127,15 @@
             <button class="nav seg" data-set="sound" data-val="0" type="button">Non</button>
           </div>
         </div>
+        <div class="row" data-row>
+          <span class="lab">Graphismes</span>
+          <div class="segs">
+            <button class="nav seg" data-set="gfx" data-val="auto" type="button">Auto</button>
+            <button class="nav seg" data-set="gfx" data-val="haut" type="button">Détaillés</button>
+            <button class="nav seg" data-set="gfx" data-val="bas" type="button">Légers</button>
+          </div>
+        </div>
+        <p class="hint" id="gfxHint"></p>
       </section>
 
       <section class="help">
@@ -127,6 +145,7 @@
           <li>Dès que la planche avance, <b>lève-toi</b>. Debout à l'arrêt, elle est instable.</li>
           <li>Planche à plat pour accélérer ; vers 7 nœuds, <b>pied arrière</b> un court instant : elle décolle.</li>
           <li><b>Pied avant</b> tout de suite pour la remettre à plat et tenir la hauteur.</li>
+          <li>En vol, <b>carre du côté du vent</b> pour tenir ton cap : relâchée, la wing t'emmène sous le vent (sauf en Assisté).</li>
           <li>Pas assez de vent ? <b>Pompe</b> la wing et la planche ensemble, en rythme.</li>
           <li>Pour virer : de la vitesse, carre au vent, wing au-dessus de la tête, <b>change de mains</b> face au vent, puis <b>change de pieds</b>.</li>
           <li>Tombé ? <b>Remonte</b> sur la planche, à genoux, et recommence.</li>
@@ -137,14 +156,14 @@
             <table>
               <tr><td><kbd>Entrée</kbd></td><td>remonter / se lever / à genoux</td></tr>
               <tr><td><kbd>W</kbd> <kbd>S</kbd></td><td>pied avant / pied arrière</td></tr>
-              <tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>carre gauche / droite</td></tr>
+              <tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>carre gauche / droite (en vol, elle reste où tu l'as mise)</td></tr>
               <tr><td><kbd>E</kbd> <kbd>Q</kbd></td><td>border / choquer</td></tr>
               <tr><td><kbd>Espace</kbd></td><td>pomper la wing</td></tr>
               <tr><td><kbd>Maj</kbd></td><td>fléchir (pomper la planche)</td></tr>
               <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>wing vers le nez / la queue</td></tr>
               <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>wing plus basse / plus haute</td></tr>
               <tr><td><kbd>F</kbd> <kbd>G</kbd></td><td>changer de mains / de pieds</td></tr>
-              <tr><td><kbd>X</kbd> <kbd>Z</kbd></td><td>tout lâcher / recentrer l'assiette</td></tr>
+              <tr><td><kbd>X</kbd> <kbd>Z</kbd></td><td>tout lâcher / recentrer l'assiette et la carre</td></tr>
               <tr><td><kbd>R</kbd> <kbd>C</kbd> <kbd>H</kbd></td><td>repartir / caméra / aide</td></tr>
               <tr><td><kbd>V</kbd> <kbd>M</kbd></td><td>vent +1 nœud / son</td></tr>
             </table>

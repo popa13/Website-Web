@@ -38,7 +38,7 @@
     this.gpPrev = [];
     this.gpDenied = false;              // manette refusée au jeu (cadre sans autorisation)
     this.trigInit = {};                 // manettes non standard : axes de gâchette pas encore initialisés
-    this.kb = { lean: 0, leanTrim: 0, roll: 0, sheetBase: 0, pump: 0, crouch: 0, fa: 0, lat: 0 };
+    this.kb = { lean: 0, leanTrim: 0, roll: 0, rollTrim: 0, sheetBase: 0, pump: 0, crouch: 0, fa: 0, lat: 0 };
     this.out = { lean: 0, roll: 0, sheet: 0, crouch: 0, wingFA: 0, wingLat: 0, flip: false, feet: false, action: false };
     this.pressed = {};
     this.raw = { axes: [], buttons: [] };
@@ -105,6 +105,8 @@
   }
 
   // opts.leanPersistent : au clavier, W/S règlent une assiette mémorisée (modes sans maintien de hauteur)
+  // opts.rollPersistent : au clavier, A/D règlent une carre mémorisée (en vol, quand c'est la carre qui tient le cap) ;
+  //                       elle revient plus vite vers le centre qu'elle ne s'en éloigne. Z recentre l'assiette et la carre.
   FoilInput.prototype.poll = function (dt, opts) {
     opts = opts || {};
     var k = this.keys, kb = this.kb, o = this.out, pr = {}, e = this.keyEdges, name;
@@ -135,7 +137,15 @@
       kb.leanTrim = 0;
       kb.lean = approach(kb.lean, kl, 4.0, 6.0, dt);
     }
-    kb.roll = approach(kb.roll, (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), 2.8, 5.0, dt);
+    var kr = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
+    if (opts.rollPersistent) {
+      if (kr) kb.rollTrim = clamp(kb.rollTrim + kr * (kb.rollTrim * kr < 0 ? 2.4 : 0.6) * dt, -1, 1);
+      if (k.KeyZ) kb.rollTrim = approach(kb.rollTrim, 0, 3, 3, dt);
+      kb.roll = kb.rollTrim;
+    } else {
+      kb.rollTrim = 0;
+      kb.roll = approach(kb.roll, kr, 2.8, 5.0, dt);
+    }
     kb.sheetBase = clamp(kb.sheetBase + ((k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0)) * 0.75 * dt, 0, 1);
     if (k.KeyX) kb.sheetBase = 0;
     kb.pump = approach(kb.pump, k.Space ? 1 : 0, 9, 9, dt);
@@ -174,10 +184,10 @@
 
     if (this.device === 'gamepad' && g) {
       o.lean = g.lean; o.roll = g.roll; o.sheet = g.sheet; o.crouch = g.crouch;
-      o.wingFA = g.wingFA; o.wingLat = g.wingLat; o.flip = !!g.flip; o.feet = !!g.feet; o.action = !!g.action || !!k.Enter;
+      o.wingFA = g.wingFA; o.wingLat = g.wingLat; o.flip = !!g.flip; o.feet = !!g.feet; o.action = !!g.action || !!k.Enter || !!pr.action;
     } else {
       o.lean = kb.lean; o.roll = kb.roll; o.sheet = clamp(kb.sheetBase + 0.45 * kb.pump, 0, 1); o.crouch = kb.crouch;
-      o.wingFA = kb.fa; o.wingLat = kb.lat; o.flip = !!k.KeyF; o.feet = !!k.KeyG; o.action = !!k.Enter;
+      o.wingFA = kb.fa; o.wingLat = kb.lat; o.flip = !!k.KeyF; o.feet = !!k.KeyG; o.action = !!k.Enter || !!pr.action;      // un appui plus bref qu'une image compte aussi
     }
     o.resetHeld = !!(k.KeyR || k.Backspace || (pad && pad.btn.b));
     this.pressed = pr;
@@ -187,7 +197,7 @@
 
   // Remet à zéro les réglages mémorisés du clavier (après une chute, un départ)
   FoilInput.prototype.resetStates = function () {
-    this.kb.leanTrim = 0; this.kb.lean = 0; this.kb.sheetBase = 0; this.kb.roll = 0; this.kb.pump = 0;
+    this.kb.leanTrim = 0; this.kb.lean = 0; this.kb.sheetBase = 0; this.kb.roll = 0; this.kb.rollTrim = 0; this.kb.pump = 0;
   };
 
   FoilInput.prototype.rumble = function (strong, weak, ms) {

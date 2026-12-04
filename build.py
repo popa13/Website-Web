@@ -924,6 +924,7 @@ STANDALONE_DIRS = [
     ("apps/tests-convergence", "apps/tests-convergence"),   # tests de convergence (cours MPU1054)
     ("apps/series-fonctions", "apps/series-fonctions"),   # séries de fonctions (cours MPU1054)
     ("apps/series-taylor", "apps/series-taylor"),   # séries de Taylor (cours MPU1054)
+    ("apps/atelier-preuves", "apps/atelier-preuves"),   # atelier des preuves (cours MPU1054, sections 4.2 et 4.3)
     ("apps/jeux-mpu1054", "apps/jeux-mpu1054"),   # cartes mémoire et Agents ε (cours MPU1054)
     ("apps/surfaces-traces", "apps/surfaces-traces"),   # surfaces et traces (cours MAP1007, sections 3.1 à 3.3)
     ("apps/wing-foil", "apps/wing-foil"),   # Wing Foil Simulation (page wing-foil.md, Divers) ; mise à jour : sh update-wing-foil.sh

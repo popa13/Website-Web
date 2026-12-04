@@ -108,7 +108,7 @@
     else if (tel.stall > 0.4 && flying) this.text('DÉCROCHAGE', gx + gw / 2, gy + 38 * s, 10.5, COL.warn, 'center', '800');
 
     // ---------- appuis (bas gauche)
-    var ax = m, aw = 330 * s, ah = 132 * s, ay = H - m - ah;
+    var ax = m, aw = 330 * s, ah = 146 * s, ay = H - m - ah;
     this.panel(ax, ay, aw, ah);
     this.text('APPUIS', ax + 14 * s, ay + 22 * s, 11.5, COL.dim, 'left', '700');
     // pied arrière ↔ pied avant
@@ -137,6 +137,10 @@
     g.beginPath(); g.moveTo(0, -6 * s); g.lineTo(lean * 22 * s, -34 * s); g.stroke();
     g.fillStyle = COL.warn; g.beginPath(); g.arc(lean * 24 * s, -39 * s, 5 * s, 0, 7); g.fill();
     g.restore();
+    // carre demandée par le joueur (au clavier, en vol, elle reste où on l'a mise)
+    var rc = clamp(G.ctl.roll || 0, -1, 1);
+    g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 3 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx0 - 44 * s, cy0 + 34 * s); g.lineTo(cx0 + 44 * s, cy0 + 34 * s); g.stroke();
+    g.fillStyle = COL.warn; g.beginPath(); g.moveTo(cx0 + rc * 44 * s, cy0 + 29 * s); g.lineTo(cx0 + rc * 44 * s - 5 * s, cy0 + 38 * s); g.lineTo(cx0 + rc * 44 * s + 5 * s, cy0 + 38 * s); g.closePath(); g.fill();
     var windward = (roll * (tel.sigma || 1)) < 0;
     this.text('gîte ' + Math.round(Math.abs(roll) / DEG) + '°' + (Math.abs(roll) > 3 * DEG ? (windward ? ' au vent' : ' sous le vent') : ''), ax + 150 * s, ay + 92 * s, 13, COL.txt, 'left', '600');
     this.text((tel.heelside ? 'heelside (talons au vent)' : 'toeside (orteils au vent)'), ax + 150 * s, ay + 110 * s, 12, tel.heelside ? COL.dim : COL.warn, 'left', '600');
@@ -182,7 +186,7 @@
 
     // ---------- rose des vents (haut droite)
     var R = 78 * s, rcx = W - m - R - 14 * s, rcy = m + R + 14 * s;
-    this.panel(W - m - 2 * R - 28 * s, m, 2 * R + 28 * s, 2 * R + 84 * s);
+    this.panel(W - m - 2 * R - 28 * s, m, 2 * R + 28 * s, 2 * R + 108 * s);
     g.strokeStyle = COL.line; g.lineWidth = 1.5 * s; g.beginPath(); g.arc(rcx, rcy, R, 0, 7); g.stroke();
     for (i = 0; i < 12; i++) { var a = i * 30 * DEG; g.beginPath(); g.moveTo(rcx + Math.sin(a) * R, rcy - Math.cos(a) * R); g.lineTo(rcx + Math.sin(a) * (R - 6 * s), rcy - Math.cos(a) * (R - 6 * s)); g.stroke(); }
     var twa = tel.twa || 0;                                         // d'où vient le vent réel, relatif au nez (+ tribord)
@@ -208,6 +212,14 @@
     this.text('réel ' + fr((tel.tws || 0) / KN, 0) + ' kn', rcx - R + 14 * s, rcy + R + 58 * s, 11.5, COL.txt, 'left', '600');
     g.fillStyle = '#fff'; g.fillRect(rcx + 4 * s, rcy + R + 53 * s, 10 * s, 3 * s);
     this.text('apparent ' + fr((tel.aws || 0) / KN, 0), rcx + 18 * s, rcy + R + 58 * s, 11.5, COL.txt, 'left', '600');
+    // terrain gagné au vent (ou perdu sous le vent) depuis le départ
+    var upw = Math.round(G.stats.upwind || 0), uy = rcy + R + 82 * s, ucol = upw > 0 ? COL.good : (upw < 0 ? COL.warn : COL.dim);
+    var uabs = Math.abs(upw), udist = uabs >= 1000 ? fr(uabs / 1000) + ' km' : uabs + ' m';
+    var utxt = upw === 0 ? 'à la hauteur du départ' : udist + (upw > 0 ? ' gagnés au vent' : ' perdus sous le vent');
+    g.font = '700 ' + Math.round(12.5 * s) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    var uw = g.measureText(utxt).width, ux = rcx - uw / 2 + (upw !== 0 ? 9 * s : 0), ud = upw > 0 ? -1 : 1;
+    if (upw !== 0) { g.fillStyle = ucol; g.beginPath(); g.moveTo(ux - 14 * s, uy - 4.5 * s + ud * 5 * s); g.lineTo(ux - 19 * s, uy - 4.5 * s - ud * 4 * s); g.lineTo(ux - 9 * s, uy - 4.5 * s - ud * 4 * s); g.closePath(); g.fill(); }
+    this.text(utxt, ux, uy, 12.5, ucol, 'left', '700');
 
     // ---------- coach (haut centre)
     if (this.coachText !== this.coachShown) { this.coachA -= dt * 5; if (this.coachA <= 0) { this.coachShown = this.coachText; this.coachA = 0; } }
@@ -245,9 +257,9 @@
       this.text(G.crashText || '', W / 2, H * 0.44 + 34 * s, 20, '#ffd9d9', 'center', '600');
       this.text(G.fullStart ? 'Tu refais surface…' : 'Retour sur la planche…', W / 2, H * 0.44 + 62 * s, 15, COL.dim, 'center', '500');
     } else if (swim && G.state === 'play') {
-      var up = (tel.mountT || 0) > 0, key = G.device === 'gamepad' ? 'A' : 'Entrée';
-      this.text(up ? 'Tu remontes sur la planche…' : 'Dans l\'eau', W / 2, H * 0.44, up ? 30 : 44, '#fff', 'center', '800');
-      if (!up) {
+      var up = (tel.mountT || 0) > 0, asked = !!tel.wantMount, key = G.device === 'gamepad' ? 'A' : 'Entrée';
+      this.text(up ? 'Tu remontes sur la planche…' : (asked ? 'Tu récupères ta wing…' : 'Dans l\'eau'), W / 2, H * 0.44, (up || asked) ? 30 : 44, '#fff', 'center', '800');
+      if (!up && !asked) {
         g.font = '700 ' + Math.round(19 * s) + 'px system-ui, sans-serif';
         var pt = key + ' : remonter sur la planche', pw2 = g.measureText(pt).width + 44 * s;
         this.rr(W / 2 - pw2 / 2, H * 0.44 + 16 * s, pw2, 40 * s, 20 * s); g.fillStyle = 'rgba(8,20,32,0.72)'; g.fill();
@@ -261,7 +273,7 @@
       var pad = G.device === 'gamepad';
       var lines = pad ? [
         ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
-        ['Stick gauche', 'ton poids : pied avant / arrière · carre gauche / droite'],
+        ['Stick gauche', G.rollPersist ? 'ton poids : pied avant / arrière · carre du côté du vent' : 'ton poids : pied avant / arrière · carre gauche / droite'],
         ['Gâchette droite', 'border (puissance) · à-coups = pomper la wing'],
         ['Gâchette gauche', 'fléchir les jambes · relâcher = pousser (pomper)'],
         ['Stick droit', 'wing : vers le nez / la queue · plus basse / plus haute'],
@@ -270,7 +282,7 @@
       ] : [
         ['Entrée', 'remonter sur la planche · se lever · se remettre à genoux'],
         ['W / S', G.persist ? 'pied avant / arrière (réglage mémorisé, Z = recentrer)' : 'pied avant / pied arrière'],
-        ['A / D', 'carre à gauche / à droite'],
+        ['A / D', G.rollPersist ? 'carre gauche / droite (en vol, elle reste où tu la mets)' : 'carre à gauche / à droite'],
         ['E / Q · X', 'border / choquer la wing · tout lâcher'],
         ['Espace · Maj', 'pomper la wing · fléchir les jambes (relâcher = pousser)'],
         ['Flèches', '↑ ↓ wing vers le nez / la queue · ← → plus basse / plus haute'],

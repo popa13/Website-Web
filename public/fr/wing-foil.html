@@ -106,10 +106,10 @@
 <summary>Plus de détails sur le jeu</summary>
 <div class="app-aide-contenu">
 <p>
-    Partez à genoux, la wing au-dessus de la tête. Bordez pour avancer, levez-vous, laissez la planche accélérer à plat, puis donnez un court appui sur le pied arrière : elle décolle. En vol, la hauteur se tient au pied avant et au pied arrière, la puissance à la main arrière, et le cap avec la carre et la position de la wing. On peut pomper la wing et la planche pour décoller dans le vent léger, virer de bord en changeant de mains puis de pieds, et surfer la houle au portant. Après une chute, il faut remonter sur la planche.
+    Partez à genoux, la wing au-dessus de la tête. Bordez pour avancer, levez-vous, laissez la planche accélérer à plat, puis donnez un court appui sur le pied arrière : elle décolle. En vol, la hauteur se tient au pied avant et au pied arrière, la puissance à la main arrière, et le cap à la carre : il faut se pencher du côté du vent, sinon la wing vous emmène sous le vent. Plus on appuie sa carre, plus on serre le vent. On peut pomper la wing et la planche pour décoller dans le vent léger, virer de bord en changeant de mains puis de pieds, et surfer la houle au portant. Après une chute, on dérive sous le vent le temps de récupérer sa wing et de remonter sur la planche.
 </p>
 <p>
-    Le jeu propose trois niveaux de pilotage (assisté, réaliste, expert) et trois plans d’eau, chacun avec son vent, sa mer et ses repères : le lagon, la baie et son phare, le large et sa houle. Le vent se règle de 8 à 30 nœuds. Le matériel se règle aussi, pièce par pièce : planche, foil, mât, stabilisateur, wing et poids du rider ; le jeu calcule alors le vent qu’il faut pour décoller. Des conseils s’affichent pendant la navigation.
+    Le jeu propose trois niveaux de pilotage : en assisté, le rider tient la hauteur et le cap tout seul ; en réaliste, c’est à vous de les tenir ; en expert, il vous aide encore moins. Il y a trois plans d’eau, chacun avec son vent, sa mer et ses repères : le lagon, la baie et son phare, le large et sa houle. Le vent se règle de 8 à 30 nœuds. Le matériel se règle aussi, pièce par pièce : planche, foil, mât, stabilisateur, wing et poids du rider ; le jeu calcule alors le vent qu’il faut pour décoller. Des conseils s’affichent pendant la navigation, et la rose des vents indique le terrain gagné au vent, ou perdu, depuis le départ.
 </p>
 
 <div class="wf-gal">
@@ -123,6 +123,9 @@
 <p>
     La planche ne suit pas une trajectoire préprogrammée : le jeu calcule 480 fois par seconde les forces sur le foil, la planche et la wing. Le foil est découpé en tranches qui portent, décrochent et aspirent de l’air près de la surface. La planche flotte, plane et frotte sur l’eau. La wing tire selon le vent apparent, son bordé et sa position. La houle déplace l’eau sous le foil, ce qui permet de la surfer. Le rider tient son équilibre avec des réflexes limités : quand ils ne suffisent plus, c’est la chute. Le décollage, le pumping et les touchdowns sortent de ces mêmes équations.
 </p>
+<p>
+    Le menu propose aussi une physique « avancée », où le foil est calculé par un modèle tiré de la littérature scientifique : l’effet de la surface dépend de la profondeur et de la vitesse, la portance répond avec un léger retard, et l’eau entraînée par le foil entre dans le calcul. Pomper la planche y rapporte moins, et voler trop haut y fait ventiler le foil d’un coup.
+</p>
 
 <h3 id="Commandes">Commandes</h3>
 <div class="wf-cols">
@@ -132,6 +135,7 @@
     <tr><td>Remonter, se lever, se remettre à genoux</td><td>A</td><td>Entrée</td></tr>
     <tr><td>Appui sur le pied avant / arrière</td><td>Stick gauche ↑&nbsp;/&nbsp;↓</td><td>W / S</td></tr>
     <tr><td>Carre à gauche / à droite</td><td>Stick gauche ←&nbsp;/&nbsp;→</td><td>A / D</td></tr>
+    <tr><td>Recentrer l’assiette et la carre</td><td>—</td><td>Z</td></tr>
     <tr><td>Fléchir les jambes (pomper la planche)</td><td>LT</td><td>Maj</td></tr>
     <tr><td>Changer de pieds</td><td>Y</td><td>G</td></tr>
     <tr><td>Repartir sur la planche</td><td>B</td><td>R</td></tr>
@@ -159,11 +163,12 @@
 </table>
 </div>
 </div>
+<p>En réaliste et en expert, la carre règle l’angle au vent. À la manette, on tient le stick du côté du vent. Au clavier, en vol, la carre reste où on l’a mise.</p>
 <p>Le menu du jeu rappelle ces commandes et les gestes du départ, du décollage et du virement de bord.</p>
 
 <h3 id="Configuration">Ce qu’il faut</h3>
 <p>
-    Un navigateur récent sur un ordinateur capable d’afficher de la 3D (WebGL), et un clavier ou une manette de type Xbox. Vos réglages (plan d’eau, vent, matériel) sont gardés dans votre navigateur, sur cet ordinateur. Le jeu est en français.
+    Un navigateur récent sur un ordinateur capable d’afficher de la 3D (WebGL), et un clavier ou une manette de type Xbox. Si l’image saccade, le jeu allège de lui-même son rendu ; le réglage « Graphismes » du menu permet aussi de choisir. Vos réglages (plan d’eau, vent, matériel) sont gardés dans votre navigateur, sur cet ordinateur. Le jeu est en français.
 </p>
 <p class="rd-credit">
     Jeu en HTML, CSS et JavaScript, sans bibliothèque externe, créé avec l’aide de Claude (Anthropic).
@@ -238,7 +243,7 @@
           <a href="mailto:pierre-olivier.parise@uqtr.ca">pierre-olivier.parise@uqtr.ca</a><br>
           <a href="https://github.com/popa13" target="_blank" rel="noopener">GitHub</a>
         </p>
-        <p class="site-updated">Mis à jour le 30 novembre 2026</p>
+        <p class="site-updated">Mis à jour le 3 décembre 2026</p>
       </div>
     </footer>
 

@@ -1,9 +1,11 @@
 /*
- * FoilRenderer — rendu 3D WebGL minimal, sans dépendance (graphismes de base)
+ * FoilRenderer — rendu 3D WebGL écrit à la main, sans dépendance ni fichier à charger
  * ------------------------------------------------------------------
  * Tout est dessiné relativement à une origine proche du rider pour garder la précision.
- * Ordre : ciel → côte lointaine → décors du plan d'eau → planche, rider, wing → eau (transparente) → embruns.
- * La mer (clapot + houle) reprend exactement les ondes du moteur physique (sim.wv).
+ * Ordre : ciel → côtes lointaines → décors du plan d'eau → planche, rider, wing → eau (transparente)
+ *         → décalques posés sur l'eau (hauts-fonds, ressac, sillage) → embruns.
+ * La mer (clapot + houle) reprend exactement les ondes du moteur physique (sim.wv) ; les vaguelettes, l'écume et les
+ * nuages viennent d'une texture de bruit calculée au démarrage.
  */
 (function (root) {
   'use strict';
@@ -127,6 +129,20 @@
     }
   };
 
+  // décalque posé sur l'eau : sommets (x, z, bruit, r, v, b, alpha) ; un sommet se décrit par [[x, z], bruit, couleur, alpha]
+  function DecalBuilder() { this.d = []; this.n = 0; }
+  DecalBuilder.prototype.v = function (q) { this.d.push(q[0][0], q[0][1], q[1], q[2][0], q[2][1], q[2][2], q[3]); this.n++; };
+  DecalBuilder.prototype.quad = function (a, b, c, d) { this.v(a); this.v(b); this.v(c); this.v(a); this.v(c); this.v(d); };
+  // disque : alpha a0 jusqu'au rayon ri, puis fondu jusqu'à 0 au rayon r
+  DecalBuilder.prototype.fan = function (c, ri, r, bruit, col, a0, sides) {
+    function pt(t, rad, a) { return [[c[0] + rad * Math.cos(t), c[1] + rad * Math.sin(t)], bruit, col, a]; }
+    for (var i = 0; i < sides; i++) {
+      var t0 = i / sides * 2 * Math.PI, t1 = (i + 1) / sides * 2 * Math.PI;
+      this.v([c, bruit, col, a0]); this.v(pt(t0, ri, a0)); this.v(pt(t1, ri, a0));
+      this.quad(pt(t0, ri, a0), pt(t0, r, 0), pt(t1, r, 0), pt(t1, ri, a0));
+    }
+  };
+
   // ---------------- décors des plans d'eau ----------------
   var RELIEF = {
     sand:  { lo: [0.93, 0.87, 0.68], mid: [0.90, 0.84, 0.64], hi: [0.36, 0.56, 0.30], p: 2.4, shore: 0.22 },
@@ -159,6 +175,24 @@
       var a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
       if (i > 0) mb.tri3(a, c, d, col(a), col(c), col(d));
       mb.tri3(a, b, c, col(a), col(b), col(c));
+    }
+  }
+  // rivage d'une île : voile clair des hauts-fonds, puis frange de ressac qui suit le contour
+  var FOAM = [0.95, 0.97, 0.97];
+  var SHORE = {
+    sand:  { col: [0.56, 0.93, 0.84], a: 0.68, w: 0.55, max: 30 },
+    green: { col: [0.25, 0.60, 0.62], a: 0.32, w: 0.35, max: 22 },
+    rock:  { col: [0.22, 0.50, 0.56], a: 0.22, w: 0.22, max: 14 }
+  };
+  function buildShore(dm, R, seed, kind) {
+    var NS = 48, k = SHORE[kind] || SHORE.green, wS = Math.min(k.max, k.w * R), i, j, b;
+    // (écart au contour en mètres, couleur, alpha, bruit)
+    var bands = [[[-1.5, k.col, k.a, 0], [0.25 * wS, k.col, k.a * 0.8, 0], [wS, k.col, 0, 0]],
+                 [[-1.2, FOAM, 0, 2], [0.1, FOAM, 0.95, 2], [1.3, FOAM, 0.70, 2], [4.0, FOAM, 0, 2]]];
+    function pt(a, q) { var r = islandR(R, seed, a) + q[0]; return [[r * Math.cos(a), r * Math.sin(a)], q[3], q[1], q[2]]; }
+    for (b = 0; b < bands.length; b++) for (j = 0; j < bands[b].length - 1; j++) for (i = 0; i < NS; i++) {
+      var a0 = i / NS * 2 * Math.PI, a1 = (i + 1) / NS * 2 * Math.PI, A = bands[b][j], B = bands[b][j + 1];
+      dm.quad(pt(a0, A), pt(a1, A), pt(a1, B), pt(a0, B));
     }
   }
   function buildPalm(mb, x, y, z, h, seed) {
@@ -248,59 +282,131 @@
     mb.tube([0, y + h + 1.9, 0], [0, y + h + 3.0, 0], 1.2, 0.05, g, 10);
   }
 
+  // ---------------- texture procédurale ----------------
+  // Une seule texture répétable, calculée au démarrage (aucun fichier à charger) :
+  // R, V = pentes d'un champ de vaguelettes (l'axe u est le lit du vent), B = sa hauteur, A = bruit fractal (nuages, écume).
+  function buildNoise(N) {
+    var d = new Uint8Array(N * N * 4), cosT = new Float32Array(N), sinT = new Float32Array(N), i, j, k, m, o;
+    for (i = 0; i < N; i++) { cosT[i] = Math.cos(2 * Math.PI * i / N); sinT[i] = Math.sin(2 * Math.PI * i / N); }
+    var seed = 7;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    // ondes de nombres d'onde entiers (donc répétables), directions resserrées autour de l'axe u
+    var W = [], NWV = 34;
+    while (W.length < NWV) {
+      var kk = 2 + 22 * Math.pow(rnd(), 1.5), th = (rnd() + rnd() + rnd() - 1.5) * 1.25;
+      var ku = Math.round(kk * Math.cos(th)), kv = Math.round(kk * Math.sin(th));
+      if (ku === 0 && kv === 0) continue;
+      var ph = rnd() * 2 * Math.PI;
+      W.push({ ku: ku, kv: kv, a: Math.pow(ku * ku + kv * kv, -0.675), c: Math.cos(ph), s: Math.sin(ph) });
+    }
+    var H = new Float32Array(N * N), SU = new Float32Array(N * N), SV = new Float32Array(N * N), hm = 1e-9, sm = 0;
+    for (j = 0; j < N; j++) for (i = 0; i < N; i++) {
+      var h = 0, su = 0, sv = 0;
+      for (k = 0; k < NWV; k++) {
+        var w = W[k]; m = ((w.ku * i + w.kv * j) % N + N) % N;
+        var co = cosT[m] * w.c - sinT[m] * w.s, si = sinT[m] * w.c + cosT[m] * w.s;
+        h += w.a * co; su -= w.a * w.ku * si; sv -= w.a * w.kv * si;
+      }
+      m = j * N + i; H[m] = h; SU[m] = su; SV[m] = sv;
+      hm = Math.max(hm, Math.abs(h)); sm += su * su + sv * sv;
+    }
+    var ks = 0.5 / (3 * Math.sqrt(sm / (2 * N * N)));          // ± 3 écarts types de pente → [0, 1]
+    // bruit fractal répétable (bruit de valeur, 6 octaves)
+    function lat(oc, x, y, P) { x = ((x % P) + P) % P; y = ((y % P) + P) % P; var n = Math.sin(x * 127.1 + y * 311.7 + oc * 74.7) * 43758.5453; return n - Math.floor(n); }
+    function vn(oc, x, y, P) {
+      var xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      return lerp(lerp(lat(oc, xi, yi, P), lat(oc, xi + 1, yi, P), fx), lerp(lat(oc, xi, yi + 1, P), lat(oc, xi + 1, yi + 1, P), fx), fy);
+    }
+    var Fb = new Float32Array(N * N), f0 = 1e9, f1 = -1e9;
+    for (j = 0; j < N; j++) for (i = 0; i < N; i++) {
+      var v = 0, amp = 0.5, P = 4;
+      for (o = 0; o < 6; o++) { v += amp * vn(o, i / N * P, j / N * P, P); amp *= 0.5; P *= 2; }
+      Fb[j * N + i] = v; if (v < f0) f0 = v; if (v > f1) f1 = v;
+    }
+    for (m = 0; m < N * N; m++) {
+      d[m * 4] = Math.round(255 * clamp(0.5 + SU[m] * ks, 0, 1)); d[m * 4 + 1] = Math.round(255 * clamp(0.5 + SV[m] * ks, 0, 1));
+      d[m * 4 + 2] = Math.round(255 * (0.5 + 0.5 * H[m] / hm)); d[m * 4 + 3] = Math.round(255 * (Fb[m] - f0) / (f1 - f0));
+    }
+    return d;
+  }
+
   // ---------------- shaders ----------------
+  var HIGHP = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif';
+  // couleur du ciel dans une direction : dégradé, voile de brume à l'horizon, halo du soleil (sert au ciel et aux reflets sur l'eau)
+  var GL_SKY = [
+    'vec3 skyCol(vec3 d){',
+    '  float e = clamp(d.y, 0.0, 1.0);',
+    '  vec3 c = mix(uSkyH, uSkyZ, pow(e, 0.55));',
+    '  c = mix(c, uFog, 0.55*pow(1.0 - e, 10.0));',
+    '  float s = max(dot(d, uLight), 0.0);',
+    '  return c + uSun*(0.10*pow(s, 6.0) + 0.22*pow(s, 48.0));',
+    '}'
+  ].join('\n');
+
   var VS_MESH = [
     'attribute vec3 aPos; attribute vec3 aNor; attribute vec4 aCol;',
     'uniform mat4 uVP; uniform mat4 uModel; uniform vec4 uTint;',
     'varying vec3 vNor; varying vec4 vCol; varying vec3 vW;',
     'void main(){ vec4 w = uModel*vec4(aPos,1.0); vW = w.xyz; vNor = mat3(uModel)*aNor; vCol = aCol*uTint; gl_Position = uVP*w; }'
   ].join('\n');
+  // uMat = (brillance, exposant du reflet, translucidité) ; uAmbUp / uAmbDn : lumière du ciel et lumière renvoyée par l'eau
   var FS_MESH = [
-    'precision mediump float;',
+    HIGHP,
     'varying vec3 vNor; varying vec4 vCol; varying vec3 vW;',
-    'uniform vec3 uLight; uniform vec3 uFog; uniform vec3 uCam; uniform vec3 uDeep; uniform float uFogDist; uniform float uUnlit; uniform float uWaterY;',
+    'uniform vec3 uLight; uniform vec3 uFog; uniform vec3 uCam; uniform vec3 uDeep; uniform vec3 uAmbUp; uniform vec3 uAmbDn; uniform vec3 uSun; uniform vec3 uMat;',
+    'uniform float uFogDist; uniform float uUnlit; uniform float uWaterY;',
     'void main(){',
     '  vec3 n = normalize(vNor); if (!gl_FrontFacing) n = -n;',
-    '  float d = max(dot(n,uLight),0.0);',
-    '  vec3 c = vCol.rgb*mix(0.40 + 0.20*(0.5+0.5*n.y) + 0.60*d, 1.0, uUnlit);',
+    '  vec3 tc = uCam - vW; float dist = length(tc); vec3 V = tc/max(dist, 0.001);',
+    '  float nl = dot(n, uLight), d = max(nl, 0.0);',
+    '  vec3 lit = mix(uAmbDn, uAmbUp, 0.5 + 0.5*n.y) + uSun*(0.72*d + 0.55*uMat.z*max(-nl, 0.0));',
+    '  vec3 c = vCol.rgb*mix(lit, vec3(1.0), uUnlit);',
+    '  vec3 H = normalize(uLight + V);',
+    '  float sp = pow(max(dot(n, H), 0.0), uMat.y)*uMat.x*step(0.0, nl);',
+    '  float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0);',
+    '  c += (uSun*sp + uAmbUp*rim*(0.08 + 0.25*uMat.x))*(1.0 - uUnlit);',
     '  float under = clamp((uWaterY - vW.y)*1.1, 0.0, 0.78);',
-    '  c = mix(c, uDeep, under*(1.0-uUnlit));',
-    '  float f = clamp(length(vW-uCam)/uFogDist, 0.0, 1.0);',
+    '  c = mix(c, uDeep, under*(1.0 - uUnlit));',
+    '  float f = clamp(dist/uFogDist, 0.0, 1.0);',
     '  c = mix(c, uFog, f*f);',
     '  gl_FragColor = vec4(c, vCol.a);',
     '}'
   ].join('\n');
 
   // uWk[i] = (kx, kz, phase à l'origine de rendu, amplitude) ; i < 3 : houle, sinon clapot
+  var GL_ETA = [
+    'float eta(vec2 s){',
+    '  float d = length(s), fs = clamp(1.0 - (d - 110.0)/230.0, 0.0, 1.0), fc = clamp(1.0 - d/150.0, 0.0, 1.0), y = 0.0;',
+    '  for (int i = 0; i < ' + NWAVE + '; i++) { float f = i < 3 ? fs : fc; y += uWk[i].w*cos(uWk[i].x*s.x + uWk[i].y*s.y + uWk[i].z)*f; }',
+    '  return y;',
+    '}'
+  ].join('\n');
   var VS_WATER = [
     'attribute vec2 aGrid;',
     'uniform mat4 uVP; uniform vec2 uOrigin; uniform vec4 uWk[' + NWAVE + ']; uniform float uLin; uniform float uRange;',
     'varying vec3 vRel; varying vec2 vAbs;',
+    GL_ETA,
     'void main(){',
     '  vec2 a = abs(aGrid);',
     '  vec2 s = sign(aGrid)*(uLin*a + uRange*a*a*a*a);',
-    '  float d = length(s);',
-    '  float fs = clamp(1.0 - (d - 110.0)/230.0, 0.0, 1.0), fc = clamp(1.0 - d/150.0, 0.0, 1.0);',
-    '  float y = 0.0;',
-    '  for (int i = 0; i < ' + NWAVE + '; i++) {',
-    '    float f = i < 3 ? fs : fc;',
-    '    y += uWk[i].w*cos(uWk[i].x*s.x + uWk[i].y*s.y + uWk[i].z)*f;',
-    '  }',
-    '  vRel = vec3(s.x, y, s.y); vAbs = s + uOrigin;',
+    '  vRel = vec3(s.x, eta(s), s.y); vAbs = s + uOrigin;',
     '  gl_Position = uVP*vec4(vRel,1.0);',
     '}'
   ].join('\n');
   var FS_WATER = [
     'precision highp float;',
     'varying vec3 vRel; varying vec2 vAbs;',
+    'uniform sampler2D uTex;',
     'uniform vec3 uCam; uniform vec3 uLight; uniform float uTime;',
-    'uniform vec4 uWk[' + NWAVE + ']; uniform float uSwA; uniform float uFoam;',
+    'uniform vec4 uWk[' + NWAVE + ']; uniform float uSwA; uniform float uFoam; uniform float uCaps;',
     'uniform vec2 uWind; uniform float uW0; uniform float uGust;',
-    'uniform vec3 uSkyH; uniform vec3 uSkyZ; uniform vec3 uDeep; uniform vec3 uFog;',
+    'uniform vec3 uSkyH; uniform vec3 uSkyZ; uniform vec3 uDeep; uniform vec3 uScat; uniform vec3 uFog; uniform vec3 uSun;',
     'uniform vec4 uShA; uniform vec4 uShB;',
+    GL_SKY,
     'void main(){',
     '  vec2 p = vAbs; vec2 r = vRel.xz; float t = uTime;',
-    '  float dist = length(uCam - vRel);',
+    '  vec3 tc = uCam - vRel; float dist = length(tc); vec3 V = tc/dist;',
+    '  // ondes du moteur physique : pente, et hauteur de la houle',
     '  vec2 g = vec2(0.0); float hs = 0.0;',
     '  for (int i = 0; i < ' + NWAVE + '; i++) {',
     '    float ar = uWk[i].x*r.x + uWk[i].y*r.y + uWk[i].z;',
@@ -308,43 +414,84 @@
     '    if (i < 3) hs += uWk[i].w*cos(ar);',
     '  }',
     '  float hn = uSwA > 0.01 ? hs/uSwA : 0.0;',
+    '  // risées : plaques plus sombres et plus ridées, qui descendent le vent',
     '  vec2 perp = vec2(uWind.y, -uWind.x);',
-    '  float al = dot(p, uWind), cr = dot(p, perp);',
-    '  float uu = al - 0.6*uW0*t;',
-    '  float gn = 0.55*sin(0.021*uu+1.3)*cos(0.013*cr+0.7) + 0.30*sin(0.047*uu+0.011*cr+2.1) + 0.15*sin(0.110*uu-0.050*cr+4.0);',
+    '  vec2 q = vec2(dot(p, uWind), dot(p, perp));',
+    '  float uu = q.x - 0.6*uW0*t;',
+    '  float gn = 0.55*sin(0.021*uu+1.3)*cos(0.013*q.y+0.7) + 0.30*sin(0.047*uu+0.011*q.y+2.1) + 0.15*sin(0.110*uu-0.050*q.y+4.0);',
     '  float gust = clamp(gn*uGust*6.0, -1.0, 1.0);',
-    '  float att = 1.0/(1.0 + dist*0.035);',
-    '  float amp = (0.55 + 0.55*gust)*att*clamp(uW0/9.0, 0.3, 1.6);',
-    '  g += uWind*(cos(al*2.9 - t*4.2 + sin(cr*0.83)*1.6)*0.050 + cos(al*6.7 - t*7.5 + cr*1.9)*0.028)*amp;',
-    '  g += perp*(cos(cr*4.3 + al*1.1 - t*1.7)*0.030 + cos(cr*9.1 - al*2.3 + t*2.9)*0.014)*amp;',
+    '  // vaguelettes : la texture à trois échelles (9 m, 2,7 m, 31 m), chacune à sa vitesse',
+    '  float f1 = texture2D(uTex, q*vec2(0.017, 0.043) + vec2(0.21, 0.63)).a;',
+    '  float wamp = clamp(uW0/9.0, 0.30, 1.5)*(1.0 + 0.45*gust)*(0.70 + 0.56*f1);',
+    '  vec2 sl = (texture2D(uTex, q*0.111 - vec2(t*0.14, 0.0)).rg - 0.5)*0.34;',
+    '#ifdef HQ',
+    '  vec2 sb = texture2D(uTex, vec2(0.90*q.x - 0.44*q.y, 0.44*q.x + 0.90*q.y)*0.37 - vec2(t*0.23, t*0.04)).rg - 0.5;',
+    '  sl += vec2(0.90*sb.x + 0.44*sb.y, -0.44*sb.x + 0.90*sb.y)*0.40 + (texture2D(uTex, q*0.0323 + vec2(0.37 - t*0.085, 0.11)).rg - 0.5)*0.16;',
+    '#else',
+    '  sl *= 1.5;',
+    '#endif',
+    '  g += (uWind*sl.x + perp*sl.y)*wamp;',
     '  vec3 n = normalize(vec3(-g.x, 1.0, -g.y));',
-    '  vec3 V = normalize(uCam - vRel);',
-    '  float fres = 0.03 + 0.97*pow(1.0 - max(dot(n,V),0.0), 5.0);',
+    '  float fres = min(0.02 + 0.98*pow(1.0 - max(dot(n, V), 0.0), 5.0), 0.80);',
     '  vec3 R = reflect(-V, n); R.y = abs(R.y);',
-    '  vec3 sky = mix(uSkyH, uSkyZ, clamp(R.y*1.4,0.0,1.0));',
-    '  vec3 base = uDeep*(0.70 + 0.55*max(dot(n,uLight),0.0));',
-    '  base *= 1.0 - 0.30*gust;',
-    '  base *= 1.0 + 0.22*hn;',                                        // crêtes plus claires, creux plus sombres
-    '  vec3 c = mix(base, sky, fres);',
-    '  c += vec3(1.0,0.96,0.85)*pow(max(dot(R,uLight),0.0), 220.0)*1.4;',
-    '  // écume éparse : repères de vitesse',
-    '  vec2 q = p/1.9; vec2 ci = floor(q); vec2 cf = fract(q);',
-    '  float h = fract(sin(dot(mod(ci, 997.0), vec2(127.1,311.7)))*43758.5453);',
-    '  if (h > 0.90) { vec2 off = vec2(fract(h*13.3), fract(h*71.7)); float d = length(cf - 0.25 - 0.5*off);',
-    '    c = mix(c, vec3(0.93,0.96,0.97), smoothstep(0.13, 0.03, d)*0.55*clamp(1.0 - dist/70.0, 0.0, 1.0)); }',
-    '  // moutons sur les crêtes de houle',
-    '  if (uFoam > 0.0) { vec2 qf = p/0.9; float h2 = fract(sin(dot(mod(floor(qf), 991.0), vec2(269.5,183.3)))*43758.5453);',
-    '    float fo = smoothstep(0.72, 0.98, hn)*smoothstep(0.35, 0.9, h2)*uFoam*clamp(1.0 - dist/420.0, 0.0, 1.0);',
-    '    fo *= smoothstep(0.66, 0.16, length(fract(qf) - 0.5))*smoothstep(3.0, 14.0, dist);',      // taches arrondies, et rien au ras de la caméra (sinon : des carreaux)
-    '    c = mix(c, vec3(0.94,0.97,0.98), fo*0.9); }',
+    '  float sun = max(dot(n, uLight), 0.0);',
+    '  // couleur de l\'eau : plus claire sur les faces tournées vers l\'œil et sur les crêtes',
+    '  vec3 body = uDeep*(0.55 + 0.50*sun);',
+    '  body = mix(body, uScat, clamp(0.08 + 0.14*hn + 0.9*max(dot(n.xz, V.xz), 0.0), 0.0, 0.55));',
+    '  body *= (1.0 - 0.26*gust)*(1.0 + 0.20*hn);',
+    '  vec3 c = mix(body, skyCol(R), fres);',
+    '  // reflet du soleil : scintillement de près, traînée lumineuse au loin',
+    '  float rl = max(dot(R, uLight), 0.0), away = smoothstep(8.0, 260.0, dist);',
+    '  c += uSun*(pow(rl, mix(420.0, 70.0, away))*mix(1.7, 0.9, away) + 0.06*pow(rl, 12.0));',
+    '  // écume : moutons allongés dans le lit du vent, plus nombreux quand le vent monte et sur les crêtes de houle',
+    '  float f2 = texture2D(uTex, q*0.23 + vec2(0.5, 0.17)).a;',
+    '#ifdef HQ',
+    '  float f3 = texture2D(uTex, q*0.97).a;',
+    '  float th = mix(0.79, 0.70, uCaps);',
+    '#else',
+    '  float f3 = f2;',
+    '  float th = mix(0.85, 0.76, uCaps);',
+    '#endif',
+    '  float fm = 0.40*f1 + 0.35*f2 + 0.25*f3 + 0.10*uFoam*smoothstep(0.55, 1.0, hn);',
+    '  float foam = smoothstep(th, th + 0.05, fm)*smoothstep(0.38, 0.62, f3)*clamp(1.0 - dist/900.0, 0.0, 1.0);',
+    '  c = mix(c, vec3(0.95, 0.97, 0.98)*(0.72 + 0.34*sun), foam*0.92);',
     '  // ombres portées (planche + rider, wing)',
     '  float sh = 0.0;',
-    '  sh = max(sh, uShA.w*smoothstep(uShA.z, uShA.z*0.35, length(vRel.xz - uShA.xy)));',
-    '  sh = max(sh, uShB.w*smoothstep(uShB.z, uShB.z*0.35, length(vRel.xz - uShB.xy)));',
+    '  sh = max(sh, uShA.w*(1.0 - smoothstep(uShA.z*0.35, uShA.z, length(vRel.xz - uShA.xy))));',
+    '  sh = max(sh, uShB.w*(1.0 - smoothstep(uShB.z*0.35, uShB.z, length(vRel.xz - uShB.xy))));',
     '  c *= 1.0 - sh;',
     '  float f = clamp(dist/3800.0, 0.0, 1.0);',
-    '  c = mix(c, uFog, f*f*(3.0-2.0*f));',
-    '  gl_FragColor = vec4(c, mix(0.80, 1.0, clamp(dist/45.0, 0.0, 1.0)));',
+    '  vec3 fogc = uFog + uSun*0.16*pow(max(-dot(V, uLight), 0.0), 8.0);',
+    '  c = mix(c, fogc, f*f*(3.0-2.0*f));',
+    '  gl_FragColor = vec4(c, mix(mix(0.80, 1.0, clamp(dist/45.0, 0.0, 1.0)), 1.0, foam));',
+    '}'
+  ].join('\n');
+
+  // décalques posés sur l'eau (sillage, ressac, hauts-fonds) : aP = (x, z, bruit), aC = couleur ; ils suivent les vagues comme la mer
+  var VS_DECAL = [
+    'attribute vec3 aP; attribute vec4 aC;',
+    'uniform mat4 uVP; uniform vec2 uOff; uniform vec4 uWk[' + NWAVE + '];',
+    'varying vec4 vC; varying vec3 vRel; varying float vK;',
+    GL_ETA,
+    'void main(){',
+    '  vec2 s = aP.xy + uOff;',
+    '  vRel = vec3(s.x, eta(s) + 0.012, s.y); vC = aC; vK = aP.z;',
+    '  gl_Position = uVP*vec4(vRel,1.0);',
+    '}'
+  ].join('\n');
+  // bruit = 0 : voile uni ; 1 : écume qui se déchire à mesure que l'alpha baisse ; 2 : écume qui respire (ressac)
+  var FS_DECAL = [
+    'precision highp float;',
+    'varying vec4 vC; varying vec3 vRel; varying float vK;',
+    'uniform sampler2D uTex; uniform vec3 uCam; uniform vec3 uFog; uniform vec2 uOrigin; uniform float uTime; uniform float uLum;',
+    'void main(){',
+    '  vec2 p = vRel.xz + uOrigin;',
+    '  float n = 0.42*texture2D(uTex, p*0.29).a + 0.34*texture2D(uTex, p*1.9 + 0.37).a + 0.24*texture2D(uTex, p*6.3 + 0.71).a;',
+    '  float a = vC.a;',
+    '  a *= mix(1.0, 0.78 + 0.22*sin(uTime*0.9 + 6.283*texture2D(uTex, p*0.021).a), step(1.5, vK));',
+    '  a = mix(a, smoothstep(0.96 - 0.92*a, 1.10 - 0.92*a, n + 0.06)*(0.50 + 0.50*a), min(vK, 1.0));',
+    '  float dist = length(uCam - vRel), f = clamp(dist/3800.0, 0.0, 1.0);',
+    '  gl_FragColor = vec4(mix(vC.rgb*mix(1.0, uLum, min(vK, 1.0)), uFog, f*f*(3.0-2.0*f)), a);',
     '}'
   ].join('\n');
 
@@ -353,22 +500,29 @@
     'void main(){ vDir = aPos; vec4 p = uVP*vec4(aPos*4000.0, 1.0); gl_Position = p.xyww; }'
   ].join('\n');
   var FS_SKY = [
-    'precision mediump float;',
-    'varying vec3 vDir; uniform vec3 uLight; uniform vec3 uSkyH; uniform vec3 uSkyZ; uniform float uTime; uniform vec2 uWind; uniform float uCloud;',
-    'float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }',
-    'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);',
-    '  return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y); }',
+    HIGHP,
+    'varying vec3 vDir; uniform sampler2D uTex;',
+    'uniform vec3 uLight; uniform vec3 uSkyH; uniform vec3 uSkyZ; uniform vec3 uFog; uniform vec3 uSun; uniform float uTime; uniform vec2 uWind; uniform float uCloud;',
+    GL_SKY,
+    'float cloudN(vec2 uv){ return 0.62*texture2D(uTex, uv*0.085).a + 0.38*texture2D(uTex, uv*0.31 + 0.37).a; }',
     'void main(){',
     '  vec3 d = normalize(vDir);',
-    '  float e = clamp(d.y, 0.0, 1.0);',
-    '  vec3 c = mix(uSkyH, uSkyZ, pow(e, 0.55));',
+    '  vec3 c = skyCol(vec3(d.x, max(d.y, 0.0), d.z));',
     '  float s = max(dot(d, uLight), 0.0);',
-    '  c += vec3(1.0,0.9,0.7)*(pow(s, 900.0)*2.0 + pow(s, 12.0)*0.18);',
-    '  if (d.y > 0.02) { vec2 uv = d.xz/(d.y+0.12)*1.6 + uWind*uTime*0.012;',
-    '    float n = noise(uv)*0.55 + noise(uv*2.1)*0.30 + noise(uv*4.3)*0.15;',
-    '    float cl = smoothstep(0.52 - 0.14*uCloud, 0.80 - 0.10*uCloud, n)*smoothstep(0.02, 0.22, d.y);',
-    '    c = mix(c, vec3(1.0,1.0,1.0)*(1.0 - 0.18*uCloud), cl*0.75); }',
-    '  if (d.y < 0.0) c = uSkyH*0.9;',
+    '  c += uSun*(pow(s, 1800.0)*3.0 + pow(s, 220.0)*0.35);',
+    '  // nuages : bruit fractal projeté sur un plan ; un second échantillon vers le soleil donne l\'ombre propre',
+    '  vec2 uv = d.xz/(max(d.y, 0.0) + 0.11) + uWind*uTime*0.006;',
+    '  float n = cloudN(uv);',
+    '  float cov = mix(0.60, 0.43, uCloud);',
+    '  float cl = smoothstep(cov, cov + 0.20, n)*smoothstep(0.0, 0.16, d.y);',
+    '#ifdef HQ',
+    '  float shade = clamp(0.5 + (cloudN(uv + uLight.xz*0.55) - n)*3.0, 0.0, 1.0);',
+    '#else',
+    '  float shade = 0.35;',
+    '#endif',
+    '  vec3 dark = mix(uSkyZ, vec3(0.50, 0.54, 0.60), 0.65);',
+    '  vec3 cc = mix(vec3(1.0, 0.99, 0.96) + uSun*0.10*pow(s, 4.0), dark, shade*(0.45 + 0.35*uCloud));',
+    '  c = mix(c, cc, cl*0.92);',
     '  gl_FragColor = vec4(c, 1.0);',
     '}'
   ].join('\n');
@@ -378,8 +532,10 @@
     'void main(){ gl_Position = uVP*vec4(aP.xyz,1.0); gl_PointSize = clamp(aP.w*uScale/max(gl_Position.w, 0.1), 1.0, 96.0); vA = aA; }'
   ].join('\n');
   var FS_PT = [
-    'precision mediump float; varying float vA;',
-    'void main(){ float d = length(gl_PointCoord-0.5); gl_FragColor = vec4(0.95,0.98,1.0, smoothstep(0.5,0.15,d)*vA); }'
+    'precision mediump float; varying float vA; uniform vec3 uLum;',
+    'void main(){ vec2 q = gl_PointCoord - 0.5; float d = length(q);',
+    '  vec3 c = mix(vec3(1.0), vec3(0.74, 0.84, 0.92), smoothstep(-0.25, 0.30, q.y))*uLum;',
+    '  gl_FragColor = vec4(c, (1.0 - smoothstep(0.12, 0.5, d))*vA); }'
   ].join('\n');
 
   function compile(gl, type, src) {
@@ -387,9 +543,9 @@
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Shader : ' + gl.getShaderInfoLog(s));
     return s;
   }
-  function program(gl, vs, fs, attribs) {
+  function program(gl, vs, fs, attribs, defs) {
     var p = gl.createProgram();
-    gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs)); gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
+    gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, (defs || '') + vs)); gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, (defs || '') + fs));
     for (var i = 0; i < attribs.length; i++) gl.bindAttribLocation(p, i, attribs[i]);
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Programme : ' + gl.getProgramInfoLog(p));
@@ -397,6 +553,12 @@
     for (i = 0; i < n; i++) { var info = gl.getActiveUniform(p, i); u[info.name.replace('[0]', '')] = gl.getUniformLocation(p, info.name); }
     return { p: p, u: u };
   }
+
+  // matériaux : (brillance, exposant du reflet, translucidité)
+  var MAT = { def: [0.10, 16, 0], gloss: [0.45, 40, 0], board: [0.45, 48, 0], carbon: [0.85, 90, 0], helm: [0.90, 110, 0], suit: [0.28, 22, 0], wing: [0.30, 28, 0.85] };
+  var WAKE_MAX = 280, WAKE_E = [-1, -0.6, 0, 0.6, 1];
+  // niveaux de rendu, du plus riche au plus léger : shaders complets ou allégés, et part de la résolution de l'écran
+  var LEVELS = [{ hq: true, sc: 1 }, { hq: true, sc: 0.8 }, { hq: false, sc: 0.8 }, { hq: false, sc: 0.6 }];
 
   var PAL0 = { skyH: [0.74, 0.86, 0.95], skyZ: [0.20, 0.47, 0.84], deep: [0.015, 0.20, 0.30], fog: [0.72, 0.84, 0.93], light: [0.45, 0.72, 0.35], cloud: 0 };
 
@@ -407,9 +569,19 @@
     if (!gl) throw new Error('WebGL indisponible');
     this.gl = gl; this.canvas = canvas;
     this.pMesh = program(gl, VS_MESH, FS_MESH, ['aPos', 'aNor', 'aCol']);
-    this.pWater = program(gl, VS_WATER, FS_WATER, ['aGrid']);
-    this.pSky = program(gl, VS_SKY, FS_SKY, ['aPos']);
     this.pPt = program(gl, VS_PT, FS_PT, ['aP', 'aA']);
+    this.pDecal = program(gl, VS_DECAL, FS_DECAL, ['aP', 'aC']);
+    // texture de bruit (unité 0, la seule) : vaguelettes, écume, nuages
+    this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildNoise(256));
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    this.aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+    this.anisoMax = this.aniso ? Math.min(4, gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+    // l'eau et le ciel existent en deux versions (complète, allégée), compilées à la demande
+    this.progs = {}; this.qMode = 'auto'; this.level = 0; this.scale = 1; this.fN = 0; this.fT = 0; this.warm = 1;
+    this.applyLevel();
     this.proj = new Float32Array(16); this.view = new Float32Array(16); this.vp = new Float32Array(16);
     this.m = new Float32Array(16); this.vpSky = new Float32Array(16);
     this.wk = new Float32Array(NWAVE * 4);
@@ -417,10 +589,13 @@
     this.skyH = PAL0.skyH; this.skyZ = PAL0.skyZ; this.deep = PAL0.deep; this.fog = PAL0.fog; this.cloud = 0;
     this.camMode = 0; this.camYaw = null; this.camPos = [0, 3, 8]; this.camTgt = [0, 1, 0];
     this.sigVis = 1; this.dirW = [0, 1, 0];
-    this.decor = []; this.mCoast = null; this.spotKey = null;
+    this.decor = []; this.shore = []; this.mCoast = null; this.spotKey = null; this.curMat = MAT.def;
     this.buildStatic();
     this.setSpot(null);
     this.maxPt = 900; this.pt = []; this.ptData = new Float32Array(this.maxPt * 5); this.ptBuf = gl.createBuffer();
+    // sillage : points semés derrière la planche ou le mât, dessinés en ruban d'écume
+    this.wake = []; this.wakeData = new Float32Array((WAKE_MAX + 2) * 24 * 7); this.wakeBuf = gl.createBuffer();
+    this.wkT = []; for (var a = 0; a < 7; a++) this.wkT.push(new Float32Array(WAKE_MAX + 2));
     this.geoKey = null;
   }
 
@@ -470,9 +645,16 @@
     var pal = (def && def.pal) || PAL0, i, self = this, mb;
     this.skyH = pal.skyH || PAL0.skyH; this.skyZ = pal.skyZ || PAL0.skyZ; this.deep = pal.deep || PAL0.deep; this.fog = pal.fog || PAL0.fog;
     this.light = nrm(pal.light || PAL0.light); this.cloud = pal.cloud || 0;
-    // côte lointaine : anneau de collines (décor à l'infini, il suit le joueur)
+    // lumière : soleil plus chaud quand il est bas ; ambiance tirée du ciel (par-dessus) et de l'eau (par-dessous)
+    var L = this.light, warm = clamp((0.75 - L[1]) / 0.5, 0, 1), fog = this.fog;
+    this.sun = [1.0, 0.96 - 0.10 * warm, 0.86 - 0.22 * warm];
+    this.ambUp = scl(lerp3([0.62, 0.62, 0.62], lerp3(this.skyH, this.skyZ, 0.5), 0.5), 0.74);
+    this.ambDn = scl(lerp3([0.40, 0.40, 0.40], add(scl(this.deep, 1.2), [0.08, 0.08, 0.08]), 0.4), 0.85);
+    this.scat = pal.scat || [Math.min(1, this.deep[0] * 1.6 + 0.02), Math.min(1, this.deep[1] * 1.6 + 0.10), Math.min(1, this.deep[2] * 1.6 + 0.09)];
+    this.foamLum = 0.74 + 0.30 * L[1];
+    // côtes lointaines : deux rideaux de collines (décor à l'infini, il suit le joueur) ; le second, plus loin et plus pâle, donne la profondeur
     this.free(this.mCoast);
-    var co = (def && def.coast) || { seed: 0.7 }, S = 120, R = 5200, sd = co.seed || 0.7;
+    var co = (def && def.coast) || { seed: 0.7 }, S = 120, sd0 = co.seed || 0.7;
     var col0 = co.col0 || [0.20, 0.33, 0.30], col1 = co.col1 || [0.33, 0.46, 0.40], base = co.base === undefined ? 60 : co.base, amp = co.amp === undefined ? 1 : co.amp;
     function inArc(k) {
       if (!co.arc) return 1;
@@ -480,30 +662,38 @@
       if (a > w) return 0;
       return smooth(Math.min(a, w - a) / Math.min(18, w / 2));
     }
-    function hh(k) {
-      var a = k / S * 2 * Math.PI, e = inArc(k);
-      var h = base + amp * (110 * Math.pow(0.5 + 0.5 * Math.sin(a * 3 + sd), 2) + 55 * Math.sin(a * 7 + sd * 3) + 30 * Math.sin(a * 13 + sd * 6) + 25 * Math.sin(a * 23));
-      if (co.peak) { var m = ((co.arc[0] + co.arc[1]) / 2) * DEG, da = Math.atan2(Math.sin(a - m), Math.cos(a - m)); h += co.peak * Math.exp(-da * da / 0.035); }
-      return Math.max(0, h) * e;
+    function ridge(R, sd, mulH, haze, peak) {
+      function hh(k) {
+        var a = k / S * 2 * Math.PI, e = inArc(k);
+        var h = base + amp * (110 * Math.pow(0.5 + 0.5 * Math.sin(a * 3 + sd), 2) + 55 * Math.sin(a * 7 + sd * 3) + 30 * Math.sin(a * 13 + sd * 6) + 25 * Math.sin(a * 23));
+        if (peak) { var m = ((co.arc[0] + co.arc[1]) / 2) * DEG, da = Math.atan2(Math.sin(a - m), Math.cos(a - m)); h += peak * Math.exp(-da * da / 0.035); }
+        return Math.max(0, h) * e * mulH;
+      }
+      for (i = 0; i < S; i++) {
+        var h0 = hh(i), h1 = hh(i + 1);
+        if (h0 < 1 && h1 < 1) continue;
+        var a0 = i / S * 2 * Math.PI, a1 = (i + 1) / S * 2 * Math.PI, am = (a0 + a1) / 2;
+        var lit = 0.86 + 0.30 * Math.max(0, -(Math.cos(am) * L[0] + Math.sin(am) * L[2]));          // versant tourné vers le soleil
+        var c0 = lerp3(scl(col0, lit), fog, haze), c1 = lerp3(scl(col1, lit), fog, haze);
+        var p0 = [Math.cos(a0) * R, -2, Math.sin(a0) * R], p1 = [Math.cos(a1) * R, -2, Math.sin(a1) * R];
+        mb.v(p0, [0, 1, 0], c0); mb.v(p1, [0, 1, 0], c0); mb.v([p1[0], h1, p1[2]], [0, 1, 0], c1);
+        mb.v(p0, [0, 1, 0], c0); mb.v([p1[0], h1, p1[2]], [0, 1, 0], c1); mb.v([p0[0], h0, p0[2]], [0, 1, 0], c1);
+      }
     }
     mb = new MeshBuilder();
-    for (i = 0; i < S; i++) {
-      var h0 = hh(i), h1 = hh(i + 1);
-      if (h0 < 1 && h1 < 1) continue;
-      var a0 = i / S * 2 * Math.PI, a1 = (i + 1) / S * 2 * Math.PI;
-      var p0 = [Math.cos(a0) * R, -2, Math.sin(a0) * R], p1 = [Math.cos(a1) * R, -2, Math.sin(a1) * R];
-      mb.v(p0, [0, 1, 0], col0); mb.v(p1, [0, 1, 0], col0); mb.v([p1[0], h1, p1[2]], [0, 1, 0], col1);
-      mb.v(p0, [0, 1, 0], col0); mb.v([p1[0], h1, p1[2]], [0, 1, 0], col1); mb.v([p0[0], h0, p0[2]], [0, 1, 0], col1);
-    }
+    ridge(8200, sd0 + 2.3, 2.3, 0.30, 0);
+    ridge(5200, sd0, 1, 0.12, co.peak || 0);
     this.mCoast = mb.n ? this.mesh(mb) : null;
 
     // repères : un maillage par repère, en coordonnées locales
     for (i = 0; i < this.decor.length; i++) this.free(this.decor[i].m);
-    this.decor = [];
+    for (i = 0; i < this.shore.length; i++) this.free(this.shore[i].m);
+    this.decor = []; this.shore = [];
     function push(m, x, z, bob) { if (m.n) self.decor.push({ m: self.mesh(m), x: x, z: z, bob: !!bob }); }
+    function pushShore(m, x, z) { if (m.n) self.shore.push({ m: self.mesh(m), x: x, z: z }); }
     var marks = (def && def.marks) || [];
     marks.forEach(function (mk, idx) {
-      var b = new MeshBuilder(), sd2 = mk.seed || (idx * 1.37 + 0.6), j, a, r, px, pz;
+      var b = new MeshBuilder(), dm = new DecalBuilder(), sd2 = mk.seed || (idx * 1.37 + 0.6), j, a, r, px, pz;
       if (mk.t === 'island') {
         buildIsland(b, mk.r, mk.h, sd2, mk.kind || 'green');
         for (j = 0; j < (mk.palms || 0); j++) {
@@ -514,6 +704,7 @@
         if (mk.lighthouse) buildLighthouse(b, islandH(mk.r, mk.h, sd2, mk.kind || 'green', 0, 0) - 0.4, mk.lighthouse);
         if (mk.tower) buildTower(b, islandH(mk.r, mk.h, sd2, mk.kind || 'green', 0, 0) - 0.4, mk.tower);
         push(b, mk.x, mk.z);
+        buildShore(dm, mk.r, sd2, mk.kind || 'green'); pushShore(dm, mk.x, mk.z);
       } else if (mk.t === 'pier') {
         buildPier(b, mk.len, Math.sin(mk.dir * DEG), -Math.cos(mk.dir * DEG)); push(b, mk.x, mk.z);
       } else if (mk.t === 'boat') {
@@ -521,16 +712,18 @@
       } else if (mk.t === 'beacon') {
         buildBeacon(b, mk.col, mk.h); push(b, mk.x, mk.z, true);
       } else if (mk.t === 'reef') {
-        // barrière de corail : têtes de roche et écume, le long d'une ligne
-        var dx = Math.sin(mk.dir * DEG), dz = -Math.cos(mk.dir * DEG), n = Math.round(mk.len / 14);
+        // barrière de corail : têtes de roche le long d'une ligne, platier clair et écume autour
+        var dx = Math.sin(mk.dir * DEG), dz = -Math.cos(mk.dir * DEG), n = Math.round(mk.len / 14), heads = [];
         for (j = 0; j <= n; j++) {
           var t = (j / n - 0.5) * mk.len, off = (hash(sd2 + j * 2.3) - 0.5) * 9, rr = 2.2 + 3.2 * hash(sd2 * 3 + j);
           var cx = dx * t - dz * off, cz = dz * t + dx * off;
-          b.disc([cx, 0.07, cz], rr * 2.6, [0.93, 0.97, 0.97, 0.85], 9);
+          heads.push([cx, cz, rr]);
           b.tube([cx, -0.8, cz], [cx, 0.25 + 0.5 * hash(sd2 + j), cz], rr, rr * 0.45, [0.36, 0.30, 0.24], 7);
           b.disc([cx, 0.25 + 0.5 * hash(sd2 + j), cz], rr * 0.45, [0.42, 0.35, 0.27], 7);
         }
-        push(b, mk.x, mk.z);
+        for (j = 0; j < heads.length; j++) dm.fan([heads[j][0], heads[j][1]], heads[j][2] * 1.5, heads[j][2] * 6, 0, SHORE.sand.col, 0.50, 10);
+        for (j = 0; j < heads.length; j++) dm.fan([heads[j][0], heads[j][1]], heads[j][2] * 1.5, heads[j][2] * 3.0, 2, FOAM, 1.0, 10);
+        push(b, mk.x, mk.z); pushShore(dm, mk.x, mk.z);
       }
     });
   };
@@ -612,8 +805,38 @@
     this.wingChordR = cR;
   };
 
+  // ---------------- qualité du rendu ----------------
+  FoilRenderer.prototype.applyLevel = function () {
+    var gl = this.gl, lv = LEVELS[this.level], k = lv.hq ? 'hq' : 'lq', defs = lv.hq ? '#define HQ\n' : '';
+    if (!this.progs[k]) this.progs[k] = { water: program(gl, VS_WATER, FS_WATER, ['aGrid'], defs), sky: program(gl, VS_SKY, FS_SKY, ['aPos'], defs) };
+    this.pWater = this.progs[k].water; this.pSky = this.progs[k].sky; this.scale = lv.sc;
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, lv.hq ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_NEAREST);
+    if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, lv.hq ? this.anisoMax : 1);
+  };
+  // mode : 'auto' (rendu complet, allégé de lui-même si l'image saccade), 'haut' (toujours complet), 'bas' (allégé)
+  FoilRenderer.prototype.setQualityMode = function (mode) {
+    this.qMode = mode === 'haut' || mode === 'bas' ? mode : 'auto';
+    this.level = this.qMode === 'bas' ? 2 : 0; this.fN = 0; this.fT = 0; this.warm = 1;
+    this.applyLevel();
+  };
+  // À appeler à chaque image avec le temps réel écoulé (s). Sur deux secondes, sous ~37 images par seconde : on descend d'un niveau.
+  // Renvoie true quand le niveau vient de changer.
+  FoilRenderer.prototype.tick = function (dt) {
+    if (this.qMode === 'haut' || this.level >= LEVELS.length - 1) return false;
+    if (!(dt > 0) || dt > 1) { this.fN = 0; this.fT = 0; return false; }             // onglet masqué, reprise après une pause
+    this.fN++; this.fT += dt;
+    if (this.fT < 2) return false;
+    var ms = 1000 * this.fT / this.fN; this.fN = 0; this.fT = 0;
+    if (this.warm > 0) { this.warm--; return false; }                                // le temps que les shaders se compilent
+    if (ms <= 27) return false;
+    this.level = ms > 55 ? Math.max(this.level + 1, 2) : this.level + 1;             // très lent : on passe tout de suite au rendu allégé
+    this.warm = 1; this.applyLevel();
+    return true;
+  };
+
   FoilRenderer.prototype.resize = function () {
-    var c = this.canvas, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var c = this.canvas, dpr = Math.min(window.devicePixelRatio || 1, 2) * this.scale;
     var w = Math.max(2, Math.floor(c.clientWidth * dpr)), h = Math.max(2, Math.floor(c.clientHeight * dpr));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     this.gl.viewport(0, 0, w, h);
@@ -641,8 +864,9 @@
   };
 
   // ---------------- dessin d'un maillage ----------------
-  FoilRenderer.prototype.drawMesh = function (m, model, tint) {
+  FoilRenderer.prototype.drawMesh = function (m, model, tint, mat) {
     var gl = this.gl, u = this.pMesh.u;
+    gl.uniform3fv(u.uMat, mat || this.curMat);
     gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
@@ -658,8 +882,40 @@
     var x = nrm(cross(d, ref)), z = cross(d, x);
     this.drawMesh(this.mCyl, basis(this.m, scl(x, r), ax, scl(z, r), a), col);
   };
-  FoilRenderer.prototype.ball = function (c, r, col) {
-    this.drawMesh(this.mSph, basis(this.m, [r, 0, 0], [0, r, 0], [0, 0, r], c), col);
+  FoilRenderer.prototype.ball = function (c, r, col, mat) {
+    this.drawMesh(this.mSph, basis(this.m, [r, 0, 0], [0, r, 0], [0, 0, r], c), col, mat);
+  };
+
+  // ---------------- sillage ----------------
+  // Ruban d'écume : cinq sommets en travers de chaque point (bords transparents), largeur et effacement selon l'âge.
+  // head : point provisoire à l'endroit où la planche (ou le mât) coupe l'eau en ce moment.
+  FoilRenderer.prototype.wakeMesh = function (now, origin, head) {
+    var pts = this.wake, np = pts.length, n = np + (head ? 1 : 0), d = this.wakeData, T = this.wkT, k = 0, i, j, c, v;
+    if (n < 2) return 0;
+    var X = T[0], Z = T[1], HW = T[2], AL = T[3], CE = T[4], NX = T[5], NZ = T[6];
+    for (i = 0; i < n; i++) {
+      var p = i < np ? pts[i] : head, age = Math.max(0, now - p.t), fr = clamp(1 - age / p.life, 0, 1);
+      X[i] = p.x - origin[0]; Z[i] = p.z - origin[2];
+      HW[i] = p.w + p.g * Math.pow(age, 0.75);
+      AL[i] = p.s * Math.pow(fr, 1.3);
+      CE[i] = p.c * (0.35 + 0.65 * fr);
+    }
+    function brk(q) { return q < np ? pts[q].brk : head.brk; }
+    for (i = 0; i < n; i++) {
+      var i0 = (i > 0 && !brk(i)) ? i - 1 : i, i1 = (i < n - 1 && !brk(i + 1)) ? i + 1 : i;
+      var dx = X[i1] - X[i0], dz = Z[i1] - Z[i0], l = Math.sqrt(dx * dx + dz * dz);
+      if (l < 1e-4) { NX[i] = 0; NZ[i] = 0; } else { NX[i] = -dz / l; NZ[i] = dx / l; }
+    }
+    for (i = 0; i < n - 1; i++) {
+      if (brk(i + 1)) continue;
+      for (j = 0; j < 4; j++) for (c = 0; c < 6; c++) {
+        var pi = i + (c === 1 || c === 2 || c === 4 ? 1 : 0), pj = j + (c === 2 || c === 4 || c === 5 ? 1 : 0), e = WAKE_E[pj];
+        d[k++] = X[pi] + NX[pi] * HW[pi] * e; d[k++] = Z[pi] + NZ[pi] * HW[pi] * e; d[k++] = 1;
+        d[k++] = FOAM[0]; d[k++] = FOAM[1]; d[k++] = FOAM[2];
+        d[k++] = pj === 0 || pj === 4 ? 0 : AL[pi] * (pj === 2 ? CE[pi] : 1);
+      }
+    }
+    return k / 7;
   };
   // cinématique inverse à deux segments
   function ik2(a, b, l1, l2, hint) {
@@ -746,6 +1002,7 @@
     gl.uniformMatrix4fv(this.pSky.u.uVP, false, this.vpSky);
     gl.uniform3fv(this.pSky.u.uLight, this.light); gl.uniform3fv(this.pSky.u.uSkyH, this.skyH); gl.uniform3fv(this.pSky.u.uSkyZ, this.skyZ);
     gl.uniform1f(this.pSky.u.uTime, sim.t % 4000); gl.uniform2fv(this.pSky.u.uWind, wind2); gl.uniform1f(this.pSky.u.uCloud, this.cloud);
+    gl.uniform3fv(this.pSky.u.uFog, this.fog); gl.uniform3fv(this.pSky.u.uSun, this.sun);
     gl.drawArrays(gl.TRIANGLES, 0, 36);
 
     // ----- objets opaques
@@ -755,9 +1012,10 @@
     var um = this.pMesh.u, ID = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     gl.uniformMatrix4fv(um.uVP, false, this.vp);
     gl.uniform3fv(um.uLight, this.light); gl.uniform3fv(um.uFog, this.fog); gl.uniform3fv(um.uCam, this.camPos); gl.uniform3fv(um.uDeep, this.deep);
-    gl.uniform1f(um.uWaterY, 0);
-    // côte (suit le joueur : décor à l'infini)
-    gl.uniform1f(um.uFogDist, 9000); gl.uniform1f(um.uUnlit, 1);
+    gl.uniform3fv(um.uAmbUp, this.ambUp); gl.uniform3fv(um.uAmbDn, this.ambDn); gl.uniform3fv(um.uSun, this.sun);
+    gl.uniform1f(um.uWaterY, 0); this.curMat = MAT.def;
+    // côtes (elles suivent le joueur : décor à l'infini)
+    gl.uniform1f(um.uFogDist, 12000); gl.uniform1f(um.uUnlit, 1);
     if (this.mCoast) this.drawMesh(this.mCoast, basis(this.m, ID[0], ID[1], ID[2], [O[0], 0, O[2]]));
     gl.uniform1f(um.uFogDist, 3800); gl.uniform1f(um.uUnlit, 0);
 
@@ -781,7 +1039,7 @@
       var pos = [wxp - origin[0], bob, wzp - origin[2]];
       var colB = hsh < 0.33 ? [0.98, 0.45, 0.08, 1] : (hsh < 0.66 ? [0.98, 0.85, 0.10, 1] : [0.92, 0.15, 0.15, 1]);
       gl.uniform1f(um.uWaterY, bob);
-      this.drawMesh(this.mBuoy, basis(this.m, ID[0], ID[1], ID[2], pos), colB);
+      this.drawMesh(this.mBuoy, basis(this.m, ID[0], ID[1], ID[2], pos), colB, MAT.gloss);
       var fl = 0.12 * Math.sin(sim.t * 9 + hsh * 30);
       var fd = nrm([wind2[0] + fl * wind2[1], 0, wind2[1] - fl * wind2[0]]);
       this.drawMesh(this.mFlag, basis(this.m, fd, [0, 1, 0], cross(fd, [0, 1, 0]), add(pos, [0, 1.70, 0])), [0.95, 0.2, 0.2, 1]);
@@ -790,8 +1048,9 @@
     // planche + foil
     gl.uniform1f(um.uWaterY, seaY);
     var MB = basis(new Float32Array(16), F, U, Rt, O);
-    this.drawMesh(this.mBoard, MB);
-    this.drawMesh(this.mFoil, MB);
+    this.drawMesh(this.mBoard, MB, null, MAT.board);
+    this.drawMesh(this.mFoil, MB, null, MAT.carbon);
+    this.curMat = MAT.suit;
 
     // ----- rider
     var crashed = !!sim.crashed, swim = tel.posture === 'swim', kn = tel.kn || 0;
@@ -808,7 +1067,7 @@
       self.drawMesh(self.mSph, basis(self.m, scl(fw, 0.20), scl(tors, 0.33), scl(side, 0.135), mad(hips, tors, 0.27)), vest);
       self.ball(hips, 0.135, suit);
       self.limb(neck, head, 0.055, skin);
-      self.ball(head, 0.115, helm);
+      self.ball(head, 0.115, helm, MAT.helm);
       // wing : dans la direction de la traction, au bout des bras
       var dirT = nrm([lift[0] + 0.22 * app[0], lift[1] + 0.22 * app[1], lift[2] + 0.22 * app[2]]);
       self.dirW = nrm(add(self.dirW, scl(sub(dirT, self.dirW), 1 - Math.exp(-dt / 0.10))));
@@ -834,13 +1093,13 @@
 
     if (crashed || swim) {
       // dans l'eau à côté de la planche (au vent), wing posée sur l'eau sous le vent ; en remontant, on se hisse sur le pont
-      var pm = (swim && tel.mountT > 0) ? smooth(1 - tel.mountT / 1.6) : 0;
+      var pm = (swim && tel.mountT > 0) ? smooth(1 - tel.mountT / (tel.mountDur || 1.6)) : 0;
       var wob = 0.03 * Math.sin(sim.t * 2.4), ws = -(tel.sigma || 1);
       var hw0 = [O[0] + NR[0] * 0.95 * ws - NF[0] * 0.1, 0, O[2] + NR[2] * 0.95 * ws - NF[2] * 0.1];
       hw0[1] = sea(hw0) + wob + 0.02;
       var hp = lerp3(hw0, np(-0.12, 0.62, 0), pm);
       hp[1] += 0.25 * Math.sin(pm * Math.PI);
-      this.ball(hp, 0.115, helm);
+      this.ball(hp, 0.115, helm, MAT.helm);
       this.drawMesh(this.mSph, basis(this.m, [0.19, 0, 0], [0, 0.20 + 0.12 * pm, 0], [0, 0, 0.17], add(hp, [0, -0.18 - 0.14 * pm, 0])), vest);
       if (pm > 0.05) {                                         // les bras agrippent la planche
         var sA = add(hp, [0, -0.16, 0]);
@@ -877,7 +1136,31 @@
       this.drawMesh(this.mBox, basis(this.m, scl(F, 0.27), scl(U, 0.07), scl(Rt, 0.11), mad(ff, F, 0.04)), shoe);
       upperBody(hips, tors, false);
     }
-    this.drawMesh(this.mWing, basis(this.m, Xw, Yw, Zw, wingC));
+    this.drawMesh(this.mWing, basis(this.m, Xw, Yw, Zw, wingC), null, MAT.wing);
+    this.curMat = MAT.def;
+
+    // ----- sillage : un point tous les 30 cm, là où la planche (trace large) ou le mât (trait fin) coupe la surface
+    var wkp = this.wake, now = sim.t, spd = tel.speed || 0, em = null, lastW = wkp.length ? wkp[wkp.length - 1] : null;
+    if (view.snap || (lastW && now < lastW.t)) { wkp.length = 0; lastW = null; }
+    if (!crashed && !swim && spd > 1.0) {
+      if ((tel.support || 0) > 40) {
+        em = { p: bp(geo.xTail + 0.3, 0, 0), w: 0.24, g: 0.42, life: 5.0, s: clamp(spd / 6, 0.18, 0.66) * clamp(tel.support / 500, 0.3, 1), c: 0.45 };
+      } else if (tel.flying && U[1] > 0.2) {
+        var ym = (seaY - O[1] - F[1] * geo.xMast) / U[1], nbr = tel.breach || 0;      // le long du mât, là où il perce la surface
+        if (ym < -geo.T && ym > geo.yFoil) {
+          em = { p: bp(geo.xMast, ym, 0), w: 0.025 + 0.05 * nbr, g: 0.075 + 0.05 * nbr, life: 1.7 + 0.3 * nbr, s: Math.min(1, 0.24 + 0.035 * spd + 0.09 * nbr), c: 1 };
+        }
+      }
+    }
+    var head = null;
+    if (em) {
+      head = { x: em.p[0] + origin[0], z: em.p[2] + origin[2], t: now, w: em.w, g: em.g, life: em.life, s: em.s, c: em.c, brk: !lastW || !!lastW.end || now - lastW.t > 0.6 };
+      if (head.brk || (head.x - lastW.x) * (head.x - lastW.x) + (head.z - lastW.z) * (head.z - lastW.z) > 0.09) {
+        wkp.push(head); head = null;
+      }
+    } else if (lastW) lastW.end = true;
+    while (wkp.length && now - wkp[0].t > wkp[0].life) wkp.shift();
+    if (wkp.length > WAKE_MAX) wkp.splice(0, wkp.length - WAKE_MAX);
 
     // ----- eau
     var wv = sim.wv || [], wk = this.wk, TWO_PI = 2 * Math.PI, nS = 0, nC = 3, swA = 0, slot;
@@ -900,12 +1183,38 @@
     gl.uniform3fv(uw.uCam, this.camPos); gl.uniform3fv(uw.uLight, this.light);
     gl.uniform2fv(uw.uWind, wind2); gl.uniform1f(uw.uW0, sim.env.windSpeed); gl.uniform1f(uw.uGust, sim.env.gust);
     gl.uniform3fv(uw.uSkyH, this.skyH); gl.uniform3fv(uw.uSkyZ, this.skyZ); gl.uniform3fv(uw.uDeep, this.deep); gl.uniform3fv(uw.uFog, this.fog);
+    gl.uniform3fv(uw.uScat, this.scat); gl.uniform3fv(uw.uSun, this.sun);
+    // moutons : selon le vent, moins nombreux sur une eau abritée
+    gl.uniform1f(uw.uCaps, clamp((sim.env.windSpeed - 4.5) / 9, 0, 1) * (0.55 + 0.45 * clamp(8 * (sim.env.chop || 0) + 1.2 * swA, 0, 1)));
     var L = this.light, hb = Math.max(0, O[1] - seaY);
     gl.uniform4f(uw.uShA, O[0] - L[0] * hb / L[1], O[2] - L[2] * hb / L[1], 1.25, 0.34 / (1 + hb * 0.5));
     var hwY = Math.max(0, wingC[1] - seaY);
     gl.uniform4f(uw.uShB, wingC[0] - L[0] * hwY / L[1], wingC[2] - L[2] * hwY / L[1], 1.9, 0.20 / (1 + hwY * 0.25));
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES, 0, this.wN);
+
+    // ----- décalques posés sur l'eau : hauts-fonds et ressac autour des îles, puis le sillage
+    gl.useProgram(this.pDecal.p);
+    gl.enableVertexAttribArray(1);
+    var ud = this.pDecal.u, sh2;
+    gl.uniformMatrix4fv(ud.uVP, false, this.vp); gl.uniform4fv(ud.uWk, wk);
+    gl.uniform3fv(ud.uCam, this.camPos); gl.uniform3fv(ud.uFog, this.fog); gl.uniform2f(ud.uOrigin, origin[0], origin[2]);
+    gl.uniform1f(ud.uTime, sim.t % 4000); gl.uniform1f(ud.uLum, this.foamLum);
+    for (i = 0; i < this.shore.length; i++) {
+      sh2 = this.shore[i];
+      if ((sh2.x - Ow[0]) * (sh2.x - Ow[0]) + (sh2.z - Ow[2]) * (sh2.z - Ow[2]) > 3600 * 3600) continue;
+      gl.uniform2f(ud.uOff, sh2.x - origin[0], sh2.z - origin[2]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, sh2.m.b);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, sh2.m.n);
+    }
+    var nwv = this.wakeMesh(now, origin, head);
+    if (nwv > 0) {
+      gl.uniform2f(ud.uOff, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.wakeBuf); gl.bufferData(gl.ARRAY_BUFFER, this.wakeData.subarray(0, nwv * 7), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, nwv);
+    }
 
     // ----- embruns
     this.stepParticles(dt, sim);
@@ -923,6 +1232,7 @@
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
       gl.uniformMatrix4fv(this.pPt.u.uVP, false, this.vp);
       gl.uniform1f(this.pPt.u.uScale, this.canvas.height * 0.9);
+      gl.uniform3f(this.pPt.u.uLum, this.foamLum, this.foamLum, this.foamLum);
       gl.drawArrays(gl.POINTS, 0, n);
     }
     gl.depthMask(true); gl.disable(gl.BLEND);

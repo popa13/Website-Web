@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier des preuves — UQTR</title>
+<meta name="description" content="Atelier des preuves : démontrer pas à pas les résultats des chapitres 3 et 4 du cours MPU1054 (séries numériques, séries de fonctions, séries de puissances, séries de Taylor) et leurs exercices théoriques. On identifie d’abord les hypothèses et le but ; chaque idée est ensuite mise à l’épreuve par un moteur.">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="style.css">
+<script>
+  // Intégrée dans une page de mathopo.ca (index.html?embed=1) : sans en-tête, avec la police
+  // et les gris du site (règles « .integre » à la fin de style.css).
+  if (/[?&]embed=1(&|#|$)/.test(location.search)) {
+    document.documentElement.classList.add('integre');
+    var police = document.createElement('link');
+    police.rel = 'stylesheet';
+    police.href = 'https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(police);
+    // Sur un écran étroit, l'application défile comme une page : la page du site
+    // ajuste la hauteur du cadre à celle de l'application.
+    if (window.parent !== window) {
+      var envoyer = function () {
+        parent.postMessage({ type: 'mathopo:hauteur', hauteur: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+      };
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.ResizeObserver) new ResizeObserver(envoyer).observe(document.body);
+        envoyer();
+      });
+      window.addEventListener('load', envoyer);
+    }
+  }
+</script>
+</head>
+<body>
+
+<header class="entete">
+  <img src="logo-uqtr.png" alt="UQTR" class="logo">
+  <div class="titre">
+    <h1>Atelier des preuves</h1>
+    <p class="sous-titre">Démontrer pas à pas les résultats des chapitres 3 et 4 : les hypothèses, le but, puis chaque idée mise à l’épreuve.</p>
+  </div>
+  <nav class="actions">
+    <button id="btn-aide" class="btn" type="button" title="Aide (touche ?)">?&nbsp;Aide</button>
+    <button id="btn-parcours" class="btn" type="button" title="Le parcours des niveaux (touche P)">Parcours</button>
+    <button id="btn-plein-ecran" class="btn" type="button" title="Plein écran">⛶<span class="libelle">&nbsp;Plein écran</span></button>
+  </nav>
+</header>
+
+<main class="principal">
+  <section class="zone" id="zone" aria-label="La démonstration">
+    <div class="corps"><p class="intro-section">Chargement de l’atelier…</p></div>
+  </section>
+  <aside class="panneau" id="panneau" aria-label="L’étape en cours et la progression"></aside>
+</main>
+
+<!-- ===================== Aide ===================== -->
+<dialog id="aide">
+  <div class="aide-corps">
+    <h2>Atelier des preuves</h2>
+    <p>Chaque niveau (<span id="nombre-niveaux">plusieurs</span> en tout) reprend une démonstration des notes de cours des chapitres 3 et 4, des séries numériques aux séries de Taylor, ou un exercice théorique&nbsp;; son énoncé porte le numéro du résultat dans les notes (par exemple, Théorème&nbsp;3.2), pour le retrouver facilement. À gauche, l’énoncé et la démonstration, qui s’écrit à mesure que vous avancez ; à droite, l’étape en cours. À chaque idée, le moteur répond oui ou non, et il explique pourquoi.</p>
+    <h3>D’abord les hypothèses et le but</h3>
+    <p>Chaque niveau commence comme une démonstration au propre&nbsp;: cochez toutes les hypothèses de l’énoncé, puis choisissez ce qu’il faut démontrer. Les hypothèses sont ce que l’énoncé suppose («&nbsp;soit…&nbsp;», «&nbsp;si…&nbsp;») ; un énoncé en plusieurs parties peut en avoir pour chaque partie («&nbsp;en (a)&nbsp;: …&nbsp;»), et un énoncé qui vaut pour tout <i>x</i> peut n’en avoir aucune. Le but est ce que l’énoncé affirme ensuite («&nbsp;alors…&nbsp;»), quantificateurs compris. Des pièges se glissent parmi les hypothèses&nbsp;: la conclusion elle-même, une hypothèse plus forte que celle de l’énoncé, un résultat du cours. Les hypothèses et le but s’inscrivent en tête de la démonstration.</p>
+    <p>Un énoncé «&nbsp;si et seulement si&nbsp;» se démontre souvent un sens à la fois, et chaque sens a ses hypothèses&nbsp;: pour le sens (⇒), on suppose en plus le côté gauche de l’équivalence et on démontre le côté droit&nbsp;; pour le sens (⇐), c’est l’inverse. On identifie alors les hypothèses et le but au début de chaque sens. Quand la démonstration procède par une chaîne d’équivalences, elle établit les deux sens d’un coup&nbsp;: aucun côté n’est supposé.</p>
+    <h3>Puis trois sortes d’étapes</h3>
+    <ul>
+      <li><b>Choisir une idée :</b> chaque option reçoit un verdict expliqué, souvent avec un contre-exemple. Une idée « valable » est juste, mais ne suit pas le chemin des notes : il faut en choisir une autre.</li>
+      <li><b>Écrire une expression :</b> le moteur la teste sur des centaines de cas tirés au hasard et montre le premier cas qui échoue, le contre-exemple. L’aperçu montre l’expression telle que le moteur la lit.</li>
+      <li><b>Remettre une démonstration en ordre :</b> cliquez ou touchez les lignes dans l’ordre ; le moteur vérifie que chaque ligne s’appuie sur ce qui précède et repère les lignes pièges.</li>
+    </ul>
+    <h3>Points</h3>
+    <p>Une étape réussie du premier coup rapporte 10 XP, 5 XP après une erreur, 0 XP si la solution a été affichée (le bouton apparaît après deux erreurs). Une preuve terminée rapporte 20 XP, plus 10 XP sans erreur ni indice : c’est alors trois étoiles. Pour chaque niveau, seul le meilleur score compte. Rangs : <span id="texte-rangs">Novice, Apprenti·e, Analyste, Démonstrateur·rice et Virtuose des ε</span>. La progression reste dans ce navigateur : rien n’est envoyé ailleurs.</p>
+    <h3>Écrire une expression</h3>
+    <p><code>+ - * / ^</code>, parenthèses, <code>|x|</code> ou <code>abs(x)</code>, <code>n!</code>, <code>sqrt</code>, <code>exp</code>, <code>log</code> (aussi <code>ln</code>), <code>sin</code>, <code>cos</code>, <code>max(a, b)</code>, <code>min(a, b)</code>, <code>pi</code>. Les produits peuvent être implicites : <code>2n</code>, <code>M q^n</code>, <code>|x|/|x0|</code>. Les variables permises sont indiquées sous le champ.</p>
+    <h3>Clavier</h3>
+    <ul>
+      <li><kbd>1</kbd> à <kbd>6</kbd> (ou <kbd>A</kbd> à <kbd>F</kbd>) : cocher une hypothèse ou choisir une idée · <kbd>Entrée</kbd> : valider les hypothèses cochées, tester l’expression, puis continuer · <kbd>I</kbd> : indice · <kbd>P</kbd> : le parcours · <kbd>?</kbd> : cette aide</li>
+      <li>Dans le parcours, <kbd>1</kbd> et <kbd>2</kbd> choisissent le chapitre.</li>
+    </ul>
+    <p class="indice">Les tests numériques confirment une affirmation sur de nombreux cas ; ils ne démontrent rien. La justification passe par les idées choisies et par l’ordre des lignes, comme dans les notes.</p>
+    <div class="rangee droite"><button id="btn-fermer-aide" class="btn primaire" type="button">Fermer</button></div>
+  </div>
+</dialog>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script src="moteur.js"></script>
+<script src="niveaux-3-1.js"></script>
+<script src="niveaux-3-2.js"></script>
+<script src="niveaux-3-3.js"></script>
+<script src="niveaux-3-4.js"></script>
+<script src="niveaux-4-1.js"></script>
+<script src="niveaux.js"></script>
+<script src="jeu.js"></script>
+</body>
+</html>

@@ -42,13 +42,13 @@ wide: true
 <summary>More about the game</summary>
 <div class="app-aide-contenu">
 <p>
-	Start on your knees, with the wing above your head. Sheet in to get moving, stand up, let the board speed up flat on the water, then press briefly on the back foot: it takes off. In flight, you hold the height with front-foot and back-foot pressure, the power with the back hand, and the course with the edge of the board and the position of the wing. You can pump the wing and the board to take off in light wind, tack by switching hands and then feet, and ride the swell downwind. After a fall, you have to climb back on the board.
+	Start on your knees, with the wing above your head. Sheet in to get moving, stand up, let the board speed up flat on the water, then press briefly on the back foot: it takes off. In flight, you hold the height with front-foot and back-foot pressure, the power with the back hand, and the course with the edge of the board: you have to lean to the windward side, otherwise the wing takes you downwind. The harder you edge, the closer you sail to the wind. You can pump the wing and the board to take off in light wind, tack by switching hands and then feet, and ride the swell downwind. After a fall, you drift downwind while you recover the wing and climb back on the board.
 </p>
 <p>
-	The game has three assistance levels (assisted, realistic, expert) and three spots, each with its own wind, sea and landmarks: the lagoon, the bay and its lighthouse, and the open sea with its swell. The wind can be set from 8 to 30 knots. The gear can be set too, piece by piece: board, foil, mast, stabilizer, wing and rider weight; the game then works out the wind needed to take off. Tips appear while you sail.
+	The game has three assistance levels: in assisted, the rider holds the height and the course alone; in realistic, both are up to you; in expert, the rider helps even less. There are three spots, each with its own wind, sea and landmarks: the lagoon, the bay and its lighthouse, and the open sea with its swell. The wind can be set from 8 to 30 knots. The gear can be set too, piece by piece: board, foil, mast, stabilizer, wing and rider weight; the game then works out the wind needed to take off. Tips appear while you sail, and the wind rose shows the ground gained upwind, or lost, since the start.
 </p>
 <p>
-	The menu and the tips are in French: <em>Naviguer</em> starts a session, <em>Pilotage</em> is the assistance level (<em>Assisté</em>, <em>Réaliste</em>, <em>Expert</em>), <em>Plan d’eau</em> the spot, <em>Vent</em> the wind, <em>Rafales</em> the gusts, <em>Mer</em> the sea state, <em>Matériel</em> the gear and <em>Départ</em> the way a session starts.
+	The menu and the tips are in French: <em>Naviguer</em> starts a session, <em>Pilotage</em> is the assistance level (<em>Assisté</em>, <em>Réaliste</em>, <em>Expert</em>), <em>Physique</em> the physics model (<em>Standard</em>, <em>Avancée</em>), <em>Plan d’eau</em> the spot, <em>Vent</em> the wind, <em>Rafales</em> the gusts, <em>Mer</em> the sea state, <em>Matériel</em> the gear, <em>Départ</em> the way a session starts and <em>Graphismes</em> the level of graphics (<em>Auto</em>, <em>Détaillés</em>, <em>Légers</em>).
 </p>
 
 <div class="wf-gal">
@@ -62,6 +62,9 @@ wide: true
 <p>
 	The board does not follow a pre-programmed path: 480 times a second, the game computes the forces on the foil, the board and the wing. The foil is cut into strips that lift, stall and suck in air near the surface. The board floats, planes and drags on the water. The wing pulls according to the apparent wind, how much it is sheeted in and where it is held. The swell moves the water under the foil, which is what lets you ride it. The rider keeps balance with limited reflexes: when they are no longer enough, you fall. Take-off, pumping and touchdowns come out of the same equations.
 </p>
+<p>
+	The menu also offers an “advanced” physics, where the foil is computed with a model drawn from the scientific literature: the effect of the surface depends on depth and speed, the lift responds with a slight delay, and the water carried along by the foil enters the computation. Pumping the board pays off less there, and flying too high makes the foil ventilate all at once.
+</p>
 
 <h3 id="Controls">Controls</h3>
 <div class="wf-cols">
@@ -71,6 +74,7 @@ wide: true
 	<tr><td>Climb back on, stand up, kneel again</td><td>A</td><td>Enter</td></tr>
 	<tr><td>Front-foot / back-foot pressure</td><td>Left stick ↑&nbsp;/&nbsp;↓</td><td>W / S</td></tr>
 	<tr><td>Edge to the left / to the right</td><td>Left stick ←&nbsp;/&nbsp;→</td><td>A / D</td></tr>
+	<tr><td>Recentre the trim and the edge</td><td>—</td><td>Z</td></tr>
 	<tr><td>Bend the legs (pump the board)</td><td>LT</td><td>Shift</td></tr>
 	<tr><td>Switch feet</td><td>Y</td><td>G</td></tr>
 	<tr><td>Start again on the board</td><td>B</td><td>R</td></tr>
@@ -98,11 +102,12 @@ wide: true
 </table>
 </div>
 </div>
+<p>In realistic and expert, the edge sets your angle to the wind. With a controller, you hold the stick to windward. With the keyboard, in flight, the edge stays where you put it.</p>
 <p>The menu of the game lists these controls, and the moves for the start, the take-off and the tack.</p>
 
 <h3 id="Requirements">What you need</h3>
 <p>
-	A recent browser on a computer with 3D graphics (WebGL), and a keyboard or an Xbox-style controller. Your settings (spot, wind, gear) are kept in your browser, on this computer.
+	A recent browser on a computer with 3D graphics (WebGL), and a keyboard or an Xbox-style controller. If the image stutters, the game lightens its rendering by itself; the <em>Graphismes</em> setting of the menu also lets you choose. Your settings (spot, wind, gear) are kept in your browser, on this computer.
 </p>
 <p class="rd-credit">
 	A game in HTML, CSS and JavaScript, with no external library, made with the help of Claude (Anthropic).
