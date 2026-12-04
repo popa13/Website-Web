@@ -224,10 +224,11 @@
     // ---------- coach (haut centre)
     if (this.coachText !== this.coachShown) { this.coachA -= dt * 5; if (this.coachA <= 0) { this.coachShown = this.coachText; this.coachA = 0; } }
     else if (this.coachShown) this.coachA = Math.min(1, this.coachA + dt * 4);
-    if (this.coachShown && this.coachA > 0.01 && !crashed) {
+    if (this.coachShown && this.coachA > 0.01 && !crashed && G.state === 'play') {      // pas de conseil derrière un menu ou un écran de l'histoire
       g.globalAlpha = this.coachA;
       g.font = '600 ' + Math.round(17 * s) + 'px system-ui, sans-serif';
-      var tw = g.measureText(this.coachShown).width + 44 * s, cxp = W / 2 - tw / 2, cyp = m + 6 * s;
+      // G.coachTop (pixels CSS) : le conseil se place sous le bandeau d'un défi de l'histoire
+      var tw = g.measureText(this.coachShown).width + 44 * s, cxp = W / 2 - tw / 2, cyp = G.coachTop ? G.coachTop * W / (this.c.clientWidth || W) : m + 6 * s;
       this.rr(cxp, cyp, tw, 40 * s, 20 * s); g.fillStyle = 'rgba(8,20,32,0.72)'; g.fill();
       g.strokeStyle = 'rgba(255,193,77,0.55)'; g.lineWidth = 1.5 * s; g.stroke();
       this.text(this.coachShown, W / 2, cyp + 26 * s, 17, '#ffe7b0', 'center', '600');
@@ -277,8 +278,8 @@
         ['Gâchette droite', 'border (puissance) · à-coups = pomper la wing'],
         ['Gâchette gauche', 'fléchir les jambes · relâcher = pousser (pomper)'],
         ['Stick droit', 'wing : vers le nez / la queue · plus basse / plus haute'],
-        ['X · Y · B', 'changer de mains · changer de pieds · repartir'],
-        ['RB · LB · Start', 'caméra · masquer l\'aide · pause et réglages']
+        G.noReset ? ['X · Y', 'changer de mains · changer de pieds'] : ['X · Y · B', 'changer de mains · changer de pieds · repartir'],
+        ['RB · LB · Start', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
       ] : [
         ['Entrée', 'remonter sur la planche · se lever · se remettre à genoux'],
         ['W / S', G.persist ? 'pied avant / arrière (réglage mémorisé, Z = recentrer)' : 'pied avant / pied arrière'],
@@ -286,8 +287,8 @@
         ['E / Q · X', 'border / choquer la wing · tout lâcher'],
         ['Espace · Maj', 'pomper la wing · fléchir les jambes (relâcher = pousser)'],
         ['Flèches', '↑ ↓ wing vers le nez / la queue · ← → plus basse / plus haute'],
-        ['F · G · R', 'changer de mains · changer de pieds · repartir'],
-        ['C · H · Échap', 'caméra · masquer l\'aide · pause et réglages']
+        G.noReset ? ['F · G', 'changer de mains · changer de pieds'] : ['F · G · R', 'changer de mains · changer de pieds · repartir'],
+        ['C · H · Échap', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
       ];
       var lh = 18 * s, hw2 = Math.min(560 * s, W - 2 * (m + 340 * s)), hh2 = lines.length * lh + 20 * s, hx = W / 2 - hw2 / 2, hy = H - m - hh2;
       if (hw2 > 380 * s) {

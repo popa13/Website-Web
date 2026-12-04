@@ -40,6 +40,9 @@ button:hover { background: rgba(255,255,255,0.13); }
 button.seg.on { background: #27c9c9; border-color: #27c9c9; color: #062431; }
 button.primary { background: #ffb83d; border-color: #ffb83d; color: #2b1a00; font-size: 18px; font-weight: 800; padding: 12px 34px; }
 button.primary:hover { background: #ffc862; }
+button.story { background: #27c9c9; border-color: #27c9c9; color: #062431; font-size: 18px; font-weight: 800; padding: 12px 26px; }
+button.story:hover { background: #4fdcdc; }
+button.story[hidden] { display: none; }
 button.ghost { background: transparent; }
 .nav:focus-visible, .nav.focus { outline: 3px solid #ffd98a; outline-offset: 2px; }
 .actions { margin: 0; }
@@ -93,3 +96,55 @@ button.small { font-size: 12px; padding: 4px 10px; font-weight: 600; }
   .steps { margin-bottom: 8px; font-size: 13px; line-height: 1.38; }
   .foot { margin-top: 8px; padding-top: 8px; }
 }
+
+/* ------------------------------------------------------------------
+   L'histoire (js/recit.js) : tout se dessine dans #histoire, mis à l'échelle de la fenêtre par le script
+   (dessiné pour 960 × 540 ; --k est le facteur d'échelle).
+   ------------------------------------------------------------------ */
+#histoire { position: fixed; left: 0; top: 0; transform-origin: 0 0; z-index: 4; pointer-events: none; color: #f4f8fb; font-size: 12px; line-height: 1.35; }
+#histoire[hidden] { display: none; }
+#histoire * { box-sizing: border-box; }
+#histoire [hidden] { display: none !important; }
+#histoire b { font-weight: 700; }
+#histoire .chip { position: absolute; background: rgba(8,20,32,0.66); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 8px 12px; }
+#histoire .t0 { font-size: 10px; color: #a9c4d6; text-transform: uppercase; letter-spacing: .09em; font-weight: 600; }
+#histoire .t1 { font-size: 16px; font-weight: 800; line-height: 1.15; }
+#histoire .dim { color: #a9c4d6; } #histoire .gold { color: #ffd98a; } #histoire .teal { color: #27c9c9; } #histoire .good { color: #4fd68a; } #histoire .bad { color: #ff8d8d; }
+#histoire .coin { display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a8, #f0b93a 60%, #b9811c); border: 1px solid #8e6212; vertical-align: -2px; margin-right: 5px; }
+#histoire .med { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin: 0 3px 0 8px; border: 1px solid rgba(0,0,0,.35); }
+#histoire .med:first-child { margin-left: 0; }
+#histoire .m3 { background: #f2c544; } #histoire .m2 { background: #cfd8df; } #histoire .m1 { background: #c98a4b; } #histoire .m0 { background: rgba(255,255,255,0.14); }
+#histoire .k { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 5px; border: 1px solid rgba(255,255,255,.38); background: rgba(255,255,255,.10); font-size: 10px; font-weight: 700; text-align: center; margin: 0 4px 0 10px; line-height: 15px; }
+#histoire .aide { right: 14px; bottom: 14px; padding: 5px 10px 5px 0; font-size: 11px; white-space: nowrap; }
+#histoire .tag { position: absolute; transform: translate(-50%, -100%); background: rgba(8,20,32,0.78); border: 1px solid rgba(255,255,255,0.26); border-radius: 9px; padding: 3px 9px 4px; font-size: 11px; font-weight: 700; white-space: nowrap; text-align: center; line-height: 1.2; }
+#histoire .tag small { display: block; font-weight: 500; color: #a9c4d6; font-size: 9.5px; }
+#histoire .tag.sel { border-color: #27c9c9; box-shadow: 0 0 0 2px rgba(39,201,201,0.35); background: rgba(6,36,49,0.90); }
+#histoire .bang { position: absolute; right: -7px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: #ffc14d; color: #062431; font-weight: 900; font-size: 11px; line-height: 16px; text-align: center; }
+#histoire .invite { position: absolute; transform: translate(-50%, 0); padding: 3px 9px 4px 0; font-size: 11.5px; font-weight: 700; white-space: nowrap; border-color: #27c9c9; }
+#histoire .lbl { position: absolute; transform: translate(-50%, -100%); background: rgba(255,193,77,0.95); color: #062431; font-weight: 800; font-size: 11px; border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
+#histoire .lbl i { position: absolute; left: 50%; bottom: -7px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top: 7px solid rgba(255,193,77,0.95); }
+#histoire .lbl.bord { transform: translate(0, -50%); background: rgba(255,193,77,0.80); } #histoire .lbl.bord i { display: none; }
+#histoire .voile { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,22,36,0.50), rgba(6,22,36,0.80)); pointer-events: auto; }
+#histoire .fondu { position: absolute; inset: 0; background: #06202f; opacity: 0; transition: opacity .22s; }
+#histoire .fondu.on { opacity: 1; }
+#histoire .hc { position: absolute; background: rgba(10,28,44,0.94); border: 1px solid rgba(255,255,255,0.13); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.45); padding: 14px 18px; pointer-events: auto; }
+#histoire .titre { font-size: 21px; font-weight: 800; color: #ffd98a; line-height: 1.15; }
+#histoire .st { font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: #9fd4f2; font-weight: 700; margin-bottom: 3px; }
+#histoire .opt { display: inline-block; border-radius: 9px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); padding: 4px 12px; font-size: 12.5px; font-weight: 600; margin: 6px 0 0 8px; cursor: pointer; white-space: nowrap; }
+#histoire .opt.on { background: #27c9c9; border-color: #27c9c9; color: #062431; }
+#histoire .opt.off { color: #7f9bb0; }
+#histoire .liste .opt { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 5px 0 0; padding: 6px 12px; }
+#histoire .dit { display: flex; gap: 12px; align-items: flex-start; }
+#histoire .dit p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.42; }
+#histoire .boite { flex: 1; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); padding: 8px 12px; min-width: 0; }
+#histoire .seg { display: inline-block; border-radius: 9px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); padding: 4px 11px; font-size: 12px; font-weight: 600; margin-right: 5px; cursor: pointer; }
+#histoire .seg.on { background: #27c9c9; border-color: #27c9c9; color: #062431; }
+#histoire .it { flex: 1; min-width: 0; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.045); padding: 9px 10px 10px; display: flex; flex-direction: column; cursor: pointer; }
+#histoire .it.sel { border-color: #27c9c9; background: rgba(39,201,201,0.10); box-shadow: 0 0 0 2px rgba(39,201,201,0.28); }
+#histoire .it .nm { font-size: 14.5px; font-weight: 800; white-space: nowrap; } #histoire .it .sp { font-size: 10.5px; color: #a9c4d6; margin-bottom: 4px; }
+#histoire .it .ms { display: flex; justify-content: space-between; align-items: baseline; font-size: 10.5px; margin-top: 4px; white-space: nowrap; } #histoire .it .ms b { font-size: 12.5px; }
+#histoire .bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.14); overflow: hidden; } #histoire .bar > i { display: block; height: 100%; background: #27c9c9; border-radius: 3px; }
+#histoire .btn { margin-top: auto; text-align: center; border-radius: 9px; padding: 5px 6px; font-size: 11.5px; font-weight: 700; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); white-space: nowrap; }
+#histoire .btn.buy { background: #27c9c9; border-color: #27c9c9; color: #062431; } #histoire .btn.no { color: #a9c4d6; } #histoire .btn.mis { border-color: #27c9c9; color: #27c9c9; }
+#histoire .big { font-size: 23px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .01em; line-height: 1.1; }
+#histoire .bandeau { left: 50%; top: 10px; transform: translateX(-50%); padding: 7px 14px 8px; min-width: 340px; }

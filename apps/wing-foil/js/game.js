@@ -1,5 +1,6 @@
 /*
- * Wing Foil Simulation — boucle de jeu, menu, plans d'eau, matériel, coach, statistiques, son (version 2)
+ * Wing Foil Simulation — boucle de jeu, menu, plans d'eau, matériel, coach, statistiques, son
+ * Le mode histoire (« Une saison à Anse-au-Vent ») est dans js/recit.js ; ce fichier lui passe la main (état « story »).
  */
 (function () {
   'use strict';
@@ -50,66 +51,8 @@
     obstacle: 'Échoué : le foil a touché le fond.'
   };
 
-  // ---------------- plans d'eau ----------------
-  // Positions en mètres autour du point de départ (x = est, z = sud). windDir : d'où vient le vent (degrés, 0 = nord).
-  var SPOTS = {
-    lagon: {
-      label: 'Lagon', windDir: 100, wind: 16, gust: 0, sea: 0, swellOff: 0,
-      desc: 'Lagon : eau plate et turquoise derrière la barrière de corail, alizé régulier. Un motu et ses cocotiers au vent, la passe balisée au sud.',
-      pal: { skyH: [0.80, 0.91, 0.97], skyZ: [0.13, 0.48, 0.90], deep: [0.02, 0.44, 0.48], fog: [0.78, 0.90, 0.96], light: [0.25, 0.86, 0.30], cloud: 0 },
-      coast: { seed: 1.7, col0: [0.15, 0.36, 0.30], col1: [0.30, 0.52, 0.40], arc: [150, 262], peak: 470, base: 30, amp: 0.8 },
-      marks: [
-        { t: 'island', x: 330, z: -210, r: 58, h: 3.4, kind: 'sand', palms: 10, seed: 1.3 },
-        { t: 'island', x: -380, z: 300, r: 30, h: 2.4, kind: 'sand', palms: 4, seed: 4.1 },
-        { t: 'reef', x: 640, z: 60, len: 620, dir: 5, seed: 2.2 },
-        { t: 'boat', x: -170, z: -280, len: 12, sail: true, dir: 100 },
-        { t: 'beacon', x: -60, z: 420, col: 'red' }, { t: 'beacon', x: 40, z: 440, col: 'green' }
-      ]
-    },
-    baie: {
-      label: 'Baie', windDir: 315, wind: 18, gust: 1, sea: 1, swellOff: 0,
-      desc: 'Baie : clapot et vent de nord-ouest irrégulier, entre le phare de la pointe, sa jetée et les bateaux au mouillage.',
-      pal: { skyH: [0.74, 0.86, 0.95], skyZ: [0.20, 0.47, 0.84], deep: [0.015, 0.20, 0.30], fog: [0.72, 0.84, 0.93], light: [0.62, 0.62, 0.48], cloud: 0.3 },
-      coast: { seed: 0.7 },
-      marks: [
-        { t: 'island', x: 420, z: -380, r: 75, h: 10, kind: 'green', lighthouse: 17, seed: 0.9 },
-        { t: 'pier', x: 357, z: -317, len: 46, dir: 225 },
-        { t: 'boat', x: 318, z: -252, len: 9, sail: true, dir: 315 },
-        { t: 'boat', x: 286, z: -300, len: 7, sail: false, dir: 315, col: [0.86, 0.30, 0.20] },
-        { t: 'boat', x: 356, z: -226, len: 8, sail: true, dir: 315 },
-        { t: 'island', x: -480, z: 260, r: 30, h: 5, kind: 'rock', tower: 7, seed: 3.3 },
-        { t: 'beacon', x: 160, z: 240, col: 'yellow' }, { t: 'beacon', x: -230, z: -170, col: 'yellow' }
-      ]
-    },
-    large: {
-      label: 'Large', windDir: 250, wind: 22, gust: 1, sea: 3, swellOff: 18,
-      desc: 'Large : vent soutenu et houle formée entre les îles, la tourelle sur son rocher pour repère. Des vagues à surfer au portant.',
-      pal: { skyH: [0.80, 0.86, 0.90], skyZ: [0.34, 0.52, 0.74], deep: [0.03, 0.17, 0.27], fog: [0.76, 0.83, 0.88], light: [0.76, 0.50, 0.41], cloud: 1 },
-      coast: { seed: 2.9, arc: [330, 62], base: 18, amp: 0.55, col0: [0.26, 0.34, 0.36], col1: [0.38, 0.45, 0.46] },
-      marks: [
-        { t: 'island', x: -620, z: -430, r: 95, h: 48, kind: 'rock', seed: 2.2 },
-        { t: 'island', x: 700, z: 360, r: 62, h: 30, kind: 'rock', seed: 5.4 },
-        { t: 'island', x: 230, z: -320, r: 15, h: 3.5, kind: 'rock', tower: 13, seed: 1.1 },
-        { t: 'boat', x: -180, z: 380, len: 13, sail: false, dir: 250, col: [0.20, 0.36, 0.55] },
-        { t: 'beacon', x: 60, z: 150, col: 'yellow' }
-      ]
-    }
-  };
-  Object.keys(SPOTS).forEach(function (k) { SPOTS[k].key = k; });
-  function spotObstacles(sp) {
-    var out = [];
-    sp.marks.forEach(function (m) {
-      var t, dx, dz;
-      // île : même contour que le dessin ; le foil touche le fond un peu avant le rivage
-      if (m.t === 'island') out.push({ x: m.x, z: m.z, r: m.r * 1.07, rm: m.r * 1.07 * 1.26,
-                                       lobes: [[2, 0.13, 3.1 * m.seed], [3, 0.08, 7.7 * m.seed], [5, 0.05, 1.3 * m.seed]] });
-      else if (m.t === 'boat') out.push({ x: m.x, z: m.z, r: m.len * 0.5 });
-      else if (m.t === 'beacon') out.push({ x: m.x, z: m.z, r: 1.3 });
-      else if (m.t === 'pier') { dx = Math.sin(m.dir * DEG); dz = -Math.cos(m.dir * DEG); for (t = 3; t <= m.len; t += 7) out.push({ x: m.x + dx * t, z: m.z + dz * t, r: 4.2 }); }
-      else if (m.t === 'reef') { dx = Math.sin(m.dir * DEG); dz = -Math.cos(m.dir * DEG); for (t = -m.len / 2; t <= m.len / 2; t += 13) out.push({ x: m.x + dx * t, z: m.z + dz * t, r: 9 }); }
-    });
-    return out;
-  }
+  // ---------------- plans d'eau (js/spots.js) ----------------
+  var SPOTS = window.FoilSpots.SPOTS, spotObstacles = window.FoilSpots.obstacles;
 
   // curseurs du matériel libre : [clé, libellé, unité, décimales]
   var CUSTOM_UI = [
@@ -184,7 +127,9 @@
     return;
   }
 
-  var state = 'menu';             // menu | play | pause
+  var state = 'menu';             // menu | play | pause | story (le mode histoire : à terre, devant un écran ou sur l'eau)
+  var recit = null, histoire = { kit: null, titre: '', defi: false };      // contrôleur de l'histoire, et la navigation qu'elle a lancée
+  function surLEau() { return state === 'play' || (state === 'story' && recit.etat() === 'course'); }
   var acc = 0, last = 0, snap = true, curSpot = SPOTS[S.spot];
   var ctl = { lean: 0, roll: 0, sheet: 0, crouch: 0, wingFA: 0, wingUp: 0, flip: false, feet: false, action: false };
   var stats, pending = null, coachT = 0, tipT = 0, tipI = 0, slowT = 0, vRef = 0, toeT = 0, breachPrev = false, crashText = '', actArmed = false;
@@ -254,7 +199,7 @@
   }
   function updateAudio(dt) {
     if (!audio) return;
-    var t = sim.tel, on = (state === 'play' && S.sound) ? 1 : 0, now = audio.ac.currentTime;
+    var t = sim.tel, on = (surLEau() && S.sound) ? 1 : 0, now = audio.ac.currentTime;
     var aw = clamp((t.aws || 0) / 16, 0, 1.3);
     audio.wind.g.gain.setTargetAtTime(on * 0.10 * aw * aw, now, 0.15);
     audio.wind.f.frequency.setTargetAtTime(450 + 500 * aw, now, 0.2);
@@ -279,8 +224,8 @@
   }
   function setSound(on, fromPage) {
     S.sound = on ? 1 : 0; save();
-    if (S.sound) { initAudio(); if (state === 'play') resumeAudio(); }
-    if (state !== 'play') refreshMenu();
+    if (S.sound) { initAudio(); if (state === 'play' || state === 'story') resumeAudio(); }
+    if (state === 'menu' || state === 'pause') refreshMenu();
     if (!fromPage) tellSound();
   }
   window.addEventListener('message', function (e) {
@@ -308,7 +253,7 @@
       mwJob = job;
       (function stepJob() {
         if (mwJob !== job) return;                         // remplacée par une demande plus récente
-        if (state === 'play') { setTimeout(stepJob, 600); return; }      // jamais pendant la navigation
+        if (state === 'play' || state === 'story') { setTimeout(stepJob, 600); return; }      // jamais pendant la navigation, ni pendant l'histoire
         if (job.first) {
           job.first = false;
           if (!P.takeoffTest(job.spec, 32, 30, job.model).ok) { mwCache[key] = 99; mwJob = null; refreshHints(); return; }
@@ -371,9 +316,10 @@
     refreshHints();
     $('btnPlay').textContent = state === 'pause' ? 'Reprendre' : 'Naviguer';
     $('btnRestart').hidden = state !== 'pause';
+    $('btnStory').hidden = state === 'pause';
     $('menuTitle').textContent = state === 'pause' ? 'Pause' : 'Wing Foil Simulation';
     $('menuSub').textContent = state === 'pause' ? 'Vent, rafales, mer, pilotage et physique s\'appliquent tout de suite ; le plan d\'eau, le matériel et le départ au prochain « Repartir du début ».'
-                                                 : 'Version 3.1 : en Réaliste, ta carre tient le cap';
+                                                 : 'Version 4.0 : le mode histoire, « Une saison à Anse-au-Vent »';
     // lignes navigables à la manette / aux flèches ; le focus reste sur le même élément quand des lignes apparaissent
     var cur = rows[focus[0]] && rows[focus[0]][focus[1]], j;
     rows = [];
@@ -446,6 +392,7 @@
   });
   $('btnPlay').addEventListener('click', function () { play(); });
   $('btnRestart').addEventListener('click', function () { state = 'menu'; play(); });
+  $('btnStory').addEventListener('click', function () { openStory(); });
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
   $('btnFull').addEventListener('click', function () {
     var el = document.documentElement, p;
@@ -468,17 +415,79 @@
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
   function pause() { if (state !== 'play') return; state = 'pause'; menu.hidden = false; refreshMenu(); focusPlay(); }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { pause(); if (state === 'story' && recit.etat() === 'course') recit.pause(); } });
   // Au clavier, si le jeu perd le focus (clic ailleurs dans la page qui le contient, autre fenêtre), les touches
   // n'arrivent plus : pause. On attend un instant, car la page peut rendre le focus aussitôt (ses boutons « Son »
   // et « Plein écran »). À la manette, le jeu continue : elle fonctionne sans le focus.
   var blurTimer = 0;
   window.addEventListener('blur', function () {
     clearTimeout(blurTimer);
-    blurTimer = setTimeout(function () { if (state === 'play' && input.device !== 'gamepad' && !document.hasFocus()) pause(); }, 400);
+    blurTimer = setTimeout(function () {
+      if (input.device === 'gamepad' || document.hasFocus()) return;
+      if (state === 'play') pause(); else if (state === 'story' && recit.etat() === 'course') recit.pause();
+    }, 400);
   });
   window.addEventListener('focus', function () { clearTimeout(blurTimer); });
   refreshMenu(); focusPlay();
+
+  // ---------------- le mode histoire (js/histoire.js : règles ; js/village.js : hameau ; js/recit.js : écrans) ----------------
+  // L'histoire se passe dans la baie, par vent de nord-ouest, rafales modérées et clapot ; le pilotage et la physique
+  // sont ceux des réglages du menu. Le matériel est celui que le joueur a monté chez Odile.
+  function storyBay(kn) {
+    curSpot = SPOTS.baie;
+    sim.obstacles = spotObstacles(curSpot);
+    renderer.setSpot(curSpot);
+    var e = sim.env;
+    e.windDir = curSpot.windDir * DEG; e.windSpeed = kn * KN;
+    e.gust = GUST[1][0]; e.shift = GUST[1][1] * DEG;
+    e.chop = SEA[1].chop; e.swellH = 0; e.swellT = SEA[1].T; e.swellDir = e.windDir + Math.PI;
+    sim.setAssist(S.assist); sim.setModel(S.physics); sim.stance = S.stance; sim.fullStart = true;
+  }
+  function storyClear() { input.resetStates(); stats = newStats(); pending = null; acc = 0; actArmed = false; snap = true; hud.toasts = []; hud.setCoach(''); crashText = ''; }
+  var storyApi = {
+    sim: sim, renderer: renderer, input: input, reglages: S, spot: SPOTS.baie,
+    // le matériel monté par le joueur (fiche de matériel libre)
+    equiper: function (spec) { histoire.kit = spec; if (state === 'story' && recit.etat() !== 'course') storyApi.garer(); },
+    // à terre : la planche attend sur l'eau au bout de la jetée, hors du champ ; c'est le joueur à pied que l'on voit
+    garer: function () {
+      storyBay(18);
+      if (histoire.kit) sim.setGear(histoire.kit);
+      sim.reset({ x: 303, z: -263, heading: 225 * DEG, side: -1, mode: 'water', posture: 'kneel' });
+      sim.drainEvents(); storyClear();
+    },
+    // mise à l'eau : cfg = { vent (nœuds), kit, depart: { x, z, cap (degrés), v (m/s) | genoux }, titre, defi }
+    lancer: function (cfg) {
+      initAudio(); resumeAudio();
+      storyBay(cfg.vent);
+      histoire.kit = cfg.kit; histoire.titre = cfg.titre; histoire.defi = !!cfg.defi;
+      sim.setGear(cfg.kit);
+      var d = cfg.depart, cap = d.cap * DEG, side = P.wrapPi(sim.env.windDir - cap) < 0 ? 1 : -1;      // d'où vient le vent au départ
+      if (d.genoux) sim.reset({ x: d.x, z: d.z, heading: cap, side: side, mode: 'water', posture: 'kneel' });
+      else sim.reset({ x: d.x, z: d.z, heading: cap, side: side, mode: 'flying', speed: d.v || 7 });
+      sim.drainEvents(); storyClear();
+      if (!d.genoux) {
+        input.kb.sheetBase = 0.5;
+        // au clavier, la carre reste où on la met : on part avec celle qui tient à peu près le cap du départ (Réaliste, Expert)
+        if (sim.assist.rollTrimK === 0) { var twa = Math.abs(P.wrapPi(sim.env.windDir - cap)) / DEG; input.kb.rollTrim = -side * (twa < 70 ? 0.42 : (twa < 100 ? 0.24 : 0.10)); }
+      }
+      last = 0;
+    },
+    reprendre: function () { last = 0; actArmed = false; resumeAudio(); },
+    message: function (texte, duree, genre) { hud.toast(texte, genre || 'info', duree || 2); },
+    quitter: function () {
+      state = 'menu'; renderer.setMarks([]);
+      loadSpot(); placeRider(); storyClear();
+      menu.hidden = false; refreshMenu(); focusEl($('btnStory'));
+    }
+  };
+  function openStory() {
+    if (!window.FoilRecit || state === 'story') return;
+    initAudio(); resumeAudio();
+    if (!recit) recit = window.FoilRecit.creer(storyApi);
+    state = 'story'; menu.hidden = true; last = 0;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    recit.ouvrir();
+  }
 
   function menuInput(pr) {
     var r = focus[0], c = focus[1], el = rows[r] && rows[r][c];
@@ -506,6 +515,7 @@
     var ev = sim.drainEvents(), i, e, t = sim.tel;
     for (i = 0; i < ev.length; i++) {
       e = ev[i];
+      if (state === 'story') recit.evenement(e);
       if (e.type === 'takeoff') { hud.toast('Décollage à ' + fr(e.speed / KN) + ' nœuds', 'good'); input.rumble(0.2, 0.5, 120); }
       else if (e.type === 'touchdown') {
         stats.touch++; splash(0.5); input.rumble(0.7, 0.4, 180);
@@ -639,27 +649,32 @@
   function frame(ts) {
     requestAnimationFrame(frame);
     var raw = last ? (ts - last) / 1000 : 0.016, dt = Math.min(0.1, raw); last = ts;
-    if (renderer.tick(raw)) { if (state === 'play') hud.toast('Rendu allégé pour rester fluide', 'info', 2.2); else refreshMenu(); }
+    var story = state === 'story', sailing = surLEau();
+    if (renderer.tick(raw)) { if (sailing) hud.toast('Rendu allégé pour rester fluide', 'info', 2.2); else if (!story) refreshMenu(); }
     var persist = sim.assist.trimK === 0;
     sinceFly = sim.tel.flying ? 0 : sinceFly + dt;
     // au clavier, la carre reste où on l'a mise quand c'est elle qui tient le cap (en vol, Réaliste et Expert)
-    var o = input.poll(dt, { leanPersistent: persist && state === 'play', rollPersistent: sim.assist.rollTrimK === 0 && state === 'play' && sinceFly < 1.5 });
-    var pr = input.pressed, t = sim.tel;
+    var o = input.poll(dt, { leanPersistent: persist && sailing, rollPersistent: sim.assist.rollTrimK === 0 && sailing && sinceFly < 1.5 });
+    var pr = input.pressed, t = sim.tel, view = { dt: dt, snap: snap }, hudState = state;
 
-    if (state !== 'play') { menuInput(pr); sim.t += dt; }
+    if (story && !sailing) {                               // l'histoire, à terre ou devant un écran : c'est elle qui cadre l'image
+      if (pr.mute) setSound(!S.sound);
+      view = recit.image(dt, pr); hudState = view.hud || 'menu'; sim.t += dt;
+    } else if (!sailing) { menuInput(pr); sim.t += dt; }
     else {
-      if (pr.pause) pause();
+      if (pr.pause && !story) pause();
       if (pr.camera) { renderer.camMode = (renderer.camMode + 1) % 4; hud.toast(['Caméra : poursuite', 'Caméra : latérale', 'Caméra : haute', 'Caméra : de face'][renderer.camMode], 'info', 1.2); }
       if (pr.help) { S.help = S.help ? 0 : 1; save(); }
       if (pr.mute) { setSound(!S.sound); hud.toast(S.sound ? 'Son activé' : 'Son coupé', 'info', 1.2); }
-      if (pr.windUp || pr.windDown) {
+      if ((pr.windUp || pr.windDown) && !story) {                    // dans l'histoire, c'est le défi qui fixe le vent
         if (pr.windDown) S.wind = Math.max(8, S.wind - 1);
         else if (pr.gp_up) S.wind = Math.min(30, S.wind + 1);
         else S.wind = S.wind >= 30 ? 8 : S.wind + 1;                 // clavier : V fait défiler 8 → 30 nœuds
         save(); applyEnv(); hud.toast('Vent : ' + S.wind + ' nœuds', 'info', 1.2);
       }
       // repartir : immédiat sur l'eau, en maintenant la touche si l'on est en vol (évite les fausses manœuvres)
-      if (o.resetHeld && !sim.crashed) {
+      if (story && histoire.defi) resetT = 0;                        // pendant un défi, une chute se paie : pas de retour immédiat
+      else if (o.resetHeld && !sim.crashed) {
         resetT += dt;
         if ((pr.reset && !t.flying) || resetT > 0.7) { sim.respawn(); sim.drainEvents(); input.resetStates(); snap = true; resetT = -1e9; hud.toast('Retour sur la planche', 'info', 1.2); }
         else if (pr.reset && t.flying) hud.toast('Maintiens pour repartir', 'info', 0.9);
@@ -702,13 +717,16 @@
       breachPrev = br;
       spray(dt);
       coach(dt);
+      if (story) { recit.enCourse(dt, pr); view.pnj = recit.gens(); view.noGrid = true; hudState = 'play'; }
     }
     updateAudio(dt);
-    renderer.draw(sim, { dt: dt, snap: snap }); snap = false;
-    hud.draw(sim, { state: state, stats: stats, ctl: ctl, device: input.device, showHelp: !!S.help, persist: persist, rollPersist: sim.assist.rollTrimK === 0,
+    renderer.draw(sim, view); snap = false;
+    if (story) recit.apres(dt);
+    hud.draw(sim, { state: hudState, stats: stats, ctl: ctl, device: input.device, showHelp: !!S.help, persist: persist, rollPersist: sim.assist.rollTrimK === 0,
                     assistLabel: ASSIST[S.assist][0] + (S.physics === 'avance' ? ' · physique avancée' : ''), crashText: crashText, fullStart: sim.fullStart,
-                    place: curSpot.label + ' · ' + SEA[S.sea].label }, dt);
-    if (state !== 'play') {
+                    place: story ? 'Anse-au-Vent · ' + histoire.titre : curSpot.label + ' · ' + SEA[S.sea].label, coachTop: story ? recit.hautConseil() : 0,
+                    story: story, noReset: story && histoire.defi }, dt);
+    if (state === 'menu' || state === 'pause') {
       $('padInfo').textContent = input.gpName ? ('Manette détectée : ' + input.gpName.slice(0, 60) + (input.gpMapping === 'standard' ? '' : ' (disposition non standard : vérifie les gâchettes)'))
                                               : (input.gpDenied ? 'Manette indisponible ici : la page qui contient le jeu ne l\'autorise pas. Le clavier fonctionne.'
                                                                 : 'Manette : branche-la puis appuie sur un bouton pour qu\'elle soit détectée.');
@@ -717,8 +735,10 @@
 
   // accès pour les tests et la mise au point
   window.__foil = { sim: sim, input: input, renderer: renderer, hud: hud, settings: S, play: play, pause: pause, spots: SPOTS, sea: SEA,
+                    story: openStory, recit: function () { return recit; },
                     state: function () { return state; }, stats: function () { return stats; }, minWind: function () { return mwCache[mwKey()]; } };
   tellSound();
-  if (new URLSearchParams(location.search).get('autostart')) play();
+  if (new URLSearchParams(location.search).get('histoire')) openStory();
+  else if (new URLSearchParams(location.search).get('autostart')) play();
   requestAnimationFrame(frame);
 })();

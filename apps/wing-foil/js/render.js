@@ -150,22 +150,12 @@
     rock:  { lo: [0.26, 0.25, 0.25], mid: [0.38, 0.36, 0.34], hi: [0.30, 0.38, 0.28], p: 1.25, shore: 0.05 }
   };
   // contour d'une île : rayon selon l'azimut (irrégulier mais lisse)
-  function islandR(R, seed, a) {
-    return R * (1 + 0.13 * Math.sin(2 * a + seed * 3.1) + 0.08 * Math.sin(3 * a + seed * 7.7) + 0.05 * Math.sin(5 * a + seed * 1.3));
-  }
-  function islandH(R, H, seed, kind, x, z) {
-    var a = Math.atan2(z, x), r = Math.sqrt(x * x + z * z), rr = r / islandR(R, seed, a), k = RELIEF[kind] || RELIEF.green;
-    if (rr >= 1) return -1.6 * (rr - 1) / 0.12;
-    var bump = 1 + 0.22 * Math.sin(x * 0.11 + seed * 5) * Math.cos(z * 0.13 + seed * 2);
-    return H * Math.pow(1 - Math.pow(rr, k.p), 0.9) * bump;
-  }
-  function buildIsland(mb, R, H, seed, kind) {
-    var NS = 22, NR = 7, k = RELIEF[kind] || RELIEF.green, i, j;
-    function pt(ir, is) {
-      var a = is / NS * 2 * Math.PI, rr = ir / NR * 1.12, r = rr * islandR(R, seed, a);
-      var x = r * Math.cos(a), z = r * Math.sin(a);
-      return [x, ir === 0 ? islandH(R, H, seed, kind, 0, 0) : islandH(R, H, seed, kind, x, z), z];
-    }
+  // (le relief lui-même est dans js/village.js : le rendu et la marche à pied lisent la même surface)
+  var V = window.FoilVillage, islandR = V.islandR, islandH = V.islandH;
+  // mk : { r, h, seed, kind, village } ; l'île du hameau est maillée plus fin et terrassée sous ses maisons
+  function buildIsland(mb, mk) {
+    var g = V.grille(mk), NS = g.NS, NR = g.NR, H = mk.h, k = RELIEF[mk.kind] || RELIEF.green, i, j;
+    function pt(ir, is) { return V.sommet(mk, g, ir, is); }
     function col(p) {
       var t = clamp(p[1] / Math.max(H, 0.1), 0, 1), sh = hash(p[0] * 0.37 + p[2] * 0.91) * 0.08 - 0.04, c;
       if (t < k.shore) c = lerp3(k.lo, k.mid, t / k.shore); else c = lerp3(k.mid, k.hi, smooth((t - k.shore) / (0.75 - k.shore)));
@@ -280,6 +270,222 @@
     mb.disc([0, y + h, 0], 2.1, k, 12); mb.tube([0, y + h, 0], [0, y + h + 0.3, 0], 2.1, 2.1, k, 12);
     mb.tube([0, y + h + 0.3, 0], [0, y + h + 1.9, 0], 0.9, 0.9, [1.0, 0.96, 0.70], 10);
     mb.tube([0, y + h + 1.9, 0], [0, y + h + 3.0, 0], 1.2, 0.05, g, 10);
+  }
+
+  // ------------------------------------------------------------------
+  // Le hameau d'Anse-au-Vent, sur la pointe du phare de la baie (plan et relief : js/village.js)
+  // ------------------------------------------------------------------
+  var PIERRE = [0.60, 0.58, 0.55], DALLE = [0.80, 0.77, 0.70], CHEMIN = [0.76, 0.70, 0.56], BETON = [0.72, 0.72, 0.70];
+  // maison : P(le long de la façade, vers l'arrière, hauteur au-dessus du seuil) ; o.gable : pignon en façade (hangar à bateaux)
+  function buildHouse(mb, P, w, d, h, o) {
+    o = o || {};
+    var wall = o.wall || [0.93, 0.92, 0.88], roof = o.roof || [0.34, 0.20, 0.18], trim = o.trim || [0.97, 0.97, 0.95], dark = [0.09, 0.11, 0.14], glass = [0.20, 0.30, 0.38];
+    var ov = 0.4, e = -0.07, i, rh, sl;
+    mb.obox(P, -w / 2 - 0.08, w / 2 + 0.08, -0.08, d + 0.08, -3.2, 0.32, PIERRE);            // soubassement de pierre
+    mb.obox(P, -w / 2, w / 2, 0, d, 0.32, h, wall);
+    if (o.gable) {
+      rh = o.rh === undefined ? 0.36 * w : o.rh; sl = rh / (w / 2);
+      mb.tri(P(-w / 2, 0, h), P(w / 2, 0, h), P(0, 0, h + rh), wall);
+      mb.tri(P(w / 2, d, h), P(-w / 2, d, h), P(0, d, h + rh), wall);
+      mb.quad(P(-w / 2 - ov, -ov, h - ov * sl), P(-w / 2 - ov, d + ov, h - ov * sl), P(0, d + ov, h + rh), P(0, -ov, h + rh), roof);
+      mb.quad(P(w / 2 + ov, d + ov, h - ov * sl), P(w / 2 + ov, -ov, h - ov * sl), P(0, -ov, h + rh), P(0, d + ov, h + rh), roof);
+    } else {
+      rh = o.rh === undefined ? 0.40 * d : o.rh; sl = rh / (d / 2);
+      mb.tri(P(-w / 2, 0, h), P(-w / 2, d, h), P(-w / 2, d / 2, h + rh), wall);
+      mb.tri(P(w / 2, d, h), P(w / 2, 0, h), P(w / 2, d / 2, h + rh), wall);
+      mb.quad(P(-w / 2 - ov, -ov, h - ov * sl), P(w / 2 + ov, -ov, h - ov * sl), P(w / 2 + ov, d / 2, h + rh), P(-w / 2 - ov, d / 2, h + rh), roof);
+      mb.quad(P(w / 2 + ov, d + ov, h - ov * sl), P(-w / 2 - ov, d + ov, h - ov * sl), P(-w / 2 - ov, d / 2, h + rh), P(w / 2 + ov, d / 2, h + rh), roof);
+      if (o.chimney !== false) mb.obox(P, w * 0.22, w * 0.22 + 0.7, d * 0.5 - 0.35, d * 0.5 + 0.35, h + rh - 0.7, h + rh + 0.8, [0.62, 0.36, 0.30]);
+    }
+    var n = o.win === undefined ? Math.max(2, Math.floor(w / 2.4)) : o.win, door = o.door === undefined ? Math.floor(n / 2) : o.door;
+    for (i = 0; i < n; i++) {
+      var cx = -w / 2 + w * (i + 0.5) / n;
+      if (i === door) {
+        var dw = o.doorW || 0.55, dh = o.doorH || 2.1;
+        mb.quad(P(cx - dw - 0.14, e, 0), P(cx + dw + 0.14, e, 0), P(cx + dw + 0.14, e, dh + 0.14), P(cx - dw - 0.14, e, dh + 0.14), trim);
+        mb.quad(P(cx - dw, 1.6 * e, 0), P(cx + dw, 1.6 * e, 0), P(cx + dw, 1.6 * e, dh), P(cx - dw, 1.6 * e, dh), o.doorCol || dark);
+        mb.obox(P, cx - dw - 0.3, cx + dw + 0.3, -0.75, -0.08, -0.6, 0.02, PIERRE);                   // seuil
+      } else {
+        mb.quad(P(cx - 0.62, e, 1.05), P(cx + 0.62, e, 1.05), P(cx + 0.62, e, 2.35), P(cx - 0.62, e, 2.35), trim);
+        mb.quad(P(cx - 0.50, 1.6 * e, 1.17), P(cx + 0.50, 1.6 * e, 1.17), P(cx + 0.50, 1.6 * e, 2.23), P(cx - 0.50, 1.6 * e, 2.23), glass);
+        if (o.volets) { mb.quad(P(cx - 1.02, e, 1.10), P(cx - 0.66, e, 1.10), P(cx - 0.66, e, 2.30), P(cx - 1.02, e, 2.30), o.volets); mb.quad(P(cx + 0.66, e, 1.10), P(cx + 1.02, e, 1.10), P(cx + 1.02, e, 2.30), P(cx + 0.66, e, 2.30), o.volets); }
+      }
+    }
+    if (o.sign) {                                          // enseigne : bandeau et une petite wing stylisée
+      var sy = o.signY || (h + 0.25), sw = o.signW || 3.2, s3 = 2.2 * e, s4 = 2.8 * e, k, wc = [0.10, 0.62, 0.66];
+      mb.quad(P(-sw, s3, sy), P(sw, s3, sy), P(sw, s3, sy + 1.1), P(-sw, s3, sy + 1.1), o.sign);
+      for (k = 0; k < 6; k++) {
+        var t0 = Math.PI * (0.12 + 0.76 * k / 6), t1 = Math.PI * (0.12 + 0.76 * (k + 1) / 6);
+        mb.quad(P(-1.5 * Math.cos(t0), s4, sy + 0.18 + 0.75 * Math.sin(t0)), P(-1.5 * Math.cos(t1), s4, sy + 0.18 + 0.75 * Math.sin(t1)),
+                P(-1.05 * Math.cos(t1), s4, sy + 0.18 + 0.38 * Math.sin(t1)), P(-1.05 * Math.cos(t0), s4, sy + 0.18 + 0.38 * Math.sin(t0)), wc);
+      }
+    }
+  }
+  // Les gens du port : couleurs et accessoires (les mêmes que leurs portraits, js/recit.js)
+  var GENS = {
+    odile:   { top: [0.22, 0.38, 0.56], legs: [0.16, 0.18, 0.24], hair: [0.80, 0.80, 0.82], bun: true, apron: [0.82, 0.62, 0.28], armR: 'hip', armL: 'wave' },
+    nour:    { top: [0.10, 0.62, 0.66], legs: [0.08, 0.09, 0.12], hair: [0.10, 0.08, 0.07], tail: true, skin: [0.72, 0.52, 0.38], armR: 'point' },
+    basile:  { top: [0.95, 0.80, 0.12], legs: [0.16, 0.20, 0.30], hair: [0.86, 0.86, 0.86], hat: 'cap', hatCol: [0.12, 0.18, 0.32], beard: [0.93, 0.93, 0.91], armL: 'hip' },
+    ines:    { top: [0.88, 0.22, 0.20], legs: [0.10, 0.10, 0.13], hair: [0.12, 0.09, 0.08], tail: true, skin: [0.80, 0.60, 0.46], armR: 'hold' },
+    gaspard: { top: [0.12, 0.18, 0.34], legs: [0.93, 0.93, 0.90], hair: [0.50, 0.50, 0.52], hat: 'captain', armR: 'wave', skin: [0.62, 0.44, 0.32] }
+  };
+  // personnage debout, pieds à l'origine, tourné vers +x
+  function buildPerson(mb, o) {
+    function Q(f, s, y) { return [f, y, s]; }
+    var skin = o.skin || [0.86, 0.66, 0.52], top = o.top || [0.20, 0.35, 0.55], legs = o.legs || [0.12, 0.14, 0.20], hair = o.hair || [0.20, 0.15, 0.10], shoe = [0.08, 0.08, 0.09];
+    [-1, 1].forEach(function (sg) {
+      mb.tube(Q(0, sg * 0.10, 0.92), Q(0, sg * 0.11, 0.50), 0.090, 0.072, legs, 7); mb.tube(Q(0, sg * 0.11, 0.50), Q(0.01, sg * 0.11, 0.07), 0.072, 0.058, legs, 7);
+      mb.tube(Q(-0.06, sg * 0.11, 0.04), Q(0.17, sg * 0.11, 0.04), 0.055, 0.050, shoe, 6);
+    });
+    mb.sphere(Q(0, 0, 0.94), 0.155, legs, 8, 6);
+    mb.tube(Q(0, 0, 0.94), Q(0.01, 0, 1.22), 0.150, 0.168, top, 9); mb.tube(Q(0.01, 0, 1.22), Q(0, 0, 1.46), 0.168, 0.150, top, 9);
+    mb.sphere(Q(0, 0, 1.46), 0.150, top, 8, 6);
+    function arm(sg, pose) {
+      var sh = Q(0, sg * 0.21, 1.44), el, ha;
+      if (pose === 'wave') { el = Q(0.05, sg * 0.36, 1.52); ha = Q(0.10, sg * 0.43, 1.84); }
+      else if (pose === 'hip') { el = Q(-0.07, sg * 0.36, 1.20); ha = Q(0.07, sg * 0.20, 1.00); }
+      else if (pose === 'point') { el = Q(0.22, sg * 0.25, 1.36); ha = Q(0.50, sg * 0.24, 1.42); }
+      else if (pose === 'hold') { el = Q(0.10, sg * 0.26, 1.18); ha = Q(0.30, sg * 0.14, 1.24); }
+      else { el = Q(0.0, sg * 0.26, 1.16); ha = Q(0.05, sg * 0.25, 0.90); }
+      mb.sphere(sh, 0.07, top, 6, 5);
+      mb.tube(sh, el, 0.058, 0.050, top, 6); mb.tube(el, ha, 0.050, 0.042, top, 6); mb.sphere(ha, 0.052, skin, 6, 5);
+    }
+    arm(-1, o.armL); arm(1, o.armR);
+    if (o.apron) mb.quad(Q(0.185, -0.13, 1.37), Q(0.185, 0.13, 1.37), Q(0.185, 0.17, 0.70), Q(0.185, -0.17, 0.70), o.apron);
+    mb.tube(Q(0, 0, 1.50), Q(0.01, 0, 1.60), 0.055, 0.050, skin, 6);
+    mb.sphere(Q(0.01, 0, 1.69), 0.115, skin, 10, 8);
+    if (o.hat) {
+      var cap = o.hat === 'captain', hc = cap ? [0.96, 0.96, 0.94] : (o.hatCol || [0.12, 0.18, 0.32]);
+      mb.sphere(Q(-0.02, 0, 1.70), 0.117, hair, 9, 7);
+      mb.tube(Q(0.0, 0, 1.745), Q(0.0, 0, 1.775), 0.124, 0.124, cap ? [0.10, 0.12, 0.20] : hc, 10);
+      mb.tube(Q(0.0, 0, 1.775), Q(0.0, 0, 1.835), cap ? 0.140 : 0.122, cap ? 0.150 : 0.100, hc, 10);
+      mb.disc(Q(0.0, 0, 1.835), cap ? 0.150 : 0.100, hc, 10);
+      mb.quad(Q(0.09, -0.10, 1.752), Q(0.09, 0.10, 1.752), Q(0.23, 0.075, 1.730), Q(0.23, -0.075, 1.730), [0.08, 0.09, 0.12]);
+    } else {
+      mb.sphere(Q(-0.025, 0, 1.715), 0.119, hair, 10, 8);
+      if (o.bun) mb.sphere(Q(-0.13, 0, 1.78), 0.058, hair, 7, 6);
+      if (o.tail) mb.tube(Q(-0.11, 0, 1.76), Q(-0.19, 0, 1.48), 0.045, 0.018, hair, 6);
+    }
+    if (o.beard) mb.sphere(Q(0.065, 0, 1.615), 0.068, o.beard, 7, 6);
+  }
+  // wing posée au sol, dos à terre, bord d'attaque vers ang (radians, sens de atan2(z, x))
+  function buildWingProp(mb, pos, ang, span, c1, c2) {
+    var fx = Math.cos(ang), fz = Math.sin(ang), sx = -fz, sz = fx, N = 8, i, le = [], te = [];
+    function Q(f, s, y) { return [pos[0] + fx * f + sx * s, pos[1] + y, pos[2] + fz * f + sz * s]; }
+    for (i = 0; i <= N; i++) {
+      var u = -1 + 2 * i / N, s = u * span / 2 * (1 - 0.08 * u * u), up = 0.20 + 0.62 * u * u, back = 0.70 * u * u, ch = 1.40 * (1 - 0.70 * u * u);
+      le.push(Q(-back, s, up)); te.push(Q(-back - ch, s * 0.94, 0.10 + 0.30 * u * u));
+    }
+    for (i = 0; i < N; i++) {
+      mb.tube(le[i], le[i + 1], 0.17 - 0.10 * Math.abs(-1 + 2 * i / N), 0.17 - 0.10 * Math.abs(-1 + 2 * (i + 1) / N), c1, 8);
+      mb.quad(le[i], le[i + 1], te[i + 1], te[i], (i === 3 || i === 4) ? c1 : c2);
+    }
+    mb.tube(le[N / 2], te[N / 2], 0.10, 0.05, c1, 6);
+  }
+  // planche posée debout contre un mur : pied en pos, inclinée vers ang
+  function buildBoardProp(mb, pos, ang, L, W, col, lean) {
+    var fx = Math.cos(ang), fz = Math.sin(ang), sx = -fz, sz = fx, t = lean === undefined ? 0.22 : lean, ct = Math.cos(t), st = Math.sin(t);
+    function P(al, lat, y) { return [pos[0] + sx * lat + fx * (st * al + ct * y), pos[1] + ct * al - st * y, pos[2] + sz * lat + fz * (st * al + ct * y)]; }
+    mb.obox(P, 0.10, L - 0.12, -W / 2, W / 2, 0, 0.11, col);
+    mb.obox(P, 0, 0.10, -W * 0.36, W * 0.36, 0.01, 0.10, col); mb.obox(P, L - 0.12, L, -W * 0.30, W * 0.30, 0.01, 0.10, col);
+    mb.obox(P, 0.30, L * 0.62, -W * 0.20, W * 0.20, 0.11, 0.118, [0.16, 0.17, 0.19]);
+  }
+  // ruban posé sur le sol le long d'une suite de points (chemins)
+  function buildRuban(mb, pl, pts, demi, col) {
+    var i, k, a, b, L, n, prev = null;
+    for (i = 0; i < pts.length - 1; i++) {
+      a = pts[i]; b = pts[i + 1]; L = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])); n = Math.max(1, Math.round(L / 1.1));
+      var ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, px = -uz * demi, pz = ux * demi;
+      for (k = (i === 0 ? 0 : 1); k <= n; k++) {
+        var x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n;
+        var g = [x + px, pl.gy(x + px, z + pz) + 0.05, z + pz], d = [x - px, pl.gy(x - px, z - pz) + 0.05, z - pz];
+        if (prev) mb.quad(prev[0], prev[1], d, g, col);
+        prev = [g, d];
+      }
+    }
+  }
+  function buildVillage(mb, pl, wdir) {
+    var H = pl.hangar.rep, E = pl.ecole.rep, C = pl.club.rep, k, wa = wdir + Math.PI;
+    function auSol(p, dy) { return [p[0], pl.gy(p[0], p[2]) + (dy || 0), p[2]]; }
+    pl.chemins.forEach(function (c) { buildRuban(mb, pl, c.pts, c.demi, CHEMIN); });
+    pl.maisons.forEach(function (m, i) { buildHouse(mb, m.rep.P, m.w, m.d, m.h, { wall: m.mur, roof: m.toit, volets: i % 3 === 0 ? [0.20, 0.36, 0.52] : (i % 3 === 1 ? [0.30, 0.48, 0.34] : null) }); });
+    // Le Hangar d'Odile : hangar à bateaux rouge, pignon et grande porte vers la mer, parvis dallé
+    buildHouse(mb, H.P, 12.0, 10.0, 4.2, { gable: true, wall: [0.66, 0.20, 0.16], roof: [0.24, 0.26, 0.30], win: 3, door: 1, doorW: 2.3, doorH: 3.3, doorCol: [0.07, 0.08, 0.10], sign: [0.97, 0.84, 0.30], signY: 4.35 });
+    var q = pl.quai, yq = q.y - H.g;
+    mb.obox(H.P, q.boite.a0, q.boite.a1, q.boite.l0, q.boite.l1, -3.2, yq, DALLE);
+    mb.obox(H.P, q.boite.a0 - 0.25, q.boite.a1 + 0.25, q.boite.l0 - 0.25, q.boite.l0 + 0.05, -3.2, yq + 0.02, PIERRE);     // bordure côté mer
+    var cols = [[0.96, 0.96, 0.94], [0.98, 0.55, 0.12], [0.20, 0.66, 0.80], [0.94, 0.86, 0.30], [0.86, 0.26, 0.24]];
+    for (k = 0; k < 5; k++) buildBoardProp(mb, H.P(-5.6 + k * 0.55 + (k > 2 ? 9.3 : 0), -0.42, yq), H.face + Math.PI, 1.45 + 0.12 * (k % 3), 0.56 + 0.04 * (k % 2), cols[k], 0.20);
+    buildWingProp(mb, H.P(-5.4, -3.2, yq), wa, 3.3, [0.10, 0.62, 0.66], [0.97, 0.62, 0.12]);
+    buildWingProp(mb, H.P(6.6, -3.4, yq), wa, 3.0, [0.90, 0.25, 0.30], [0.97, 0.94, 0.90]);
+    buildWingProp(mb, auSol(H.P(-10.4, 2.4, 0), 0.02), wa, 2.7, [0.96, 0.82, 0.16], [0.16, 0.30, 0.52]);
+    [[-7.0, -1.2, 0.9], [-7.1, -2.2, 0.7], [7.4, -0.9, 0.8]].forEach(function (c) { mb.obox(H.P, c[0] - 0.45, c[0] + 0.45, c[1] - 0.45, c[1] + 0.45, yq, yq + c[2], [0.55, 0.42, 0.26]); });   // caisses
+    // école de wing de Nour : cabane turquoise, wings et planches sur l'herbe
+    buildHouse(mb, E.P, 5.0, 4.0, 2.6, { wall: [0.22, 0.68, 0.72], roof: [0.95, 0.94, 0.90], win: 2, door: 0, chimney: false, rh: 1.0 });
+    buildWingProp(mb, auSol(E.P(4.6, -1.2, 0), 0.02), wa, 3.4, [0.97, 0.94, 0.90], [0.10, 0.62, 0.66]);
+    buildWingProp(mb, auSol(E.P(-4.6, -1.6, 0), 0.02), wa, 3.4, [0.97, 0.94, 0.90], [0.98, 0.55, 0.12]);
+    for (k = 0; k < 3; k++) buildBoardProp(mb, E.P(1.3 + k * 0.6, -0.42, 0), E.face + Math.PI, 1.75, 0.70, [0.96, 0.96, 0.94], 0.20);
+    // club nautique de Gaspard : maison blanche à volets bleus, mât de pavillon et pavois
+    buildHouse(mb, C.P, 8.5, 6.0, 3.2, { wall: [0.96, 0.96, 0.94], roof: [0.16, 0.30, 0.52], trim: [0.16, 0.30, 0.52], win: 4, door: 1, volets: [0.16, 0.30, 0.52] });
+    var fp = auSol(pl.mat, 0), ft = [fp[0], fp[1] + 9.0, fp[2]], fe = auSol(C.P(-4.5, -4.2, 0), 0.3);
+    var fl = [[0.90, 0.20, 0.18], [0.97, 0.90, 0.20], [0.16, 0.36, 0.70], [0.96, 0.96, 0.94], [0.15, 0.62, 0.36]];
+    mb.tube([fp[0], fp[1] - 1, fp[2]], ft, 0.07, 0.045, [0.95, 0.95, 0.93], 6);
+    for (k = 1; k < 12; k++) {
+      var q0 = lerp3(ft, fe, k / 12.5), q1 = lerp3(ft, fe, (k + 0.55) / 12.5);
+      mb.tri(q0, q1, [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2 - 0.55, (q0[2] + q1[2]) / 2], fl[k % 5]);
+    }
+    var dwx = Math.cos(wa), dwz = Math.sin(wa);                                      // pavillon du club dans le lit du vent
+    mb.quad([ft[0], ft[1] - 0.15, ft[2]], [ft[0] - dwx * 1.5, ft[1] - 0.25, ft[2] - dwz * 1.5], [ft[0] - dwx * 1.5, ft[1] - 1.05, ft[2] - dwz * 1.5], [ft[0], ft[1] - 1.05, ft[2]], [0.16, 0.30, 0.52]);
+    // la jetée se prolonge jusqu'à la terre
+    if (pl.jetee) {
+      var J = pl.jetee.rep, t, bois = [0.50, 0.40, 0.28], bois2 = [0.36, 0.29, 0.21], W = pl.jetee.demi;
+      for (t = pl.jetee.terre; t < -0.01; t += 1.0) {
+        var t1 = Math.min(0, t + 0.96), c = Math.round(t) % 2 ? bois : bois2;
+        mb.quad(J.P(t, -W, 1.75), J.P(t, W, 1.75), J.P(t1, W, 1.75), J.P(t1, -W, 1.75), c);
+      }
+      mb.quad(J.P(pl.jetee.terre, -W, 1.0), J.P(0, -W, 1.0), J.P(0, -W, 1.75), J.P(pl.jetee.terre, -W, 1.75), bois2);
+      mb.quad(J.P(pl.jetee.terre, W, 1.0), J.P(pl.jetee.terre, W, 1.75), J.P(0, W, 1.75), J.P(0, W, 1.0), bois2);
+    }
+    // cale de mise à l'eau
+    var cl = pl.cale, cr = cl.boite.rep, L = cl.boite.a1, d2 = cl.demi;
+    function cP(al, lat, dy) { var p = cr.P(al, lat, 0); return [p[0], cl.y0 + (cl.y1 - cl.y0) * al / L + (dy || 0), p[2]]; }
+    mb.quad(cP(0, -d2), cP(0, d2), cP(L, d2), cP(L, -d2), BETON);
+    mb.quad(cP(0, -d2), cP(L, -d2), cP(L, -d2, -1.2), cP(0, -d2, -1.6), PIERRE); mb.quad(cP(0, d2), cP(0, d2, -1.6), cP(L, d2, -1.2), cP(L, d2), PIERRE);
+    for (k = 1; k < 9; k++) mb.quad(cP(L * k / 9, -d2, 0.012), cP(L * k / 9, d2, 0.012), cP(L * k / 9 + 0.10, d2, 0.012), cP(L * k / 9 + 0.10, -d2, 0.012), [0.60, 0.60, 0.58]);
+  }
+  // ------------------------------------------------------------------
+  // Marques des défis : bouées gonflables, cible et lignes posées sur l'eau
+  // ------------------------------------------------------------------
+  var MARKCOL = { orange: [0.98, 0.42, 0.06], jaune: [0.99, 0.86, 0.10], rouge: [0.90, 0.14, 0.12], vert: [0.15, 0.70, 0.35], blanc: [0.96, 0.96, 0.94], bleu: [0.14, 0.42, 0.86] };
+  function buildMark(mb, o, wdir) {
+    var c = MARKCOL[o.col] || MARKCOL.orange, r = o.r || 0.8, h = o.h || 2.2, w = [0.97, 0.97, 0.95], i;
+    if (o.forme === 'pyramide') {
+      var b3 = [], ap = [0, h * 1.25, 0];
+      for (i = 0; i < 3; i++) b3.push([r * 1.7 * Math.cos(i * 2.094 + 0.5), -0.5, r * 1.7 * Math.sin(i * 2.094 + 0.5)]);
+      for (i = 0; i < 3; i++) {
+        var p0 = b3[i], p1 = b3[(i + 1) % 3], m0 = lerp3(p0, ap, 0.45), m1 = lerp3(p1, ap, 0.45), n0 = lerp3(p0, ap, 0.62), n1 = lerp3(p1, ap, 0.62);
+        mb.quad(p0, p1, m1, m0, c); mb.quad(m0, m1, n1, n0, w); mb.tri(n0, n1, ap, c);
+      }
+    } else {
+      mb.tube([0, -0.7, 0], [0, h * 0.42, 0], r, r, c, 14); mb.tube([0, h * 0.42, 0], [0, h * 0.62, 0], r, r, w, 14);
+      mb.tube([0, h * 0.62, 0], [0, h, 0], r, r * 0.9, c, 14); mb.tube([0, h, 0], [0, h + r * 0.45, 0], r * 0.9, r * 0.35, c, 14); mb.disc([0, h + r * 0.45, 0], r * 0.35, c, 10);
+    }
+    if (o.fanion) {
+      var top = o.forme === 'pyramide' ? h * 1.25 : h + r * 0.45, fh = o.mat || 1.8, dx = -Math.sin(wdir), dz = Math.cos(wdir), fc = MARKCOL[o.fanion] || MARKCOL.rouge;
+      mb.tube([0, top - 0.1, 0], [0, top + fh, 0], 0.035, 0.028, [0.14, 0.14, 0.15], 5);
+      mb.tri([0, top + fh, 0], [dx * 0.95, top + fh - 0.28, dz * 0.95], [0, top + fh - 0.56, 0], fc);
+    }
+  }
+  function decalRing(dm, c, r0, r1, col, a, sides) {
+    for (var i = 0; i < sides; i++) {
+      var t0 = i / sides * 2 * Math.PI, t1 = (i + 1) / sides * 2 * Math.PI;
+      dm.quad([[c[0] + r0 * Math.cos(t0), c[1] + r0 * Math.sin(t0)], 0, col, a], [[c[0] + r1 * Math.cos(t0), c[1] + r1 * Math.sin(t0)], 0, col, a],
+              [[c[0] + r1 * Math.cos(t1), c[1] + r1 * Math.sin(t1)], 0, col, a], [[c[0] + r0 * Math.cos(t1), c[1] + r0 * Math.sin(t1)], 0, col, a]);
+    }
+  }
+  function decalBand(dm, a, b, wd, col, al) {
+    var dx = b[0] - a[0], dz = b[1] - a[1], l = Math.sqrt(dx * dx + dz * dz), px = -dz / l * wd, pz = dx / l * wd;
+    dm.quad([[a[0] + px, a[1] + pz], 0, col, al], [[a[0] - px, a[1] - pz], 0, col, al], [[b[0] - px, b[1] - pz], 0, col, al], [[b[0] + px, b[1] + pz], 0, col, al]);
   }
 
   // ---------------- texture procédurale ----------------
@@ -634,6 +840,10 @@
     mb.tube([0, 0.95, 0], [0, 2.1, 0], 0.025, 0.025, [0.25, 0.25, 0.25], 6);
     this.mBuoy = this.mesh(mb);
     mb = new MeshBuilder(); mb.quad([0, 0, 0], [0.75, -0.08, 0], [0.75, 0.30, 0], [0, 0.38, 0], [1, 1, 1]); this.mFlag = this.mesh(mb);
+    // les gens du port (un maillage par personnage, posé et tourné au dessin)
+    this.mPnj = {};
+    for (var nm in GENS) { mb = new MeshBuilder(); buildPerson(mb, GENS[nm]); this.mPnj[nm] = this.mesh(mb); }
+    this.marks = []; this.markDecals = [];
   };
 
   // ---------------- plan d'eau : couleurs, côte lointaine, repères ----------------
@@ -688,14 +898,16 @@
     // repères : un maillage par repère, en coordonnées locales
     for (i = 0; i < this.decor.length; i++) this.free(this.decor[i].m);
     for (i = 0; i < this.shore.length; i++) this.free(this.shore[i].m);
-    this.decor = []; this.shore = [];
+    this.decor = []; this.shore = []; this.village = null;
+    var wdirP = ((def && def.windDir) || 0) * DEG;
     function push(m, x, z, bob) { if (m.n) self.decor.push({ m: self.mesh(m), x: x, z: z, bob: !!bob }); }
     function pushShore(m, x, z) { if (m.n) self.shore.push({ m: self.mesh(m), x: x, z: z }); }
     var marks = (def && def.marks) || [];
     marks.forEach(function (mk, idx) {
       var b = new MeshBuilder(), dm = new DecalBuilder(), sd2 = mk.seed || (idx * 1.37 + 0.6), j, a, r, px, pz;
       if (mk.t === 'island') {
-        buildIsland(b, mk.r, mk.h, sd2, mk.kind || 'green');
+        var mkN = mk.seed ? mk : { r: mk.r, h: mk.h, seed: sd2, kind: mk.kind || 'green' };
+        buildIsland(b, mkN);
         for (j = 0; j < (mk.palms || 0); j++) {
           a = hash(sd2 * 11 + j * 3.7) * 6.283; r = mk.r * (0.12 + 0.48 * hash(sd2 * 5 + j * 1.9));
           px = r * Math.cos(a); pz = r * Math.sin(a);
@@ -703,6 +915,10 @@
         }
         if (mk.lighthouse) buildLighthouse(b, islandH(mk.r, mk.h, sd2, mk.kind || 'green', 0, 0) - 0.4, mk.lighthouse);
         if (mk.tower) buildTower(b, islandH(mk.r, mk.h, sd2, mk.kind || 'green', 0, 0) - 0.4, mk.tower);
+        if (mk.village) {
+          self.village = V.plan(mk, marks.filter(function (q) { return q.t === 'pier'; })[0]);
+          buildVillage(b, self.village, Math.atan2(Math.cos(wdirP), -Math.sin(wdirP)));
+        }
         push(b, mk.x, mk.z);
         buildShore(dm, mk.r, sd2, mk.kind || 'green'); pushShore(dm, mk.x, mk.z);
       } else if (mk.t === 'pier') {
@@ -865,6 +1081,7 @@
 
   // ---------------- dessin d'un maillage ----------------
   FoilRenderer.prototype.drawMesh = function (m, model, tint, mat) {
+    if (this.skipDyn) return;
     var gl = this.gl, u = this.pMesh.u;
     gl.uniform3fv(u.uMat, mat || this.curMat);
     gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
@@ -928,6 +1145,59 @@
   }
 
   // ---------------- image ----------------
+  // Marques d'un défi : [{ t: 'bouee', x, z, col, forme, fanion, r, h, mat }, { t: 'cible', x, z, r },
+  //   { t: 'bande', x, z, x2, z2, w, col, a }, { t: 'pointilles', x, z, x2, z2, w, pas, col, a }] ; liste vide pour les retirer
+  FoilRenderer.prototype.setMarks = function (list, windDir) {
+    var i, self = this;
+    for (i = 0; i < this.marks.length; i++) this.free(this.marks[i].m);
+    for (i = 0; i < this.markDecals.length; i++) this.free(this.markDecals[i].m);
+    this.marks = []; this.markDecals = [];
+    (list || []).forEach(function (mk) {
+      var b = new MeshBuilder(), dm = new DecalBuilder(), col = mk.col && mk.col.length ? mk.col : [0.97, 0.97, 0.95];
+      if (mk.t === 'bouee') buildMark(b, mk, windDir || 0);
+      else if (mk.t === 'cible') {
+        decalRing(dm, [0, 0], mk.r * 0.92, mk.r, [0.96, 0.96, 0.94], 0.70, 48); decalRing(dm, [0, 0], mk.r * 0.555, mk.r * 0.60, [0.96, 0.96, 0.94], 0.62, 40);
+        decalRing(dm, [0, 0], mk.r * 0.21, mk.r * 0.25, [0.95, 0.25, 0.20], 0.80, 32); dm.fan([0, 0], mk.r * 0.035, mk.r * 0.05, 0, [0.99, 0.86, 0.10], 0.9, 16);
+      } else if (mk.t === 'bande') decalBand(dm, [0, 0], [mk.x2 - mk.x, mk.z2 - mk.z], mk.w || 0.3, col, mk.a || 0.6);
+      else if (mk.t === 'pointilles') {
+        var dx = mk.x2 - mk.x, dz = mk.z2 - mk.z, L = Math.sqrt(dx * dx + dz * dz), pas = mk.pas || 8, t;
+        for (t = 0; t < L; t += pas) decalBand(dm, [dx * t / L, dz * t / L], [dx * Math.min(L, t + pas * 0.5) / L, dz * Math.min(L, t + pas * 0.5) / L], mk.w || 0.25, col, mk.a || 0.6);
+      }
+      if (b.n) self.marks.push({ m: self.mesh(b), x: mk.x, z: mk.z });
+      if (dm.n) self.markDecals.push({ m: self.mesh(dm), x: mk.x, z: mk.z });
+    });
+  };
+  // Position à l'écran (pixels CSS) d'un point du monde ; w < 0 : derrière la caméra
+  FoilRenderer.prototype.project = function (p) {
+    var m = this.vp, o = this.lastOrigin || [0, 0, 0], x = p[0] - o[0], y = p[1], z = p[2] - o[2];
+    var cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+    return { x: (cx / cw * 0.5 + 0.5) * this.canvas.clientWidth, y: (0.5 - cy / cw * 0.5) * this.canvas.clientHeight, w: cw };
+  };
+  // Le joueur à pied : même silhouette que le rider, animée par le cycle de marche (w.phase) et la vitesse (w.v)
+  FoilRenderer.prototype.drawWalker = function (w, origin) {
+    var p = [w.x - origin[0], w.y, w.z - origin[2]], f = [Math.sin(w.cap), 0, -Math.cos(w.cap)], r = [Math.cos(w.cap), 0, Math.sin(w.cap)];
+    var amp = clamp((w.v || 0) / 3.2, 0, 1), s = Math.sin(w.phase || 0), c = Math.cos(w.phase || 0), self = this;
+    var skin = [0.86, 0.66, 0.52, 1], suit = [0.09, 0.11, 0.16, 1], vest = [0.90, 0.25, 0.12, 1], helm = [0.95, 0.85, 0.15, 1], shoe = [0.05, 0.05, 0.06, 1];
+    function W(fx, sx, y) { return [p[0] + f[0] * fx + r[0] * sx, p[1] + y, p[2] + f[2] * fx + r[2] * sx]; }
+    var bob = 0.035 * amp * Math.abs(c), lean = 0.10 * amp, hips = W(-0.02 * amp, 0, 0.93 - 0.02 * amp + bob), tors = nrm([f[0] * lean, 1, f[2] * lean]);
+    this.curMat = MAT.suit;
+    [-1, 1].forEach(function (sg) {
+      var sw = sg * s * amp, lift = Math.max(0, sg * c) * 0.16 * amp;
+      var hip = W(-0.02 * amp, sg * 0.10, 0.90 + bob), foot = W(0.40 * sw, sg * 0.11, 0.07 + lift), knee = ik2(hip, foot, 0.45, 0.45, f);
+      self.limb(hip, knee, 0.085, suit); self.limb(knee, foot, 0.065, suit); self.ball(knee, 0.075, suit);
+      self.drawMesh(self.mBox, basis(self.m, scl(f, 0.26), [0, 0.07, 0], scl(r, 0.10), add(foot, scl(f, 0.05))), shoe);
+      var sh = add(mad(hips, tors, 0.47), scl(r, sg * 0.20)), hand = add(add(sh, scl(r, sg * 0.04)), add(scl(f, -0.30 * sw), [0, -0.52 + 0.06 * Math.abs(sw), 0]));
+      var el = ik2(sh, hand, 0.30, 0.29, scl(f, -1));
+      self.limb(sh, el, 0.055, suit); self.limb(el, hand, 0.045, suit); self.ball(hand, 0.05, skin); self.ball(sh, 0.07, vest);
+    });
+    this.drawMesh(this.mSph, basis(this.m, scl(f, 0.20), scl(tors, 0.33), scl(r, 0.135), mad(hips, tors, 0.27)), vest);
+    this.ball(hips, 0.135, suit);
+    this.limb(mad(hips, tors, 0.56), mad(hips, tors, 0.72), 0.055, skin); this.ball(mad(hips, tors, 0.72), 0.115, helm, MAT.helm);
+    this.curMat = MAT.def;
+  };
+  // view : { dt, snap } en navigation. À pied : view.cam = { eye, tgt, fov } (repère du jeu), view.pied = { x, y, z, cap, phase, v },
+  // view.materiel = { x, y, z, cap, wing: [x, y, z] } (le matériel du joueur posé à terre). view.pnj = { nom: { x, y, z, cap } },
+  // view.noGrid : sans les bouées de repère ; view.centre = [x, z] : centre du rendu quand le joueur est à pied.
   FoilRenderer.prototype.draw = function (sim, view) {
     var gl = this.gl, tel = sim.tel, geo = sim.geo, dt = view.dt || 0.016, i;
     this.resize();
@@ -941,7 +1211,8 @@
     var psi = tel.heading, phi = tel.roll;
     var sps = Math.sin(psi), cps = Math.cos(psi), sph = Math.sin(phi), cph = Math.cos(phi);
     var NF = [sps, 0, -cps], NU = [cps * sph, cph, sps * sph], NR = [cps * cph, -sph, sps * cph];   // repère sans tangage
-    var Ow = tel.O, origin = [Math.round(Ow[0]), 0, Math.round(Ow[2])];
+    // l'eau détaillée et le décor proche suivent le rider ; à pied, ils suivent le joueur (view.centre = [x, z])
+    var Ow = view.centre ? [view.centre[0], tel.O[1], view.centre[1]] : tel.O, origin = [Math.round(Ow[0]), 0, Math.round(Ow[2])];
     var O = [Ow[0] - origin[0], Ow[1], Ow[2] - origin[2]];
     var seaY = tel.eta || 0;                               // niveau de l'eau au droit de la planche
     function bp(x, y, z) { return [O[0] + F[0] * x + U[0] * y + Rt[0] * z, O[1] + F[1] * x + U[1] * y + Rt[1] * z, O[2] + F[2] * x + U[2] * y + Rt[2] * z]; }
@@ -972,7 +1243,8 @@
     // la caméra est mémorisée relativement à l'origine de rendu : recalage quand l'origine change
     var sh = this.lastOrigin ? [this.lastOrigin[0] - origin[0], 0, this.lastOrigin[2] - origin[2]] : [0, 0, 0];
     this.camPos = add(this.camPos, sh); this.camTgt = add(this.camTgt, sh);
-    if (view.snap || len(sub(eyeT, this.camPos)) > 40) { this.camPos = eyeT; this.camTgt = tgtT; }
+    if (view.cam) { eyeT = [view.cam.eye[0] - origin[0], view.cam.eye[1], view.cam.eye[2] - origin[2]]; tgtT = [view.cam.tgt[0] - origin[0], view.cam.tgt[1], view.cam.tgt[2] - origin[2]]; }
+    if (view.snap || view.cam || len(sub(eyeT, this.camPos)) > 40) { this.camPos = eyeT; this.camTgt = tgtT; }
     else {
       var kc = 1 - Math.exp(-dt / 0.14), kt = 1 - Math.exp(-dt / 0.07);
       this.camPos = add(this.camPos, scl(sub(eyeT, this.camPos), kc));
@@ -981,7 +1253,7 @@
     this.lastOrigin = origin;
     var camSea = sea(this.camPos);
     if (this.camPos[1] < camSea + 0.35) this.camPos[1] = camSea + 0.35;      // jamais sous une vague
-    var fov = 55 * DEG;
+    var fov = (view.cam && view.cam.fov ? view.cam.fov : 55) * DEG;
     if (this.aspect > 2.1) fov = 2 * Math.atan(Math.tan(55 * DEG / 2) * 2.1 / this.aspect) * 1.12;
     perspective(this.proj, fov, this.aspect, 0.25, 14000);
     lookAt(this.view, this.camPos, this.camTgt, [0, 1, 0]);
@@ -1028,13 +1300,19 @@
       this.drawMesh(dc.m, basis(this.m, ID[0], ID[1], ID[2], [dc.x - origin[0], dyb, dc.z - origin[2]]));
     }
 
+    // marques du défi en cours
+    for (i = 0; i < this.marks.length; i++) {
+      var mq = this.marks[i], dym = sim.eta(mq.x, mq.z) + 0.03 * Math.sin(sim.t * 1.3 + mq.x);
+      gl.uniform1f(um.uWaterY, dym);
+      this.drawMesh(mq.m, basis(this.m, ID[0], ID[1], ID[2], [mq.x - origin[0], dym, mq.z - origin[2]]), null, MAT.gloss);
+    }
     // bouées : champ périodique de repères, drapeau dans le lit du vent
     var G = 140, gx = Math.round(Ow[0] / G), gz = Math.round(Ow[2] / G), bx, bz, ob = sim.obstacles || [], k;
     for (bx = gx - 3; bx <= gx + 3; bx++) for (bz = gz - 3; bz <= gz + 3; bz++) {
       var hsh = Math.abs(Math.sin(bx * 127.1 + bz * 311.7) * 43758.5453) % 1;
       var wxp = bx * G + (hsh - 0.5) * 50, wzp = bz * G + ((hsh * 7.3) % 1 - 0.5) * 50, hidden = false;
       for (k = 0; k < ob.length; k++) { var ox = wxp - ob[k].x, oz = wzp - ob[k].z, orr = (ob[k].rm || ob[k].r) + 6; if (ox * ox + oz * oz < orr * orr) { hidden = true; break; } }
-      if (hidden) continue;                                // pas de bouée sur une île
+      if (hidden || view.noGrid) continue;                 // pas de bouée sur une île, ni pendant un défi
       var bob = sim.eta(wxp, wzp) + 0.04 * Math.sin(sim.t * 1.3 + hsh * 20);
       var pos = [wxp - origin[0], bob, wzp - origin[2]];
       var colB = hsh < 0.33 ? [0.98, 0.45, 0.08, 1] : (hsh < 0.66 ? [0.98, 0.85, 0.10, 1] : [0.92, 0.15, 0.15, 1]);
@@ -1045,7 +1323,8 @@
       this.drawMesh(this.mFlag, basis(this.m, fd, [0, 1, 0], cross(fd, [0, 1, 0]), add(pos, [0, 1.70, 0])), [0.95, 0.2, 0.2, 1]);
     }
 
-    // planche + foil
+    // planche + foil (pas dessinés quand le joueur est à pied)
+    this.skipDyn = !!view.pied;
     gl.uniform1f(um.uWaterY, seaY);
     var MB = basis(new Float32Array(16), F, U, Rt, O);
     this.drawMesh(this.mBoard, MB, null, MAT.board);
@@ -1137,7 +1416,23 @@
       upperBody(hips, tors, false);
     }
     this.drawMesh(this.mWing, basis(this.m, Xw, Yw, Zw, wingC), null, MAT.wing);
-    this.curMat = MAT.def;
+    this.curMat = MAT.def; this.skipDyn = false;
+    // ----- à terre : les gens du port, le joueur à pied, son matériel posé en haut de la cale
+    gl.uniform1f(um.uWaterY, -50);
+    if (view.pnj) for (var nq in view.pnj) {
+      var pq = view.pnj[nq]; if (!this.mPnj[nq]) continue;
+      this.drawMesh(this.mPnj[nq], basis(this.m, [Math.sin(pq.cap), 0, -Math.cos(pq.cap)], [0, 1, 0], [Math.cos(pq.cap), 0, Math.sin(pq.cap)], [pq.x - origin[0], pq.y, pq.z - origin[2]]));
+    }
+    if (view.materiel) {
+      var mt = view.materiel, fm = [Math.sin(mt.cap), 0, -Math.cos(mt.cap)], dn = [0, -1, 0];
+      var MP = basis(new Float32Array(16), fm, dn, cross(fm, dn), [mt.x - origin[0], mt.y + 0.02, mt.z - origin[2]]);
+      this.drawMesh(this.mBoard, MP, null, MAT.board); this.drawMesh(this.mFoil, MP, null, MAT.carbon);
+      if (mt.wing) {
+        var xw2 = [-wind2[0], 0, -wind2[1]];
+        this.drawMesh(this.mWing, basis(this.m, xw2, dn, cross(xw2, dn), [mt.wing[0] - origin[0], mt.wing[1] + (mt.wingH || 0.55), mt.wing[2] - origin[2]]), null, MAT.wing);
+      }
+    }
+    if (view.pied) this.drawWalker(view.pied, origin);
 
     // ----- sillage : un point tous les 30 cm, là où la planche (trace large) ou le mât (trait fin) coupe la surface
     var wkp = this.wake, now = sim.t, spd = tel.speed || 0, em = null, lastW = wkp.length ? wkp[wkp.length - 1] : null;
@@ -1203,6 +1498,13 @@
     for (i = 0; i < this.shore.length; i++) {
       sh2 = this.shore[i];
       if ((sh2.x - Ow[0]) * (sh2.x - Ow[0]) + (sh2.z - Ow[2]) * (sh2.z - Ow[2]) > 3600 * 3600) continue;
+      gl.uniform2f(ud.uOff, sh2.x - origin[0], sh2.z - origin[2]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, sh2.m.b);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, sh2.m.n);
+    }
+    for (i = 0; i < this.markDecals.length; i++) {
+      sh2 = this.markDecals[i];
       gl.uniform2f(ud.uOff, sh2.x - origin[0], sh2.z - origin[2]);
       gl.bindBuffer(gl.ARRAY_BUFFER, sh2.m.b);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);

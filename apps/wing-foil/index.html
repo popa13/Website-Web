@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wing Foil Simulation</title>
-<meta name="description" content="Simulateur de wing foil dans le navigateur : physique du foil, de la planche et de la wing, départ à genoux, houle, plans d'eau. Clavier ou manette.">
+<meta name="description" content="Simulateur de wing foil dans le navigateur : physique du foil, de la planche et de la wing, départ à genoux, houle, plans d'eau, et un mode histoire avec ses défis. Clavier ou manette.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
+<div id="histoire" hidden></div>
 
 <div id="menu" class="overlay">
   <div class="card">
     <header>
       <div>
         <h1 id="menuTitle">Wing Foil Simulation</h1>
-        <p class="sub" id="menuSub">Version 3.1</p>
+        <p class="sub" id="menuSub">Version 4.0</p>
       </div>
       <div class="headBtns">
         <button id="btnFull" class="ghost" type="button">Plein écran</button>
@@ -192,6 +193,7 @@
       <div class="row actions" data-row>
         <button id="btnPlay" class="nav primary" type="button">Naviguer</button>
         <button id="btnRestart" class="nav ghost" type="button" hidden>Repartir du début</button>
+        <button id="btnStory" class="nav story" type="button" title="Une saison à Anse-au-Vent : le hameau à pied, la boutique d'Odile, les défis de la baie">Mode histoire</button>
       </div>
       <p class="pad" id="padInfo">Manette : appuie sur un bouton pour qu'elle soit détectée.</p>
     </footer>
@@ -202,8 +204,12 @@
 
 <script src="js/physics.js"></script>
 <script src="js/input.js"></script>
+<script src="js/spots.js"></script>
+<script src="js/village.js"></script>
+<script src="js/histoire.js"></script>
 <script src="js/render.js"></script>
 <script src="js/hud.js"></script>
+<script src="js/recit.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

@@ -10,6 +10,8 @@
  *   wingLat -1..1 (+ = wing vers la droite de l'écran)
  *   flip, feet, action : niveaux (bouton tenu) ; pressed.xxx : fronts montants
  *   action = remonter sur la planche / se lever / se remettre à genoux (Entrée, bouton A)
+ * Pour les écrans de l'histoire (js/recit.js) : pressed.tabPrev / tabNext (Q / E, LB / RB) changent d'onglet,
+ *   pressed.stickUp / stickDown / stickLeft / stickRight : le stick gauche utilisé comme une croix.
  */
 (function (root) {
   'use strict';
@@ -36,6 +38,7 @@
     this.gpName = '';
     this.gpMapping = '';
     this.gpPrev = [];
+    this.stickPrev = [0, 0];            // stick gauche lu comme une croix : dernier cran (x, y)
     this.gpDenied = false;              // manette refusée au jeu (cadre sans autorisation)
     this.trigInit = {};                 // manettes non standard : axes de gâchette pas encore initialisés
     this.kb = { lean: 0, leanTrim: 0, roll: 0, rollTrim: 0, sheetBase: 0, pump: 0, crouch: 0, fa: 0, lat: 0 };
@@ -125,6 +128,7 @@
     if (e.ArrowUp) pr.menuUp = true; if (e.ArrowDown) pr.menuDown = true;
     if (e.ArrowLeft) pr.menuLeft = true; if (e.ArrowRight) pr.menuRight = true;
     if (e.KeyV) pr.windUp = true;
+    if (e.KeyQ) pr.tabPrev = true; if (e.KeyE) pr.tabNext = true;
     this.keyEdges = {};
 
     // ----- clavier → commandes analogiques lissées
@@ -171,11 +175,18 @@
       if (pr.gp_a) { pr.accept = true; pr.action = true; }
       if (pr.gp_start) pr.pause = true;
       if (pr.gp_rb || pr.gp_back) pr.camera = true;
-      if (pr.gp_lb) pr.help = true;
+      if (pr.gp_lb) { pr.help = true; pr.tabPrev = true; }
+      if (pr.gp_rb) pr.tabNext = true;
       if (pr.gp_up) { pr.menuUp = true; pr.windUp = true; }
       if (pr.gp_down) { pr.menuDown = true; pr.windDown = true; }
       if (pr.gp_left) pr.menuLeft = true;
       if (pr.gp_right) pr.menuRight = true;
+      // stick gauche comme une croix : un front quand il dépasse 60 % de sa course, réarmé sous 35 %
+      var sp = this.stickPrev, cx = Math.abs(pad.lx) > 0.6 ? (pad.lx > 0 ? 1 : -1) : (Math.abs(pad.lx) < 0.35 ? 0 : sp[0]),
+          cy = Math.abs(pad.ly) > 0.6 ? (pad.ly > 0 ? 1 : -1) : (Math.abs(pad.ly) < 0.35 ? 0 : sp[1]);
+      if (cx !== sp[0] && cx) pr[cx > 0 ? 'stickRight' : 'stickLeft'] = true;
+      if (cy !== sp[1] && cy) pr[cy > 0 ? 'stickDown' : 'stickUp'] = true;
+      this.stickPrev = [cx, cy];
       var active = Math.abs(g.lean) > 0.05 || Math.abs(g.roll) > 0.05 || g.sheet > 0.05 || g.crouch > 0.05 ||
                    Math.abs(g.wingFA) > 0.05 || Math.abs(g.wingLat) > 0.05;
       for (name in bt) if (bt[name]) active = true;
