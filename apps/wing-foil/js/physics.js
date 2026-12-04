@@ -226,18 +226,20 @@
     // rollTrimK : le rider tient son cap tout seul (manche de carre = taux de virage) ; 0 : c'est la carre du joueur qui tient le cap
     // heelAuto  : part de la contre-gîte d'équilibre que le rider prend tout seul face à la traction latérale de la wing.
     //             Le reste est à la charge du joueur : sans carre au vent, la planche abat, d'autant plus vite que la wing tire.
+    // eqK       : part de l'assiette d'équilibre que le rider tient de lui-même (voir « assiette d'équilibre » dans step)
+    // eqTau     : temps qu'il met à sentir un changement de charge (la wing porte plus ou moins, la planche gîte) et à s'y régler
     // reflexTau : temps de réaction des appuis ; leanTau : temps de réaction du corps face à la wing
     // swimMin   : après une chute, temps pour rejoindre la planche et récupérer la wing ; mountDur : durée de la remontée
     if (level === 'assiste' || level === 'debutant') {
-      return { level: 'assiste', trimK: 0.22, heightK: 0.12, hTarget: 0.55, rollTrimK: 1.2, heelAuto: 1,
+      return { level: 'assiste', trimK: 0.22, heightK: 0.12, hTarget: 0.55, rollTrimK: 1.2, heelAuto: 1, eqK: 1, eqTau: 0.3,
                reflexTau: 0.05, leanTau: 0.10, autoFlip: true, autoFeet: true, liftoffTrim: true, swimMin: 1.5, mountDur: 2.2 };
     }
     if (level === 'expert') {
-      return { level: 'expert', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0, heelAuto: 0.2,
+      return { level: 'expert', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0, heelAuto: 0.2, eqK: 1, eqTau: 1.5,
                reflexTau: 0.14, leanTau: 0.35, autoFlip: false, autoFeet: false, liftoffTrim: false, swimMin: 3.5, mountDur: 3.8 };
     }
     // « réaliste » : la hauteur de vol se pilote au pied avant / pied arrière, comme en vrai
-    return { level: 'realiste', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0, heelAuto: 0.4,
+    return { level: 'realiste', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0, heelAuto: 0.4, eqK: 1, eqTau: 0.5,
              reflexTau: 0.08, leanTau: 0.20, autoFlip: false, autoFeet: false, liftoffTrim: false, swimMin: 2.5, mountDur: 3.2 };
   }
 
@@ -422,7 +424,40 @@
     if (adv) { geo.ventN = 0.14; geo.ventSig = 0.30; geo.ventTau = 0.5; geo.ventRip = 0.01; }
     // repères utiles : vitesse de décrochage du foil (portance = poids)
     geo.vStall = Math.sqrt(2 * geo.M * G / (RHO_W * W.S * W.clmax));
+    // assiette de vol à plat (voir eqPitch) : la courbe de portance du foil complet (eqA, eqB) est mesurée au banc à la
+    // première utilisation (FoilSim.eqCurve) ; eqX : part de l'incidence « gîte × dérive » que voit l'ensemble aile et
+    // stabilisateur (−1 pour une aile seule ; mesuré sur 57 vols à plat, des trois matériels, du près au grand largue)
+    geo.eqA = 0; geo.eqB = 0; geo.eqX = adv ? -0.85 : -0.9;
     return geo;
+  }
+
+  // Assiette (radians) à laquelle le foil porte tout juste sa charge à la vitesse V : forte près du décrochage, elle
+  // s'annule vers 2,3 fois la vitesse de décrochage et devient légèrement négative au-delà.
+  //   Lf : portance demandée au foil, le long de son axe = (poids − portance de la wing − force verticale du mât) / cos(gîte)
+  //        (la wing porte de 6 % du poids au grand largue à 29 % au près ; le mât gîté et chargé tire de 0 à 4 % vers le bas)
+  //   X  : incidence que la dérive donne à un foil gîté = −sin(gîte) · sin(dérive), jusqu'à 0,7° au près serré (en radians ici)
+  //   force verticale du foil = ½ ρ V² · (eqA · assiette + eqB)   →   assiette = (Lf / ½ ρ V² − eqB) / eqA + eqX · X
+  // Vérifié sur 57 vols à plat (trois matériels, du près au grand largue) : écart type 0,07° en physique standard,
+  // 0,04° en avancée ; pire écart 0,5°, au ras du décrochage, où la portance n'est plus linéaire.
+  function eqPitch(geo, V, Lf, X) {
+    var Vm = Math.max(V, 0.5 * geo.vStall), q = 0.5 * RHO_W * Vm * Vm;
+    return clamp((Lf / q - geo.eqB) / geo.eqA + geo.eqX * X, -3 * DEG, 8 * DEG);
+  }
+  // Banc d'essai du foil en physique standard : force verticale de l'aile et du stabilisateur, planche droite à
+  // l'assiette donnée, à la vitesse U, l'aile à la profondeur h (mêmes tranches et mêmes polaires que dans step)
+  function benchStd(geo, pitch, U, h) {
+    var st = geo.strips, c = Math.cos(pitch), sn = Math.sin(pitch), bx = U * c, by = -U * sn, clS = 0, Fy = 0, pass, i, sp;
+    for (pass = 0; pass < 2; pass++) for (i = 0; i < st.length; i++) {
+      sp = st[i]; if (sp.kind !== pass) continue;
+      var e = sp.e, nn = sp.n, ve = bx * e[0] + by * e[1], vn = bx * nn[0] + by * nn[1], Um = Math.sqrt(ve * ve + vn * vn);
+      var al = Math.atan2(-vn, ve); if (pass === 1) al -= geo.dwK * clS / geo.gear.wing.S;
+      polar(al, sp.pol);
+      var e16 = 16 * (h / sp.c) * (h / sp.c), kf = (1 + e16) / (2 + e16), qS = 0.5 * RHO_W * Um * Um * sp.S * kf, me = ve / Um, mn = vn / Um;
+      var fe = qS * (-_cl * mn - _cd * me), fn = qS * (_cl * me - _cd * mn);
+      Fy += sn * (fe * e[0] + fn * nn[0]) + c * (fe * e[1] + fn * nn[1]);
+      if (pass === 0) clS += _cl * sp.S * kf;
+    }
+    return Fy;
   }
 
   var NOCTL = { lean: 0, roll: 0, sheet: 0, crouch: 0, wingFA: 0, wingUp: 0, flip: false, feet: false, action: false };
@@ -453,6 +488,17 @@
   }
 
   FoilSim.prototype.setGear = function (spec) { this._spec = spec; this.geo = buildGeometry(spec, this.model); };
+  // Courbe de portance du foil complet (aile et stabilisateur dans la déflexion de l'aile), pour l'assiette d'équilibre :
+  // force verticale / (½ ρ V²) = eqA · assiette + eqB. Mesurée au banc une fois par matériel et par physique, à deux
+  // fois la vitesse de décrochage, à mi-mât, planche droite et sans dérive.
+  FoilSim.prototype.eqCurve = function () {
+    var geo = this.geo; if (geo.eqA) return;
+    var U = 2 * geo.vStall, h = 0.5 * geo.gear.mast.len, q = 0.5 * RHO_W * U * U, f1, f2;
+    if (geo.model === 'avance') {
+      f1 = foilBench(this._spec, { U: U, h: h, pitch: 0, wingOnly: false }).L; f2 = foilBench(this._spec, { U: U, h: h, pitch: 3, wingOnly: false }).L;
+    } else { f1 = benchStd(geo, 0, U, h); f2 = benchStd(geo, 3 * DEG, U, h); }
+    geo.eqA = (f2 - f1) / (3 * DEG * q); geo.eqB = f1 / q;
+  };
   FoilSim.prototype.setAssist = function (level) { this.assist = makeAssist(level); };
   // change de modèle physique en cours de route : la position et la vitesse sont conservées
   FoilSim.prototype.setModel = function (model) {
@@ -623,12 +669,15 @@
     this.flipT = 0; this.flipDur = 0.7; this.feetT = 0; this.feetDur = 0.9;
     this._flipHeld = false; this._feetHeld = false;
     this.thetaI = 0; this.phiI = 0; this.phiFF = 0; this.kHeel = 0.5; this.betaDes = 0; this.betaI = 0;
+    this.eqLf = 0.8 * geo.M * G; this.eqXf = 0;                          // charge du foil et incidence « gîte × dérive », telles que le rider les ressent (lissées)
+    if (flying) this.eqCurve();
+    this.thetaEq = flying ? eqPitch(geo, V, this.eqLf, 0) * this.assist.eqK : 0;     // assiette d'équilibre tenue par le rider
     this.xff = 0; this.xcp = 0; this.xcpS = 0; this.leanBack = 0; this.tauX0f = 0; this.ankle = 0;
     this.downwash = 0;
     this.foilFrac = flying ? 1 : 0;
     this.flying = flying;
     this.crashed = null; this.crashT = 0;
-    this.imbT = 0; this.backT = 0; this.wrongT = 0; this.wForce = 0; this.wForceF = 0; this.sheetCap = 1;
+    this.imbT = 0; this.backT = 0; this.wrongT = 0; this.wForce = 0; this.wForceF = 0; this.sheetCap = 1; this.gripCap = 1; this.gripPrev = 1;
     this.betaPrev = 0; this.betaDot = 0; this.breachT = 9; this.nDry = 0; this.onHull = !flying;
     this.hPrev = null; this.hRate = 0;
     this.touchT = 0; this.airT = flying ? 1 : 0;
@@ -706,7 +755,7 @@
     var Ox = K[9], Oy = K[10], Oz = K[11], vOx = K[12], vOy = K[13], vOz = K[14];
     var wwx = K[15], wwy = K[16], wwz = K[17], wx = K[18], wy = K[19], wz = K[20];
     var strips = geo.strips, ns = strips.length, Nw = AD.N, n1 = Nw + 1, i, j, sp, r, e, nn;
-    var Fx = 0, Fy = 0, Fz = 0, Tx = 0, Ty = 0, Tz = 0, clS = 0, stall = 0, breach = 0, liftN = 0, mastSub = 0;
+    var Fx = 0, Fy = 0, Fz = 0, Tx = 0, Ty = 0, Tz = 0, clS = 0, stall = 0, breach = 0, liftN = 0, mastSub = 0, mastY = 0;
     var rwx, rwy, rwz, px, py, pz, depth, vx, vy, vz, kf, acl, vd, vh, e16, bx, by, bz, ve, vn, hc, dvn, vm, araw;
     var U, U2, wn, Ue, qS, qD, cdx, me, mn, fe, fn, fbx, fby, fbz, fwx, fwy, fwz, al;
 
@@ -893,10 +942,11 @@
       fbx = fe * e[0] + fn * nn[0]; fby = fe * e[1] + fn * nn[1]; fbz = fe * e[2] + fn * nn[2];
       fwx = r00 * fbx + r01 * fby + r02 * fbz; fwy = r10 * fbx + r11 * fby + r12 * fbz; fwz = r20 * fbx + r21 * fby + r22 * fbz;
       Fx += fwx; Fy += fwy; Fz += fwz;
+      if (sp.kind === 2) mastY += fwy;
       Tx += sp.ry * fwz - sp.rz * fwy; Ty += sp.rz * fwx - sp.rx * fwz; Tz += sp.rx * fwy - sp.ry * fwx;
     }
     HF[0] = Fx; HF[1] = Fy; HF[2] = Fz; HF[3] = Tx; HF[4] = Ty; HF[5] = Tz;
-    HF[6] = clS; HF[7] = stall; HF[8] = breach; HF[9] = liftN; HF[10] = mastSub; HF[11] = AD.delta; HF[12] = AD.sig; HF[13] = Vm;
+    HF[6] = clS; HF[7] = stall; HF[8] = breach; HF[9] = liftN; HF[10] = mastSub; HF[11] = AD.delta; HF[12] = AD.sig; HF[13] = Vm; HF[14] = mastY;
   };
 
   // ------------------------------------------------------------------
@@ -949,6 +999,17 @@
     if (S.wForceF > Fhold) S.sheetCap = Math.max(0.12, S.sheetCap - 6 * dt * (S.wForceF / Fhold - 1));
     else S.sheetCap = Math.min(1, S.sheetCap + 0.6 * dt);
     if (sheetCmd > S.sheetCap) sheetCmd = S.sheetCap;
+    // u.grip (0,1 à 1 ; par défaut 1) : la part de cette force que le joueur engage. À la manette « pieds et mains »,
+    // chaque tenue de la wing a la sienne : sans tirer, on la tient à peine et elle s'ouvre dès qu'elle tire plus qu'un
+    // cinquième de ce que tiennent les bras ; les deux mains la retiennent à mi-ouverture (60 %) ; la main arrière seule
+    // engage tout. Même loi que pour la force des bras, avec sa propre limite d'ouverture ; dès que le joueur tire plus
+    // fort, cette limite tombe d'un coup (il n'y a pas à attendre pour refermer la wing : c'est ce qui permet de pomper).
+    var grip = (u.grip === undefined || u.grip === null) ? 1 : clamp(u.grip, 0.1, 1);
+    if (grip > 0.999 || grip > S.gripPrev + 1e-4) S.gripCap = 1;
+    else if (S.wForceF > Fhold * grip) S.gripCap = Math.max(0.06, S.gripCap - 6 * dt * (S.wForceF / (Fhold * grip) - 1));
+    else S.gripCap = Math.min(1, S.gripCap + 0.6 * dt);
+    S.gripPrev = grip;
+    if (sheetCmd > S.gripCap) sheetCmd = S.gripCap;
     var ds = clamp((sheetCmd - S.sheet) * expK(dt, 0.045), -geo.sheetOut * dt, geo.sheetIn * dt);
     S.sheet += ds;
     S.sheetRate += (ds / dt - S.sheetRate) * expK(dt, 0.03);
@@ -1026,7 +1087,7 @@
     // ---------- 3. Forces hydrodynamiques (monde, moments par rapport à O) ----------
     var Fx = 0, Fy = 0, Fz = 0, Tx = 0, Ty = 0, Tz = 0;
     var strips = geo.strips, ns = strips.length, i;
-    var clS = 0, stall = 0, breach = 0, liftN = 0, mastSub = 0;
+    var clS = 0, stall = 0, breach = 0, liftN = 0, mastSub = 0, mastY = 0;        // mastY : force verticale du mât (gîté et chargé, il tire vers le bas)
     var rwx, rwy, rwz, px, py, pz, depth, vx, vy, vz, fwx, fwy, fwz;
     var ADV = geo.model === 'avance';
     if (ADV) {
@@ -1037,7 +1098,7 @@
       KK[15] = wwx; KK[16] = wwy; KK[17] = wwz; KK[18] = wx; KK[19] = wy; KK[20] = wz;
       S.hydroAdv(dt);
       Fx = HF[0]; Fy = HF[1]; Fz = HF[2]; Tx = HF[3]; Ty = HF[4]; Tz = HF[5];
-      clS = HF[6]; stall = HF[7]; breach = HF[8]; liftN = HF[9]; mastSub = HF[10];
+      clS = HF[6]; stall = HF[7]; breach = HF[8]; liftN = HF[9]; mastSub = HF[10]; mastY = HF[14];
     }
     for (i = 0; !ADV && i < ns; i++) {
       var sp = strips[i], r = sp.r;
@@ -1095,6 +1156,7 @@
       var fbx = fe * e[0] + fn * nn[0], fby = fe * e[1] + fn * nn[1], fbz = fe * e[2] + fn * nn[2];
       fwx = r00 * fbx + r01 * fby + r02 * fbz; fwy = r10 * fbx + r11 * fby + r12 * fbz; fwz = r20 * fbx + r21 * fby + r22 * fbz;
       Fx += fwx; Fy += fwy; Fz += fwz;
+      if (sp.kind === 2) mastY += fwy;
       Tx += rwy * fwz - rwz * fwy; Ty += rwz * fwx - rwx * fwz; Tz += rwx * fwy - rwy * fwx;
       if (sp.kind === 0) { clS += _cl * sp.S * kf; if (_st > stall && U > 1.5) stall = _st; liftN += fby; }
     }
@@ -1266,7 +1328,26 @@
         S.thetaI = clamp(S.thetaI + dTh * dt, -6 * DEG, 11 * DEG);
       } else S.thetaI += (0 - S.thetaI) * expK(dt, 0.5);
     } else S.thetaI += (0 - S.thetaI) * expK(dt, 0.8);
-    var thetaCmd = S.thetaI - lean * (lean > 0 ? 6.5 : 9) * DEG;
+    // --- assiette d'équilibre selon la vitesse et la charge
+    // Sans appui du joueur, le rider tient la planche à l'assiette où le foil porte ce qu'il a à porter à cette vitesse :
+    // il se recule quand elle ralentit, quand la wing le porte moins ou quand la planche gîte, s'avance quand elle
+    // accélère. Les appuis du joueur (pied arrière, pied avant) s'écartent de cet équilibre : ne rien presser, c'est voler
+    // à plat. Il n'y a pas pour autant de retour sur la hauteur : rien ne la ramène à une valeur donnée, et ce que le
+    // rider ne sent qu'avec retard (une rafale, un coup de wing) ou pas du tout (la houle, le clapot) la fait dériver.
+    // Sur l'eau, debout, le rider laisse le nez monter à mesure que le foil se charge : entre 1,10 et 1,28 fois la
+    // vitesse de décrochage, la planche se soulève et décolle d'elle-même. C'est la vitesse qui fait voler ; un appui
+    // arrière donné plus tôt (dès la vitesse de décrochage) fait décoller plus tôt.
+    // (la vitesse qui compte est celle de la planche par rapport à l'eau : dans la houle, l'eau avance et recule ;
+    //  la charge est lissée sur une demi-seconde, plus en Expert : le rider suit sa charge moyenne, pas chaque coup de pumping)
+    var wvx = S.v[0] - uOx, wvz = S.v[2] - uOz, Vw = Math.sqrt(wvx * wvx + wvz * wvz), vrEq = Vw / geo.vStall;
+    var kEq = (foil + (1 - foil) * smooth01((vrEq - 1.10) / 0.18)) * (1 - ks) * A.eqK;
+    if (!geo.eqA) S.eqCurve();
+    S.eqLf += ((Wt - clamp(Fwy, 0, 0.5 * Wt) - clamp(mastY, -0.3 * Wt, 0.3 * Wt)) / Math.max(cph, 0.7) - S.eqLf) * expK(dt, A.eqTau);
+    S.eqXf += ((Vw > 0.5 ? -sph * (wvx * rhx + wvz * rhz) / Vw : 0) - S.eqXf) * expK(dt, A.eqTau);
+    S.thetaEq += (eqPitch(geo, Vw, S.eqLf, S.eqXf) * kEq - S.thetaEq) * expK(dt, 0.25);
+    // (l'appui arrière s'ajoute à cet équilibre sans dépasser le cabré maximal de 9° : à fond, la planche se cabre autant
+    //  qu'avant, quelle que soit la vitesse)
+    var thetaCmd = S.thetaI + (lean > 0 ? S.thetaEq - lean * 6.5 * DEG : Math.min(S.thetaEq - lean * 9 * DEG, 9 * DEG));
 
     // --- consigne de gîte (roulis)
     // La force latérale de la wing est reprise en partie par l'inclinaison du foil (contre-gîte),
@@ -1389,7 +1470,7 @@
     // ---------- 7. États, événements, chutes ----------
     if (!S.flying && foil > 0.8 && boardH > 0.03) {
       S.flying = true; S.airT = 0;
-      if (A.liftoffTrim) S.thetaI = clamp(theta - 1.5 * DEG, 0, 8 * DEG);
+      if (A.liftoffTrim) S.thetaI = clamp(theta - 1.5 * DEG - S.thetaEq, -3 * DEG, 8 * DEG);
       S.events.push({ type: 'takeoff', t: S.t, speed: Vh });
     } else if (S.flying && foil < 0.35) {
       S.flying = false;
@@ -1457,7 +1538,7 @@
     tel.t = S.t;
     tel.O = [Ox, Oy, Oz];
     tel.speed = Vh; tel.speedKn = Vh / KN; tel.vy = S.hRate; tel.vyAbs = vOy;
-    tel.heading = psi; tel.pitch = theta; tel.roll = phi;
+    tel.heading = psi; tel.pitch = theta; tel.roll = phi; tel.pitchEq = S.thetaEq;
     tel.thetaCmd = thetaCmd; tel.phiCmd = phiCmd;
     tel.boardH = boardH; tel.eta = etaO;
     tel.foilDepth = S.eta(Ox + r00 * geo.xWing + r01 * geo.yFoil, Oz + r20 * geo.xWing + r21 * geo.yFoil) - (Oy + r10 * geo.xWing + r11 * geo.yFoil);
@@ -1467,7 +1548,7 @@
     tel.tws = S._ws; tel.twd = S._wd; tel.twa = twaS;
     tel.aws = Ah; tel.awa = Math.atan2(-(Ax * rhx + Az * rhz), -(Ax * fhx + Az * fhz));   // d'où vient le vent apparent, relatif au nez (+ tribord)
     tel.sheet = S.sheet; tel.wingAlpha = wAlpha; tel.wingCl = wCl; tel.wingStall = wStall;
-    tel.wingForce = force; tel.drive = Fwx * fhx + Fwz * fhz; tel.side = Ylat; tel.wingLift = Fwy;
+    tel.wingForce = force; tel.drive = Fwx * fhx + Fwz * fhz; tel.side = Ylat; tel.wingLift = Fwy; tel.mastLift = mastY;
     tel.eps = S.eps; tel.fa = S.fa; tel.sigma = S.sigma; tel.stance = S.stance; tel.heelside = heelside;
     tel.windSide = windSide; tel.wrongSide = wrongSide;
     tel.flipT = S.flipT; tel.flipDur = S.flipDur; tel.feetT = S.feetT; tel.feetDur = S.feetDur;
@@ -1480,7 +1561,7 @@
     tel.pumpT = pumpT; tel.dynB = S.dynB;
     tel.model = geo.model; tel.legPower = Fny * S.sVel;                 // puissance des jambes (W) : appui × vitesse d'extension
     tel.fsDelta = ADV ? S.HF[11] : 0; tel.indK = ADV ? S.HF[12] : 1;    // modèle avancé : correction de Froude, facteur de traînée induite
-    tel.overpower = S.sheetCap < 0.985; tel.sheetCap = S.sheetCap; tel.Fhold = Fhold; tel.wingForceF = S.wForceF;
+    tel.overpower = S.sheetCap < 0.985; tel.sheetCap = S.sheetCap; tel.Fhold = Fhold; tel.grip = grip; tel.gripCap = S.gripCap; tel.wingForceF = S.wForceF;
     tel.lift = [lx, ly, lz]; tel.app = [axn, ayn, azn];
     tel.hand = [hwx, hwy, hwz];
     tel.wind = [wxw, 0, wzw];

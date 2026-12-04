@@ -1347,21 +1347,29 @@
       self.ball(hips, 0.135, suit);
       self.limb(neck, head, 0.055, skin);
       self.ball(head, 0.115, helm, MAT.helm);
-      // wing : dans la direction de la traction, au bout des bras
+      // wing : dans la direction de la traction, au bout des bras. On voit ce que le joueur en fait : rapprochée du corps
+      // quand elle est bordée (les bras se plient), éloignée quand elle est choquée (bras tendus) ; emmenée vers le nez
+      // ou vers la queue comme il la place (tel.fa, 0,55 m au plus dans la simulation, 0,45 m à l'image).
       var dirT = nrm([lift[0] + 0.22 * app[0], lift[1] + 0.22 * app[1], lift[2] + 0.22 * app[2]]);
       self.dirW = nrm(add(self.dirW, scl(sub(dirT, self.dirW), 1 - Math.exp(-dt / 0.10))));
       var shC = mad(hips, tors, 0.47);
-      wingC = mad(shC, self.dirW, 0.66);
+      wingC = add(mad(shC, self.dirW, 0.72 - 0.34 * clamp(tel.sheet || 0, 0, 1)), scl(NF, 0.82 * clamp(tel.fa || 0, -0.55, 0.55)));
       Xw = nrm([-Math.cos(al) * app[0] + Math.sin(al) * lift[0], -Math.cos(al) * app[1] + Math.sin(al) * lift[1], -Math.cos(al) * app[2] + Math.sin(al) * lift[2]]);
       Yw = nrm([Math.cos(al) * lift[0] + Math.sin(al) * app[0], Math.cos(al) * lift[1] + Math.sin(al) * app[1], Math.cos(al) * lift[2] + Math.sin(al) * app[2]]);
       Zw = nrm(cross(Xw, Yw)); Yw = cross(Zw, Xw);
-      var hF = add(wingC, add(scl(Xw, 0.23), scl(Yw, -0.10))), hB = add(wingC, add(scl(Xw, -0.30), scl(Yw, -0.10)));
-      var ax = acrossBoard ? NR : NF, shA = mad(shC, ax, 0.19), shB = mad(shC, ax, -0.19), hA, hBk;
-      if (acrossBoard) {                                       // chaque main prend la poignée la plus proche
-        var d1 = len(sub(shA, hF)) + len(sub(shB, hB)), d2 = len(sub(shA, hB)) + len(sub(shB, hF));
-        hA = d1 <= d2 ? hF : hB; hBk = d1 <= d2 ? hB : hF;
-      } else {                                                 // l'épaule avant est celle du côté du nez
-        var frontIsX = dot(Xw, NF) >= 0; hA = frontIsX ? hF : hB; hBk = frontIsX ? hB : hF;
+      var ax = acrossBoard ? NR : NF, shA = mad(shC, ax, 0.19), shB = mad(shC, ax, -0.19), hF, hB, hA, hBk, it, trop;
+      for (it = 0; it < 4; it++) {
+        hF = add(wingC, add(scl(Xw, 0.23), scl(Yw, -0.10))); hB = add(wingC, add(scl(Xw, -0.30), scl(Yw, -0.10)));
+        if (acrossBoard) {                                     // chaque main prend la poignée la plus proche
+          var d1 = len(sub(shA, hF)) + len(sub(shB, hB)), d2 = len(sub(shA, hB)) + len(sub(shB, hF));
+          hA = d1 <= d2 ? hF : hB; hBk = d1 <= d2 ? hB : hF;
+        } else {                                               // l'épaule avant est celle du côté du nez
+          var frontIsX = dot(Xw, NF) >= 0; hA = frontIsX ? hF : hB; hBk = frontIsX ? hB : hF;
+        }
+        // les bras ne s'allongent pas : si une poignée est hors de portée, la wing revient d'autant vers les épaules
+        trop = Math.max(len(sub(hA, shA)), len(sub(hBk, shB))) - 0.60;
+        if (trop <= 0.002) break;
+        wingC = add(wingC, scl(nrm(sub(shC, wingC)), trop));
       }
       var eh = add(scl(NU, -0.7), scl(self.dirW, -0.2));
       var eA = ik2(shA, hA, 0.31, 0.30, eh), eB = ik2(shB, hBk, 0.31, 0.30, eh);

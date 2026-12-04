@@ -6,7 +6,7 @@
   'use strict';
   var P = window.FoilPhysics, DEG = P.DEG, KN = P.KN;
   var KEY = 'foilgame.v2.reglages', KEY_V1 = 'foilgame.v1.reglages';
-  var DEF = { assist: 'realiste', physics: 'standard', spot: 'baie', wind: 18, gust: 1, sea: 1, gear: 'freeride', custom: null, stance: 1, start: 'knees', sound: 1, coach: 1, help: 1, gfx: 'auto' };
+  var DEF = { assist: 'realiste', physics: 'standard', spot: 'baie', wind: 18, gust: 1, sea: 1, gear: 'freeride', custom: null, stance: 1, start: 'knees', sound: 1, coach: 1, help: 1, gfx: 'auto', manette: 'corps', vm: 44 };
   var GUST = [[0, 0], [0.12, 4], [0.24, 8]];
   // état de la mer : clapot (amplitude), houle (hauteur creux-crête en m, période en s)
   var SEA = [
@@ -17,8 +17,8 @@
   ];
   var ASSIST = {
     assiste: ['Assisté', 'Le rider tient la hauteur et le cap tout seul ; il se lève, remonte sur la planche et change de mains et de pieds automatiquement. Pour découvrir.'],
-    realiste: ['Réaliste', 'Tu gères la hauteur au pied avant / pied arrière, la puissance, le départ à genoux, les changements de mains et de pieds, et ton cap : en vol, sans carre du côté du vent, la wing t\'emmène sous le vent.'],
-    expert: ['Expert', 'Réflexes plus lents, et le rider résiste encore moins à la traction de la wing : il faut plus de carre pour tenir un cap. Tout se pilote.']
+    realiste: ['Réaliste', 'Tu gères la hauteur au pied avant / pied arrière (sans appui, la planche vole à plat, mais rien ne la ramène à sa hauteur), la puissance, le départ à genoux, les changements de mains et de pieds, et ton cap : en vol, sans carre du côté du vent, la wing t\'emmène sous le vent.'],
+    expert: ['Expert', 'Réflexes plus lents : le rider tarde à se régler quand la wing le porte plus ou moins, et il résiste encore moins à sa traction : il faut plus de carre pour tenir un cap. Tout se pilote.']
   };
   // modèle physique du foil (voir PHYSIQUE.md, § 13)
   var PHYS = {
@@ -32,8 +32,41 @@
     haut: 'Détaillés : rendu complet à la résolution de l\'écran, quoi qu\'il arrive.',
     bas: 'Légers : eau et ciel simplifiés, résolution réduite. Pour un ordinateur sans carte graphique.'
   };
+  // disposition de la manette (js/input.js)
+  var PAD = {
+    corps: 'La manette est ton corps : les gâchettes sont tes pieds, LB et RB tes mains, la gauche à gauche. Le pied avant fait descendre le foil, le pied arrière le fait monter ; ' +
+      'sans appui, la planche vole à plat. La main arrière ferme la wing : elle tire. La main avant l\'ouvre : elle se vide. Les deux la tiennent à mi-puissance. Sans tirer, tu la tiens à peine et le vent la porte. ' +
+      'Pomper : tout serrer, tout relâcher, en rythme. ' +
+      'Le pied avant et la main arrière changent de côté avec la position, les changements de pieds et les changements de mains : l\'écran dit à chaque instant qui est qui. Stick gauche : la carre, pour tourner.',
+    gachettes: 'Les mêmes gestes, avec des rôles fixes : LT fait toujours monter le foil (pied arrière), RT le fait descendre (pied avant) ; RB est toujours la main arrière (la wing tire), ' +
+      'LB la main avant (elle se vide), LB + RB la mi-puissance. Stick gauche : la carre, pour tourner.',
+    classique: 'La disposition des versions 1 à 4.0 : stick gauche pour les pieds et la carre, gâchette droite pour border, gâchette gauche pour fléchir, stick droit pour placer la wing.'
+  };
+  // rappel des commandes de la manette dans le menu, selon la disposition : [touches, effet].
+  // « Pieds et mains » : le tableau est écrit pour le départ choisi (position regular ou goofy, talons au vent).
+  function padKeys() {
+    var commun = [['Stick gauche ← →', 'tourner (la carre)'], ['<kbd>X</kbd> <kbd>Y</kbd>', 'changer de mains / de pieds'], ['<kbd>B</kbd>', 'repartir'],
+                  ['Croix → ←', 'caméra / aide'], ['Croix ↑ ↓', 'vent ±1 nœud'], ['<kbd>Start</kbd>', 'pause et réglages']];
+    if (S.manette === 'classique')
+      return [['<kbd>A</kbd>', 'remonter / se lever / à genoux'], ['Stick gauche', 'ton poids (pieds, carre)'], ['Gâchette droite', 'border ; à-coups = pomper'], ['Gâchette gauche', 'fléchir (pomper la planche)'],
+              ['Stick droit', 'position de la wing'], ['<kbd>X</kbd>', 'changer de mains'], ['<kbd>Y</kbd>', 'changer de pieds'], ['<kbd>B</kbd>', 'repartir'], ['<kbd>RB</kbd> <kbd>LB</kbd>', 'caméra / aide'],
+              ['Croix ↑ ↓', 'vent ±1 nœud'], ['<kbd>Start</kbd>', 'pause et réglages']];
+    if (S.manette === 'gachettes')
+      return [['<kbd>A</kbd>', 'remonter / se lever / à genoux'], ['<kbd>LT</kbd>', 'pied arrière : monter'], ['<kbd>RT</kbd>', 'pied avant : descendre'],
+              ['<kbd>RB</kbd>', 'main arrière : la wing tire'], ['<kbd>LB</kbd>', 'main avant : elle se vide'], ['<kbd>LB</kbd> + <kbd>RB</kbd>', 'les deux mains : mi-puissance'],
+              ['<kbd>LT</kbd> + <kbd>RT</kbd>', 'fléchir : pomper la planche'], ['<kbd>LB</kbd> <kbd>RB</kbd> <kbd>LT</kbd> <kbd>RT</kbd>', 'pomper : tout serrer, tout relâcher, en rythme']].concat(commun);
+    var reg = S.stance > 0, av = reg ? 'LT' : 'RT', ar = reg ? 'RT' : 'LT', mAr = reg ? 'RB' : 'LB', mAv = reg ? 'LB' : 'RB';
+    return [['<kbd>A</kbd>', 'remonter / se lever / à genoux'],
+            ['<kbd>' + av + '</kbd>', 'pied ' + (reg ? 'gauche' : 'droit') + ', devant en ' + (reg ? 'regular' : 'goofy') + ' : descendre'],
+            ['<kbd>' + ar + '</kbd>', 'pied ' + (reg ? 'droit' : 'gauche') + ', derrière : monter'],
+            ['<kbd>' + mAr + '</kbd>', 'main ' + (reg ? 'droite' : 'gauche') + ', à l\'arrière au départ : la wing tire'],
+            ['<kbd>' + mAv + '</kbd>', 'main ' + (reg ? 'gauche' : 'droite') + ', à l\'avant : elle se vide'],
+            ['<kbd>LB</kbd> + <kbd>RB</kbd>', 'les deux mains : mi-puissance'],
+            ['<kbd>LT</kbd> + <kbd>RT</kbd>', 'fléchir : pomper la planche'],
+            ['<kbd>LB</kbd> <kbd>RB</kbd> <kbd>LT</kbd> <kbd>RT</kbd>', 'pomper : tout serrer, tout relâcher, en rythme']].concat(commun);
+  }
   var START = {
-    knees: 'La séquence complète : à genoux, wing en l\'air, on borde, on se lève une fois lancé. Après une chute, il faut remonter sur la planche.',
+    knees: 'La séquence complète : à genoux, la main arrière ferme la wing pour avancer (on borde), on se lève une fois lancé. Après une chute, il faut remonter sur la planche.',
     standing: 'Départ debout sur la planche, retour automatique après une chute (comme en version 1).',
     flying: 'Départ déjà en vol, pour travailler directement le pilotage et les manœuvres.'
   };
@@ -84,8 +117,12 @@
     if (o) for (k in o) if (k in DEF && o[k] !== undefined && o[k] !== null) {
       if (k === 'custom') { for (var c in s.custom) if (typeof o.custom[c] === 'number') s.custom[c] = o.custom[c]; } else s[k] = o[k];
     }
+    // version 4.4 : la disposition « pieds et mains » est nouvelle ; tout le monde en repart, quoi qu'on ait choisi avant
+    if (!o || o.vm !== DEF.vm) s.manette = DEF.manette;
+    s.vm = DEF.vm;
     var q = new URLSearchParams(location.search);
-    ['assist', 'physics', 'gear', 'start', 'spot', 'gfx'].forEach(function (n) { if (q.get(n)) s[n] = q.get(n); });
+    ['assist', 'physics', 'gear', 'start', 'spot', 'gfx', 'manette'].forEach(function (n) { if (q.get(n)) s[n] = q.get(n); });
+    if (q.get('pad')) s.manette = q.get('pad');                                     // ancien nom du paramètre
     if (q.get('spot') && SPOTS[q.get('spot')]) { var sp = SPOTS[q.get('spot')]; s.wind = sp.wind; s.gust = sp.gust; s.sea = sp.sea; }
     ['wind', 'gust', 'sea', 'stance', 'sound', 'coach', 'help'].forEach(function (n) { if (q.get(n) !== null) s[n] = parseFloat(q.get(n)); });
     if (q.get('chop') !== null) s.sea = parseFloat(q.get('chop')) > 0 ? 1 : 0;        // ancien paramètre
@@ -93,6 +130,7 @@
     if (!ASSIST[s.assist]) s.assist = 'realiste';
     if (!PHYS[s.physics]) s.physics = 'standard';
     if (!GFX[s.gfx]) s.gfx = 'auto';
+    if (!PAD[s.manette]) s.manette = 'corps';
     if (!P.GEAR[s.gear] && s.gear !== 'custom') s.gear = 'freeride';
     if (!SPOTS[s.spot]) s.spot = 'baie';
     if (!START[s.start]) s.start = 'knees';
@@ -133,7 +171,10 @@
   var acc = 0, last = 0, snap = true, curSpot = SPOTS[S.spot];
   var ctl = { lean: 0, roll: 0, sheet: 0, crouch: 0, wingFA: 0, wingUp: 0, flip: false, feet: false, action: false };
   var stats, pending = null, coachT = 0, tipT = 0, tipI = 0, slowT = 0, vRef = 0, toeT = 0, breachPrev = false, crashText = '', actArmed = false;
-  var sinceFly = 9, atPrev = 90, bearT = 0;       // temps depuis le dernier vol ; allure précédente et durée d'abattée (coach)
+  var sinceFly = 9, atPrev = 90, bearT = 0, ltT = 0;       // temps depuis le dernier vol ; allure précédente et durée d'abattée (coach)
+  var coteW = 1, piedW = 1, basT = 0;                      // côté de la wing et pied avant, lissés (rôle des mains et des pieds à la manette) ; temps de vol au ras de l'eau
+  var mouT = 0, cedeT = 0, volT = 0, satT = 0, pompT = 0, videT = 0, hautT = 0, rasT = 0, calmeT = 9;      // coach : wing molle au portant, bras qui cèdent, premières secondes de vol, corps en butée, pumping en cours, mains relâchées en vol
+  var journal = [], journalT = 0;                          // la dernière minute de navigation, une ligne par seconde (diagnostic de la manette)
   var H = 1 / 480, resetT = 0;
 
   // upwind : distance gagnée au vent depuis le départ (m ; négative : perdue sous le vent), mesurée dans l'axe du vent moyen
@@ -171,6 +212,7 @@
     input.resetStates();
     if (S.start === 'flying') input.kb.sheetBase = 0.5;
     stats = newStats(); pending = null; acc = 0; actArmed = false;
+    journal = []; journalT = 0; mouT = 0; cedeT = 0; volT = 0; satT = 0; pompT = 0; videT = 0; hautT = 0; rasT = 0; calmeT = 9;
     hud.toasts = []; hud.setCoach('');
   }
   loadSpot();
@@ -291,6 +333,7 @@
     $('spotHint').textContent = SPOTS[S.spot].desc + (state === 'pause' && curSpot !== SPOTS[S.spot] ? ' (au prochain « Repartir du début »)' : '');
     $('seaHint').textContent = SEA[S.sea].hint;
     $('startHint').textContent = START[S.start];
+    $('padLayoutHint').textContent = PAD[S.manette];
     // le matériel affiché est celui des réglages (en pause, il peut différer de celui qui navigue)
     $('gearHint').textContent = gearLine(P.buildGeometry(gearSpec()));
     var w = S.wind, mw = mwCache[mwKey()], txt;
@@ -306,6 +349,7 @@
     var segs = menu.querySelectorAll('.seg'), i, c;
     for (i = 0; i < segs.length; i++) segs[i].classList.toggle('on', String(S[segs[i].dataset.set]) === segs[i].dataset.val);
     $('wind').value = S.wind; $('windOut').textContent = S.wind + ' nœuds';
+    $('padTable').innerHTML = padKeys().map(function (l) { return '<tr><td>' + l[0] + '</td><td>' + l[1] + '</td></tr>'; }).join('');
     $('customPanel').hidden = S.gear !== 'custom';
     for (i = 0; i < CUSTOM_UI.length; i++) {
       c = CUSTOM_UI[i];
@@ -319,7 +363,7 @@
     $('btnStory').hidden = state === 'pause';
     $('menuTitle').textContent = state === 'pause' ? 'Pause' : 'Wing Foil Simulation';
     $('menuSub').textContent = state === 'pause' ? 'Vent, rafales, mer, pilotage et physique s\'appliquent tout de suite ; le plan d\'eau, le matériel et le départ au prochain « Repartir du début ».'
-                                                 : 'Version 4.0 : le mode histoire, « Une saison à Anse-au-Vent »';
+                                                 : 'Version 4.4 : pieds et mains — LT et RT sont tes pieds, LB et RB tes mains sur la wing';
     // lignes navigables à la manette / aux flèches ; le focus reste sur le même élément quand des lignes apparaissent
     var cur = rows[focus[0]] && rows[focus[0]][focus[1]], j;
     rows = [];
@@ -429,6 +473,79 @@
   });
   window.addEventListener('focus', function () { clearTimeout(blurTimer); });
   refreshMenu(); focusPlay();
+
+  // ---------------- essai et réglage de la manette ----------------
+  // Le menu montre en direct ce que le jeu lit de la manette : LT, RT, LB, RB, les deux sticks, les boutons, et les valeurs
+  // brutes du navigateur ; le pied du menu en reprend l'essentiel (les gâchettes, les mains, le stick gauche). Si LT, RT
+  // ou le stick droit n'y répondent pas, le joueur les montre lui-même (js/input.js, reglageDebut) : le jeu retient
+  // l'entrée qui bouge, pour cette manette. Un stick droit qui n'a pas encore bougé est cerclé de pointillés.
+  // « Copier le diagnostic » : tout ce que le navigateur donne de la manette, ce que le jeu en fait, et la dernière minute
+  // de navigation seconde par seconde, en un texte à coller dans un message.
+  var PT = { lt: $('ptLT'), rt: $('ptRT'), lb: $('ptLB'), rb: $('ptRB'), l: $('ptL'), r: $('ptR'), rsq: $('ptRsq'), info: $('ptInfo'), brut: $('ptBrut'), auto: $('btnPadAuto'),
+             box: $('padSetup'), txt: $('padSetupTxt'), et: $('padSetupEtape'), mini: $('padMini'), mlt: $('pmLT'), mrt: $('pmRT'), mlb: $('pmLB'), mrb: $('pmRB'),
+             ml: $('pmL'), diag: $('ptDiag') }, setupT = 0, ptPerdu = 0, PT_NOMS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'back', 'start', 'up', 'down', 'left', 'right'],
+      PT_LIB = { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', back: 'Back', start: 'Start', up: 'Croix ↑', down: 'Croix ↓', left: 'Croix ←', right: 'Croix →' };
+  function padTest(dt) {
+    var p = input.pad, reg = input.reglageEtat(), i, on = [], f2 = function (x) { return (x < 0 ? '−' : '') + Math.abs(x).toFixed(2); };
+    PT.lt.style.width = PT.mlt.style.width = Math.round((p ? p.lt : 0) * 100) + '%'; PT.rt.style.width = PT.mrt.style.width = Math.round((p ? p.rt : 0) * 100) + '%';
+    PT.mini.hidden = !p;
+    var pos = function (el, x, y, k) { el.style.transform = 'translate(' + ((p ? x : 0) * k).toFixed(1) + 'px,' + ((p ? y : 0) * k).toFixed(1) + 'px)'; };
+    pos(PT.l, p && p.lx, p && p.ly, 10); pos(PT.r, p && p.rx, p && p.ry, 10); pos(PT.ml, p && p.lx, p && p.ly, 6);
+    var lbOn = !!(p && p.btn.lb), rbOn = !!(p && p.btn.rb);
+    PT.lb.classList.toggle('on', lbOn); PT.mlb.classList.toggle('on', lbOn); PT.rb.classList.toggle('on', rbOn); PT.mrb.classList.toggle('on', rbOn);
+    // (le stick droit ne sert qu'en disposition classique, et à regarder autour de soi dans le hameau)
+    var muet = !!p && !input.vus.d && !reg;
+    PT.rsq.classList.toggle('muet', muet);
+    if (p) {
+      for (i = 0; i < PT_NOMS.length; i++) if (p.btn[PT_NOMS[i]]) on.push(PT_LIB[PT_NOMS[i]]);
+      PT.info.textContent = 'Lecture ' + (window.FoilInput.PROFILS[input.gpProfil] || input.gpProfil) + ' · boutons : ' + (on.length ? on.join(' ') : 'aucun') +
+                            '. Presse LT, RT, LB, RB et bouge le stick gauche : les barres, les pastilles et le point doivent suivre.' +
+                            (muet && S.manette === 'classique' ? ' Le stick droit n\'a pas encore bougé : s\'il ne suit pas ton pouce, règle-le ci-dessous.' : '');
+      var bb = []; for (i = 0; i < input.raw.buttons.length; i++) if (input.raw.buttons[i] > 0.05) bb.push(i + (input.raw.buttons[i] < 0.95 ? ' (' + f2(input.raw.buttons[i]) + ')' : ''));
+      // un axe que le jeu ne lit pas et qui s'écarte franchement de son repos : une gâchette ou un stick qu'il ne connaît pas
+      var perdu = -1;
+      if (p.axesLus) for (i = 0; i < input.raw.axes.length; i++) if (p.axesLus.indexOf(i) < 0 && Math.abs(input.raw.axes[i]) > 0.5 && !(input.raw.axes[i] <= -0.98)) perdu = i;
+      if (perdu >= 0) ptPerdu = 4;
+      ptPerdu = Math.max(0, ptPerdu - dt);
+      PT.brut.textContent = 'Valeurs brutes — axes : ' + input.raw.axes.map(f2).join('  ') + ' · boutons enfoncés : ' + (bb.length ? bb.join(', ') : 'aucun') +
+                            (ptPerdu > 0 ? '. Un axe bouge sans être lu : si c\'est une gâchette, règle LT et RT ci-dessous.' : '');
+      PT.brut.classList.toggle('alerte', ptPerdu > 0);
+    } else {
+      PT.info.textContent = input.gpDenied ? 'Manette indisponible ici.' : 'Branche la manette et appuie sur un de ses boutons.';
+      PT.brut.textContent = '';
+    }
+    var appris = !!(input.gpName && input.liens[input.gpName]);
+    if (PT.auto.hidden === appris) { PT.auto.hidden = !appris; refreshMenu(); }
+    if (reg) {
+      PT.box.hidden = false; PT.et.textContent = reg.fini ? 'Terminé' : (reg.erreur ? 'Abandon' : 'Étape ' + reg.etape + ' sur ' + reg.total);
+      PT.txt.textContent = reg.texte;
+      if (reg.fini || reg.erreur) { setupT += dt; if (setupT > (reg.fini ? 1.4 : 3.5)) { input.reglageFin(); setupT = 0; } } else setupT = 0;
+    } else PT.box.hidden = true;
+  }
+  $('btnPadStick').addEventListener('click', function () { input.reglageDebut('stick'); focusEl(this); });      // sans manette, rien : l'essai dit déjà de la brancher
+  $('btnPadSetup').addEventListener('click', function () { input.reglageDebut('gachettes'); focusEl(this); });
+  $('btnPadAuto').addEventListener('click', function () { input.oublierReglage(); });
+  $('btnPadCancel').addEventListener('click', function () { input.reglageFin(); });
+  // Le diagnostic : affiché dans une zone de texte (sélectionnée, pour le copier à la main si besoin) et mis dans le presse-papiers
+  function diagnostic() {
+    var L = ['Wing Foil Simulation, version 4.4 — diagnostic de la manette',
+             'Réglages : manette « ' + S.manette + ' », pilotage ' + S.assist + ', physique ' + S.physics + ', position ' + (S.stance > 0 ? 'regular' : 'goofy') + ', départ ' + S.start +
+             ', ' + S.spot + ' ' + S.wind + ' nœuds, matériel ' + S.gear,
+             input.diagnostic()];
+    if (journal.length) L.push('Dernière navigation, une ligne par seconde (les plus récentes en bas) :', journal.join('\n'));
+    else L.push('Pas encore de navigation dans cette session : joue, mets en pause (Start), puis copie de nouveau.');
+    return L.join('\n');
+  }
+  $('btnPadDiag').addEventListener('click', function () {
+    var txt = diagnostic(), box = PT.diag, btn = this, fait = function (ok) { btn.textContent = ok ? 'Diagnostic copié : colle-le dans ton message' : 'Diagnostic affiché : copie le texte ci-dessous'; };
+    box.hidden = false; box.value = txt;
+    try { box.focus(); box.select(); } catch (e) { /* sélection impossible */ }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { fait(true); }, function () { fait(document.execCommand && document.execCommand('copy')); });
+      else fait(document.execCommand && document.execCommand('copy'));
+    } catch (e) { fait(false); }
+    focusEl(btn); moreHint();
+  });
 
   // ---------------- le mode histoire (js/histoire.js : règles ; js/village.js : hameau ; js/recit.js : écrans) ----------------
   // L'histoire se passe dans la baie, par vent de nord-ouest, rafales modérées et clapot ; le pilotage et la physique
@@ -584,65 +701,138 @@
     'Pour virer : prends de la vitesse, lofe en carrant, monte la wing au-dessus de la tête, change de mains face au vent.',
     'Les risées se lisent sur l\'eau : les zones plus sombres annoncent plus de vent.',
     'Entraîne-toi aux touchdowns : pied avant pour poser la planche, pied arrière pour redécoller.',
+    'Sans appui des pieds, la planche vole à plat ; elle ne tient pas sa hauteur toute seule : corrige par petites touches.',
     'Vole plutôt au milieu du mât : trop haut, le foil sort de l\'eau ; trop bas, la planche touche.'
   ];
   var TIPS_SWELL = [
     'Dans la houle, accompagne la surface : un peu de pied arrière quand la vague monte, de pied avant quand elle redescend.',
-    'Au largue, laisse la houle te pousser : sur la face de la vague, la planche accélère toute seule, tu peux choquer.',
+    'Au largue, laisse la houle te pousser : sur la face de la vague, la planche accélère toute seule, tu peux relâcher la wing.',
     'Garde de la marge sous la planche dans les creux : c\'est là que le foil sort de l\'eau.'
   ];
   function coach(dt) {
     if (!S.coach) { hud.setCoach(''); return; }
     coachT -= dt; if (coachT > 0) return; coachT = 0.4;
     var t = sim.tel, kb = input.device !== 'gamepad', msg = '', at = Math.abs(t.twa || 0) / DEG, v = t.speedKn || 0;
-    var K = function (k, p) { return kb ? k : p; };
+    // libellé d'une commande : clavier, manette classique, manette aux mains et aux pieds (si elle diffère)
+    var mains = !kb && S.manette !== 'classique';
+    var K = function (k, p, p2) { return kb ? k : (mains && p2 !== undefined ? p2 : p); };
+    var vS = sim.geo.vStall / KN, vDec = vS * 1.04;                 // vitesse à partir de laquelle un appui arrière peut faire décoller (nœuds)
+    var vSeule = vS * 1.3;                                           // vitesse vers laquelle la planche décolle d'elle-même
+    // manette : le bouton de la main arrière et celui de la main avant, la gâchette du pied arrière et celle du pied avant, en ce moment
+    var R = roles(null), bAr = R.mains.ar, bAv = R.mains.av, gAr = R.feet.back, gAv = R.feet.front;
+    // stick gauche vers la wing (sous le vent) ou vers le vent : la flèche dépend du côté où se trouve la wing
+    var sg = (t.sigma || 1) > 0, sousVent = 'stick gauche ' + (sg ? '→' : '←'), auVent = 'stick gauche ' + (sg ? '←' : '→');
+    // la wing : à la manette, c'est la main arrière qui la ferme ; au clavier et en classique, on borde
+    var tire = mains ? 'tiens la main arrière (' + bAr + ')' : 'borde (' + K('E', 'gâchette droite') + ')';
+    // la wing tire-t-elle ? Avec les mains, on regarde ce que le joueur demande (sans tirer, il ne la tient qu'à peine)
+    var vide = mains ? (ctl.sheet || 0) < 0.4 : t.sheet < 0.12;
+    // en vol depuis un moment, mais au ras de l'eau : sans appui, la planche garde la hauteur qu'elle a
+    basT = (t.flying && t.rideFrac < 0.3 && sim.airT > 4) ? basT + 0.4 : 0;
+    // pied arrière pressé sur l'eau : il ne fait décoller la planche que lancée ; on le dit au lieu de laisser croire qu'il ne marche pas
+    ltT = (mains && !t.flying && (ctl.lean || 0) < -0.3 && v < vDec) ? ltT + 0.4 : 0;
     var act = K('Entrée', 'A'), haz = hazardAhead();
     slowT = (v > vRef + 0.25) ? 0 : slowT + 0.4; if (slowT === 0 || v < vRef - 0.5) vRef = v;
     toeT = (!t.heelside && t.flying && t.flipT <= 0) ? toeT + 0.4 : 0;
     // la planche abat sans que le joueur la retienne (niveaux où la carre tient le cap)
-    var carveW = -(ctl.roll || 0) * (t.sigma || 1);                 // carre du côté du vent (> 0)
-    bearT = (t.flying && sim.assist.rollTrimK === 0 && t.flipT <= 0 && at > 75 && at < 150 && at - atPrev > 0.8 && carveW < 0.12) ? bearT + 0.4 : 0;
+    var carveW = -(ctl.roll || 0) * (t.sigma || 1), libre = sim.assist.rollTrimK === 0;      // carre du côté du vent (> 0)
+    bearT = (t.flying && libre && t.flipT <= 0 && at > 75 && at < 150 && at - atPrev > 0.8 && carveW < 0.12) ? bearT + 0.4 : 0;
     atPrev = at;
+    // elle a tellement abattu que le vent vient de derrière : la wing, pourtant tenue fermée, ne tire presque plus
+    var trac = (t.wingForceF || 0) / (t.Fhold || 1);
+    mouT = (t.flying && libre && t.flipT <= 0 && at > 122 && trac < 0.5 && (ctl.sheet || 0) > 0.45 && carveW < 0.2) ? mouT + 0.4 : 0;
+    // les premières secondes de vol, sans carre : c'est le moment de la prendre
+    volT = (t.flying && libre && sim.airT < 6 && carveW < 0.1 && at > 70) ? volT + 0.4 : 0;
+    // beaucoup de vent : la main arrière, seule, ne tient pas la wing fermée, elle s'ouvre de plus de moitié
+    cedeT = (mains && t.flying && (ctl.sheet || 0) > 0.8 && (t.sheetCap || 1) < 0.42) ? cedeT + 0.4 : 0;
+    // le corps en butée face à la traction, pour de bon (pas le temps d'une accélération)
+    satT = (t.flying && t.czSat && t.wingForce > 260 && Math.abs(t.psiDot || 0) < 0.3) ? satT + 0.4 : 0;
+    // (pompT : le joueur est en train de pomper, jambes fléchies il y a moins de deux secondes ; tenu à jour à chaque image)
+    // en vol, les mains ne tirent pas depuis plus d'une seconde (un départ lancé, un bouton gardé après un changement de mains)
+    videT = (mains && t.flying && vide) ? videT + 0.4 : 0;
+    // trop haut, trop bas : le conseil reste une seconde et demie après la dernière alerte, tant que la planche n'est pas
+    // revenue vers le milieu du mât (sinon il clignote quand la hauteur oscille autour du seuil)
+    hautT = (t.flying && t.rideFrac > 0.80) ? 1.6 : Math.max(0, hautT - 0.4);
+    rasT = (t.flying && t.rideFrac < 0.14 && sim.airT > 2) ? 1.6 : Math.max(0, rasT - 0.4);
+    var astuce = false;
     if (t.crashed) msg = '';
     else if (t.posture === 'swim') msg = t.wantMount ? '' : 'Remonte sur la planche (' + act + ').';
     else if (haz < Math.max(18, 3.5 * (t.speed || 0))) msg = 'Attention, haut-fond droit devant : change de cap !';
     else if (t.posture === 'kneel') {
       if (t.knT === 0) msg = '';
-      else if (t.sheet < 0.12 && v < 1.8) msg = 'À genoux, wing en l\'air : borde (' + K('E', 'gâchette droite') + ') pour avancer, travers au vent.';
-      else if (at < 52 && v < 5) msg = 'Trop près du vent : avance la wing vers le nez (' + K('↑', 'stick droit vers l\'avant') + ') pour abattre.';
-      else if (at > 135 && v < 5) msg = 'Trop abattu : recule la wing (' + K('↓', 'stick droit vers l\'arrière') + ') pour lofer.';
+      else if (mains && Math.abs(ctl.lean || 0) > 0.3) msg = 'À genoux, LT et RT ne changent rien : laisse la wing te tirer, puis lève-toi (A).';
+      else if (vide && v < 1.8) msg = mains ? 'À genoux, wing en l\'air : tiens la main arrière (' + bAr + '), la wing prend le vent et t\'emmène.'
+                                            : 'À genoux, wing en l\'air : ' + tire + ' pour avancer, travers au vent.';
+      else if (at < 52 && v < 5) msg = 'Trop près du vent : ' + (mains ? sousVent + ', vers la wing, pour abattre.' : 'avance la wing vers le nez (' + K('↑', 'stick droit vers l\'avant') + ') pour abattre.');
+      else if (at > 135 && v < 5) msg = 'Trop abattu : ' + (mains ? auVent + ', vers le vent, pour lofer.' : 'recule la wing (' + K('↓', 'stick droit vers l\'arrière') + ') pour lofer.');
       else if (v >= 2.5) msg = 'Tu avances : lève-toi (' + act + ').';
       else msg = 'Laisse la planche prendre un peu de vitesse avant de te lever.';
     }
-    else if ((t.unstable || 0) > 0.3 && !t.flying) msg = 'Debout à l\'arrêt, c\'est instable : borde pour avancer, ou remets-toi à genoux (' + act + ').';
+    else if ((t.unstable || 0) > 0.3 && !t.flying) msg = 'Debout à l\'arrêt, c\'est instable : ' + tire + ' pour avancer, ou remets-toi à genoux (' + act + ').';
     else if (t.wrongSide && v > 2) msg = 'La wing est du mauvais côté : change de mains (' + K('F', 'X') + ').';
     else if (!t.flying) {
-      if (t.sheet < 0.12 && v < 2.5) msg = 'Borde la wing pour avancer (' + K('E', 'gâchette droite') + '), planche à plat, travers au vent.';
-      else if (at < 52 && v < 6) msg = 'Trop près du vent : avance la wing vers le nez (' + K('↑', 'stick droit vers l\'avant') + ') pour abattre.';
-      else if (at > 135 && v < 6) msg = 'Trop abattu : recule la wing (' + K('↓', 'stick droit vers l\'arrière') + ') pour lofer.';
-      else if (t.wingStall > 0.4 && t.sheet > 0.85 && (t.dynB || 0) < 0.1) msg = 'Sur-bordé : la wing décroche. Relâche un peu la main arrière.';
-      else if (v >= (sim.geo.vStall / KN) * 1.04) msg = 'Tu as la vitesse : pied arrière un court instant (' + K('S', 'stick vers toi') + ') pour décoller.';
+      // (en train de pomper : la wing bat, les jambes aussi ; on encourage, sans commenter chaque coup)
+      if (mains && pompT > 0 && ltT <= 0.7) msg = 'Pompe en rythme : serre tout, relâche tout. La planche décolle vers ' + fr(vSeule, 0) + ' nœuds.';
+      else if (ltT > 0.7) msg = 'Le pied arrière (' + gAr + ') ne soulève la planche qu\'une fois lancée : il faut ' + fr(vDec, 0) + ' nœuds, tu es à ' + fr(v, 0) + '. Relâche-le : cabrée, la planche freine.' +
+                           (vide ? ' Et tiens la main arrière (' + bAr + ').' : '');
+      else if (vide && (mains || v < 2.5)) msg = mains ? 'La wing ne tire pas : tiens la main arrière (' + bAr + ') pour avancer, planche à plat, travers au vent.'
+                                                       : 'Borde la wing pour avancer (' + K('E', 'gâchette droite') + '), planche à plat, travers au vent.';
+      else if (at < 52 && v < 6) msg = 'Trop près du vent : ' + (mains ? sousVent + ', vers la wing, pour abattre.' : 'avance la wing vers le nez (' + K('↑', 'stick droit vers l\'avant') + ') pour abattre.');
+      else if (at > 135 && v < 6) msg = 'Trop abattu : ' + (mains ? auVent + ', vers le vent, pour lofer.' : 'recule la wing (' + K('↓', 'stick droit vers l\'arrière') + ') pour lofer.');
+      else if (t.wingStall > 0.4 && t.sheet > 0.85 && (t.dynB || 0) < 0.1) msg = mains ? 'La wing décroche : relâche un instant la main arrière (' + bAr + ').'
+                                                                                     : 'Sur-bordé : la wing décroche. Choque un peu (' + K('Q', 'relâche un peu la gâchette droite') + ').';
+      else if (v >= vDec) msg = 'Tu as la vitesse : la planche va se soulever d\'elle-même vers ' + fr(vSeule, 0) + ' nœuds. ' +
+                                (mains ? 'Le pied arrière (' + gAr + '), un court instant, la fait décoller tout de suite.' : 'Un court appui sur le pied arrière (' + K('S', 'stick vers toi') + ') la fait décoller tout de suite.');
       else if ((t.pitch || 0) > 5 * DEG && v < 5.5) msg = 'Planche trop cabrée : elle freine. Remets-la à plat pour accélérer.';
-      else if (v > 2.5 && slowT > 2.4) msg = 'La vitesse plafonne : pompe ! Appuie et relâche ensemble ' + K('Espace et Maj', 'les deux gâchettes') + ', une à deux fois par seconde.';
-      else if (t.sheet > 0.12) msg = 'Laisse la planche accélérer à plat ; le décollage se fait vers ' + fr(sim.geo.vStall / KN * 1.07, 0) + ' nœuds.';
+      else if (v > 2.5 && slowT > 2.4) {
+        if (mains && (ctl.sheet || 0) < 0.78) msg = 'La vitesse plafonne : la main arrière seule (' + bAr + ') donne toute la puissance.';
+        else if (mains) msg = 'La vitesse plafonne : pompe ! Serre tout, relâche tout (LB, RB, LT et RT ensemble), une à deux fois par seconde.';
+        else msg = 'La vitesse plafonne : pompe ! ' + K('Appuie et relâche ensemble Espace et Maj', 'Appuie et relâche ensemble les deux gâchettes') + ', une à deux fois par seconde.';
+      }
+      else if (!vide) msg = 'Laisse la planche accélérer à plat : elle décolle d\'elle-même vers ' + fr(vSeule, 0) + ' nœuds.';
     } else {
-      if (t.rideFrac > 0.80) msg = 'Trop haut : pied avant (' + K('W', 'stick vers l\'avant') + '), le foil va sortir de l\'eau.';
-      else if ((t.stall > 0.35 || v < (sim.geo.vStall / KN) * 0.98) && t.rideFrac < 0.6) msg = 'Trop lent, le foil décroche : borde, ou abats un peu pour reprendre de la vitesse.';
-      else if (t.rideFrac < 0.14) msg = 'Trop bas : pied arrière (' + K('S', 'stick vers toi') + ').';
-      else if (sim.airT < 2.5 && (t.pitch || 0) > 4.5 * DEG) msg = 'Pied avant ! Remets la planche à plat.';
-      else if (t.overpower || (t.czSat && t.wingForce > 260 && Math.abs(t.psiDot || 0) < 0.3)) msg = 'Trop de puissance : choque (' + K('Q', 'relâche la gâchette') + ') ou monte la wing.';
-      else if (t.tipDepth > -0.12) msg = 'Le bout de la wing frôle l\'eau : monte-la (' + K('→ ou ←', 'stick droit') + ').';
-      else if (t.wingStall > 0.4 && t.sheet > 0.85) msg = 'Sur-bordé : la wing décroche. Relâche un peu la main arrière.';
+      if (t.rideFrac > 0.80 || (hautT > 0 && t.rideFrac > 0.68)) msg = mains ? 'Trop haut : pied avant (' + gAv + '), le foil va sortir de l\'eau.' : 'Trop haut : pied avant (' + K('W', 'stick vers l\'avant') + '), le foil va sortir de l\'eau.';
+      // les mains ne tirent pas : la planche ralentit et va se reposer, quelle que soit la suite
+      else if (videT > 1) msg = 'La wing ne tire pas : tiens la main arrière (' + bAr + '), sinon la planche se repose.';
+      else if ((t.stall > 0.35 || v < vS * 0.98) && t.rideFrac < 0.6) msg = 'Trop lent, le foil décroche : ' + (mains && (ctl.sheet || 0) > 0.8 ? 'abats un peu (' + sousVent + ')' : tire + ', ou abats un peu') + ' pour reprendre de la vitesse.';
+      // (dans les deux secondes qui suivent le décollage, la planche monte encore d'elle-même : on ne dit rien)
+      else if ((t.rideFrac < 0.14 || (rasT > 0 && t.rideFrac < 0.26)) && sim.airT > 2) msg = mains ? 'Trop bas : pied arrière (' + gAr + ').' : 'Trop bas : pied arrière (' + K('S', 'stick vers toi') + ').';
+      // juste après le décollage, planche encore cabrée par un appui arrière : au clavier l'appui reste, il faut le reprendre ;
+      // à la manette, il suffit de relâcher (sans appui, la planche se remet à plat d'elle-même en accélérant)
+      else if (sim.airT < 2.5 && (t.pitch || 0) > 4.5 * DEG && (ctl.lean || 0) < -0.15)
+        msg = kb ? 'Pied avant (W) ! Remets la planche à plat.' : (mains ? 'Relâche le pied arrière (' + gAr + ') : la planche se remet à plat.' : 'Relâche le stick : la planche se remet à plat.');
+      // le cap, avant la puissance : une planche qui abat perd son vent, et c'est la wing qui semble ne plus répondre
+      else if (mouT > 1.5) msg = 'Tu descends dans le vent : il vient de derrière, la wing ne tire presque plus. ' +
+                                 K('Carre du côté du vent (' + (sg ? 'A' : 'D') + ')', 'Stick gauche vers le vent', 'S' + auVent.slice(1) + ', vers le vent,') + ' pour revenir au travers.';
+      else if (bearT > 1.1 || volT > 0.7) msg = (sim.airT < 6 ? 'Tu voles ! ' : '') + 'La wing t\'emmène sous le vent : ' +
+                                                K('penche-toi du côté du vent (' + (sg ? 'A' : 'D') + ')', 'stick gauche vers le vent', auVent + ', vers le vent,') + ' pour tenir ton cap.';
+      else if (mains ? cedeT > 2.4 : t.overpower) msg = mains ? 'Beaucoup de vent : la main arrière seule ne tient pas la wing fermée. Tiens les deux mains (LB + RB) : mi-puissance.'
+                                                              : 'Trop de puissance : choque (' + K('Q', 'relâche la gâchette') + ') ou monte la wing.';
+      else if (mains ? satT > 2.2 : satT > 0) msg = mains ? 'Trop de puissance : tiens les deux mains (LB + RB), ou relâche un instant la main arrière (' + bAr + ').'
+                                                                                       : 'Trop de puissance : choque (' + K('Q', 'relâche la gâchette') + ') ou monte la wing.';
+      else if (t.tipDepth > -0.12) msg = mains ? 'Le bout de la wing frôle l\'eau : relâche un instant la main arrière (' + bAr + '), ou tiens les deux mains.'
+                                              : 'Le bout de la wing frôle l\'eau : monte-la (' + K('→ ou ←', 'stick droit') + ').';
+      else if (t.wingStall > 0.4 && t.sheet > 0.85) msg = mains ? 'La wing décroche : relâche un instant la main arrière (' + bAr + ').'
+                                                               : 'Sur-bordé : la wing décroche. Choque un peu (' + K('Q', 'relâche un peu la gâchette droite') + ').';
       else if (toeT > 3.5 && Math.abs(t.psiDot || 0) < 0.15) msg = 'Tu navigues toeside : change de pieds (' + K('G', 'Y') + ') quand le vol est stable.';
-      else if (bearT > 1.1) msg = 'La wing t\'emmène sous le vent : penche-toi du côté du vent (' + K((t.sigma || 1) > 0 ? 'A' : 'D', 'stick gauche vers le vent') + ') pour tenir ton cap.';
       else if (at < 38) msg = 'Face au vent : continue le virement ou abats, tu perds ta vitesse.';
+      else if (basT > 5) msg = 'Tu voles bas : un peu de pied arrière (' + K('S', 'stick vers toi', gAr) + ') pour monter vers le milieu du mât. Sans appui, la planche garde sa hauteur.';
       else {
         var tips = SEA[S.sea].H > 0 ? TIPS_SWELL.concat(TIPS) : TIPS;
         tipT += 0.4; if (tipT > 14) { tipT = 0; tipI = (tipI + 1) % tips.length; }
-        if (tipT < 6 && stats.time > 25) msg = tips[tipI % tips.length];
+        if (tipT < 6 && stats.time > 25 && calmeT > 4) { msg = tips[tipI % tips.length]; astuce = true; }      // une astuce ne vient qu'après quatre secondes sans conseil
       }
     }
+    calmeT = (msg && !astuce) ? 0 : calmeT + 0.4;
     hud.setCoach(msg);
+  }
+
+  // Manette, pieds aux gâchettes et mains à LB et RB : quelle gâchette est le pied avant, quel bouton est la main
+  // arrière, en ce moment. Disposition « pieds et mains » : selon la position et le côté de la wing (pendant un
+  // changement, on garde l'ancien rôle jusqu'à mi-chemin). Disposition « LT monte, RT descend » : rôles fixes.
+  function roles(o) {
+    var corps = S.manette === 'corps', gDev = !corps ? false : piedW >= 0, dArr = !corps ? true : coteW >= 0;
+    return { feet: { front: gDev ? 'LT' : 'RT', back: gDev ? 'RT' : 'LT', pf: o ? (gDev ? o.lt : o.rt) : 0, pb: o ? (gDev ? o.rt : o.lt) : 0, gaucheDevant: gDev, corps: corps },
+             mains: { ar: dArr ? 'RB' : 'LB', av: dArr ? 'LB' : 'RB', par: o ? (dArr ? o.md : o.mg) : 0, pav: o ? (dArr ? o.mg : o.md) : 0, droiteArriere: dArr, corps: corps } };
   }
 
   // ---------------- boucle ----------------
@@ -653,14 +843,28 @@
     if (renderer.tick(raw)) { if (sailing) hud.toast('Rendu allégé pour rester fluide', 'info', 2.2); else if (!story) refreshMenu(); }
     var persist = sim.assist.trimK === 0;
     sinceFly = sim.tel.flying ? 0 : sinceFly + dt;
+    // Manette « pieds et mains » : la main arrière est celle du côté de la queue, donc la droite (RB) quand la wing est à
+    // tribord, la gauche (LB) quand elle est à bâbord ; le pied avant est le gauche (LT) en regular, le droit (RT) en
+    // goofy. Ces rôles suivent les changements de mains et de pieds en un tiers de seconde, en passant par zéro : la
+    // wing et la planche ne sautent pas d'une commande à son contraire.
+    if (snap || !sailing) { coteW = sim.sigma; piedW = sim.stance; }
+    else {
+      coteW = coteW < sim.sigma ? Math.min(sim.sigma, coteW + 6 * dt) : Math.max(sim.sigma, coteW - 6 * dt);
+      piedW = piedW < sim.stance ? Math.min(sim.stance, piedW + 6 * dt) : Math.max(sim.stance, piedW - 6 * dt);
+    }
     // au clavier, la carre reste où on l'a mise quand c'est elle qui tient le cap (en vol, Réaliste et Expert)
-    var o = input.poll(dt, { leanPersistent: persist && sailing, rollPersistent: sim.assist.rollTrimK === 0 && sailing && sinceFly < 1.5 });
+    var o = input.poll(dt, { leanPersistent: persist && sailing, rollPersistent: sim.assist.rollTrimK === 0 && sailing && sinceFly < 1.5, padLayout: S.manette, cote: coteW, pied: piedW, genoux: sim.tel.kn || 0 });
+    var mainsPad = input.device === 'gamepad' && S.manette !== 'classique';      // les mains à LB et RB, les pieds à LT et RT
     var pr = input.pressed, t = sim.tel, view = { dt: dt, snap: snap }, hudState = state;
 
     if (story && !sailing) {                               // l'histoire, à terre ou devant un écran : c'est elle qui cadre l'image
       if (pr.mute) setSound(!S.sound);
       view = recit.image(dt, pr); hudState = view.hud || 'menu'; sim.t += dt;
-    } else if (!sailing) { menuInput(pr); sim.t += dt; }
+    } else if (!sailing) {
+      if (input.reg) { if (pr.pause) input.reglageFin(); }           // réglage de la manette en cours : Échap l'abandonne
+      else menuInput(pr);
+      sim.t += dt;
+    }
     else {
       if (pr.pause && !story) pause();
       if (pr.camera) { renderer.camMode = (renderer.camMode + 1) % 4; hud.toast(['Caméra : poursuite', 'Caméra : latérale', 'Caméra : haute', 'Caméra : de face'][renderer.camMode], 'info', 1.2); }
@@ -680,10 +884,16 @@
         else if (pr.reset && t.flying) hud.toast('Maintiens pour repartir', 'info', 0.9);
       } else if (!o.resetHeld) resetT = 0;
 
-      ctl.lean = o.lean; ctl.roll = o.roll; ctl.sheet = o.sheet; ctl.crouch = o.crouch; ctl.wingFA = o.wingFA;
-      // stick droit latéral : vers la wing = plus basse, à l'opposé = au-dessus de la tête
-      // (au clavier : → = plus haute, ← = plus basse)
-      ctl.wingUp = input.device === 'gamepad' ? -o.wingLat * sim.sigma * (renderer.camMode === 3 ? -1 : 1) : o.wingLat;
+      ctl.lean = o.lean; ctl.roll = o.roll; ctl.sheet = o.sheet; ctl.crouch = o.crouch; ctl.grip = o.grip;
+      // La wing le long de la planche. Avec les mains à LB et RB, aucune commande ne la place : sur l'eau, où c'est elle
+      // qui fait tourner la planche, le rider la déplace de lui-même quand le joueur demande à tourner au stick gauche
+      // (vers le nez pour abattre, vers la queue pour lofer) ; en vol, elle reste au milieu et c'est la carre qui tourne.
+      ctl.wingFA = o.wingFA + (mainsPad ? 0.5 * o.roll * sim.sigma * (1 - (t.foil || 0)) : 0);
+      // hauteur de la wing : donnée par les mains à la manette (elle monte quand la main avant l'ouvre, descend un peu
+      // quand la main arrière la ferme). Disposition classique : stick droit latéral, vers la wing = plus basse, à
+      // l'opposé = au-dessus de la tête. Clavier : → = plus haute, ← = plus basse.
+      ctl.wingUp = (o.wingUp !== null && o.wingUp !== undefined) ? o.wingUp
+                 : (input.device === 'gamepad' ? -o.wingLat * sim.sigma * (renderer.camMode === 3 ? -1 : 1) : o.wingLat);
       ctl.flip = o.flip; ctl.feet = o.feet;
       // le bouton d'action ne compte qu'après avoir été relâché une fois (il a pu servir à lancer la partie)
       if (!o.action) actArmed = true;
@@ -716,7 +926,17 @@
       if (br && !breachPrev) input.rumble(0.1, 0.7, 140);
       breachPrev = br;
       spray(dt);
+      pompT = (ctl.crouch || 0) > 0.5 ? 2 : Math.max(0, pompT - dt);
       coach(dt);
+      journalT += dt;
+      if (journalT >= 1) {
+        journalT = 0;
+        journal.push(Math.round(stats.time) + ' s | ' + (t.crashed ? 'chute' : (t.posture === 'swim' ? 'dans l\'eau' : (t.flying ? 'en vol' : (t.posture === 'kneel' ? 'à genoux' : 'debout')))) + ' | ' + fr(t.speedKn || 0) + ' nd | ' +
+                     Math.round(Math.abs(t.twa || 0) / DEG) + '° du vent | wing ' + Math.round((ctl.sheet || 0) * 100) + ' % demandés, ' + Math.round((t.sheet || 0) * 100) + ' % | traction ' +
+                     Math.round(100 * (t.wingForceF || 0) / (t.Fhold || 1)) + ' % | ' + (o.lt === null ? '' : 'LT ' + Math.round(o.lt * 100) + ' RT ' + Math.round(o.rt * 100) + ' LB ' + Math.round((o.mg || 0) * 100) + ' RB ' + Math.round((o.md || 0) * 100) + ' | ') +
+                     'carre ' + Math.round((ctl.roll || 0) * 100) + ' | ' + input.ligneBrute());
+        if (journal.length > 60) journal.shift();
+      }
       if (story) { recit.enCourse(dt, pr); view.pnj = recit.gens(); view.noGrid = true; hudState = 'play'; }
     }
     updateAudio(dt);
@@ -725,16 +945,19 @@
     hud.draw(sim, { state: hudState, stats: stats, ctl: ctl, device: input.device, showHelp: !!S.help, persist: persist, rollPersist: sim.assist.rollTrimK === 0,
                     assistLabel: ASSIST[S.assist][0] + (S.physics === 'avance' ? ' · physique avancée' : ''), crashText: crashText, fullStart: sim.fullStart,
                     place: story ? 'Anse-au-Vent · ' + histoire.titre : curSpot.label + ' · ' + SEA[S.sea].label, coachTop: story ? recit.hautConseil() : 0,
-                    story: story, noReset: story && histoire.defi }, dt);
+                    story: story, noReset: story && histoire.defi, pad: S.manette, cote: coteW,
+                    // manette, pieds aux gâchettes et mains à LB et RB : qui est le pied avant, qui est la main arrière, et leurs appuis
+                    feet: (mainsPad && o.lt !== null) ? roles(o).feet : null, mains: (mainsPad && o.mg !== null) ? roles(o).mains : null }, dt);
     if (state === 'menu' || state === 'pause') {
-      $('padInfo').textContent = input.gpName ? ('Manette détectée : ' + input.gpName.slice(0, 60) + (input.gpMapping === 'standard' ? '' : ' (disposition non standard : vérifie les gâchettes)'))
+      $('padInfo').textContent = input.gpName ? ('Manette détectée : ' + input.gpName.slice(0, 60))
                                               : (input.gpDenied ? 'Manette indisponible ici : la page qui contient le jeu ne l\'autorise pas. Le clavier fonctionne.'
                                                                 : 'Manette : branche-la puis appuie sur un bouton pour qu\'elle soit détectée.');
+      padTest(dt);
     }
   }
 
   // accès pour les tests et la mise au point
-  window.__foil = { sim: sim, input: input, renderer: renderer, hud: hud, settings: S, play: play, pause: pause, spots: SPOTS, sea: SEA,
+  window.__foil = { sim: sim, input: input, renderer: renderer, hud: hud, settings: S, play: play, pause: pause, spots: SPOTS, sea: SEA, ctl: ctl,
                     story: openStory, recit: function () { return recit; },
                     state: function () { return state; }, stats: function () { return stats; }, minWind: function () { return mwCache[mwKey()]; } };
   tellSound();

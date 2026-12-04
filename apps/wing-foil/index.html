@@ -17,7 +17,7 @@
     <header>
       <div>
         <h1 id="menuTitle">Wing Foil Simulation</h1>
-        <p class="sub" id="menuSub">Version 4.0</p>
+        <p class="sub" id="menuSub">Version 4.4</p>
       </div>
       <div class="headBtns">
         <button id="btnFull" class="ghost" type="button">Plein écran</button>
@@ -117,6 +117,15 @@
         </div>
         <p class="hint" id="startHint"></p>
         <div class="row" data-row>
+          <span class="lab">Manette</span>
+          <div class="segs">
+            <button class="nav seg" data-set="manette" data-val="corps" type="button">Pieds et mains</button>
+            <button class="nav seg" data-set="manette" data-val="gachettes" type="button">LT monte · RT descend</button>
+            <button class="nav seg" data-set="manette" data-val="classique" type="button">Classique</button>
+          </div>
+        </div>
+        <p class="hint" id="padLayoutHint"></p>
+        <div class="row" data-row>
           <span class="lab">Conseils</span>
           <div class="segs">
             <button class="nav seg" data-set="coach" data-val="1" type="button">Oui</button>
@@ -142,12 +151,13 @@
       <section class="help">
         <h2>Les gestes</h2>
         <ol class="steps">
-          <li><b>À genoux</b>, wing en l'air, travers au vent : <b>borde</b> (main arrière) pour avancer.</li>
+          <li><b>À genoux</b>, travers au vent : <b>tire la main arrière</b> et tiens-la (elle ferme la wing, qui prend le vent) pour avancer.</li>
           <li>Dès que la planche avance, <b>lève-toi</b>. Debout à l'arrêt, elle est instable.</li>
-          <li>Planche à plat pour accélérer ; vers 7 nœuds, <b>pied arrière</b> un court instant : elle décolle.</li>
-          <li><b>Pied avant</b> tout de suite pour la remettre à plat et tenir la hauteur.</li>
+          <li>Planche à plat pour accélérer : c'est <b>la vitesse</b> qui la fait décoller, vers 8 nœuds. Un court appui sur le <b>pied arrière</b> la soulève un peu plus tôt.</li>
+          <li>En vol, sans appui, elle vole à plat : <b>pied arrière</b> pour monter, <b>pied avant</b> pour descendre, par petites touches.</li>
           <li>En vol, <b>carre du côté du vent</b> pour tenir ton cap : relâchée, la wing t'emmène sous le vent (sauf en Assisté).</li>
-          <li>Pas assez de vent ? <b>Pompe</b> la wing et la planche ensemble, en rythme.</li>
+          <li>Trop de puissance ? Tiens <b>les deux mains</b> (mi-puissance), ou relâche la main arrière : la wing s'ouvre.</li>
+          <li>Pas assez de vent ? <b>Pompe</b> la wing et la planche ensemble, en rythme : mains et jambes serrent, puis relâchent.</li>
           <li>Pour virer : de la vitesse, carre au vent, wing au-dessus de la tête, <b>change de mains</b> face au vent, puis <b>change de pieds</b>.</li>
           <li>Tombé ? <b>Remonte</b> sur la planche, à genoux, et recommence.</li>
         </ol>
@@ -158,7 +168,7 @@
               <tr><td><kbd>Entrée</kbd></td><td>remonter / se lever / à genoux</td></tr>
               <tr><td><kbd>W</kbd> <kbd>S</kbd></td><td>pied avant / pied arrière</td></tr>
               <tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>carre gauche / droite (en vol, elle reste où tu l'as mise)</td></tr>
-              <tr><td><kbd>E</kbd> <kbd>Q</kbd></td><td>border / choquer</td></tr>
+              <tr><td><kbd>E</kbd> <kbd>Q</kbd></td><td>border / choquer : tirer / relâcher la main arrière</td></tr>
               <tr><td><kbd>Espace</kbd></td><td>pomper la wing</td></tr>
               <tr><td><kbd>Maj</kbd></td><td>fléchir (pomper la planche)</td></tr>
               <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>wing vers le nez / la queue</td></tr>
@@ -171,20 +181,32 @@
           </div>
           <div>
             <h3>Manette Xbox</h3>
-            <table>
+            <table id="padTable">
               <tr><td><kbd>A</kbd></td><td>remonter / se lever / à genoux</td></tr>
-              <tr><td>Stick gauche</td><td>ton poids (pieds, carre)</td></tr>
-              <tr><td>Gâchette droite</td><td>border ; à-coups = pomper</td></tr>
-              <tr><td>Gâchette gauche</td><td>fléchir (pomper la planche)</td></tr>
-              <tr><td>Stick droit</td><td>position de la wing</td></tr>
-              <tr><td><kbd>X</kbd></td><td>changer de mains</td></tr>
-              <tr><td><kbd>Y</kbd></td><td>changer de pieds</td></tr>
-              <tr><td><kbd>B</kbd></td><td>repartir</td></tr>
-              <tr><td><kbd>RB</kbd> <kbd>LB</kbd></td><td>caméra / aide</td></tr>
-              <tr><td>Croix ↑ ↓</td><td>vent ±1 nœud</td></tr>
-              <tr><td><kbd>Start</kbd></td><td>pause et réglages</td></tr>
+              <tr><td><kbd>LT</kbd> <kbd>RT</kbd></td><td>pied gauche / pied droit</td></tr>
+              <tr><td><kbd>LB</kbd> <kbd>RB</kbd></td><td>main gauche / main droite</td></tr>
+              <tr><td>Stick gauche ← →</td><td>tourner (la carre)</td></tr>
             </table>
           </div>
+        </div>
+        <div class="padtest">
+          <h3>Essai de la manette</h3>
+          <div class="pt">
+            <span class="ptg">LT <i class="ptbar"><b id="ptLT"></b></i></span>
+            <span class="ptg">RT <i class="ptbar"><b id="ptRT"></b></i></span>
+            <span class="ptg"><i class="ptbtn" id="ptLB">LB</i> <i class="ptbtn" id="ptRB">RB</i></span>
+            <span class="ptg">Stick gauche <i class="ptsq"><b id="ptL"></b></i></span>
+            <span class="ptg">Stick droit <i class="ptsq" id="ptRsq"><b id="ptR"></b></i></span>
+          </div>
+          <p class="ptinfo" id="ptInfo">Branche la manette et appuie sur un de ses boutons.</p>
+          <p class="ptinfo brut" id="ptBrut"></p>
+          <div class="row" data-row>
+            <button id="btnPadSetup" class="nav ghost small" type="button" title="Si les barres LT et RT ne suivent pas tes doigts ci-dessus : montre les gâchettes au jeu, il retient les entrées qui bougent">Régler LT et RT</button>
+            <button id="btnPadStick" class="nav ghost small" type="button" title="Le stick droit ne sert qu'en disposition classique et dans le hameau. Si son point ne suit pas ton pouce ci-dessus : montre-le au jeu en deux gestes">Régler le stick droit</button>
+            <button id="btnPadAuto" class="nav ghost small" type="button" hidden>Oublier ce réglage</button>
+            <button id="btnPadDiag" class="nav ghost small" type="button" title="Un souci avec la manette ? Ce bouton copie ce que le navigateur en donne, ce que le jeu en lit et la dernière minute de navigation : colle ce texte dans ton message">Copier le diagnostic</button>
+          </div>
+          <textarea id="ptDiag" class="ptdiag" readonly hidden rows="7" aria-label="Diagnostic de la manette"></textarea>
         </div>
       </section>
     </div>
@@ -195,8 +217,19 @@
         <button id="btnRestart" class="nav ghost" type="button" hidden>Repartir du début</button>
         <button id="btnStory" class="nav story" type="button" title="Une saison à Anse-au-Vent : le hameau à pied, la boutique d'Odile, les défis de la baie">Mode histoire</button>
       </div>
-      <p class="pad" id="padInfo">Manette : appuie sur un bouton pour qu'elle soit détectée.</p>
+      <p class="pad"><span id="padInfo">Manette : appuie sur un bouton pour qu'elle soit détectée.</span>
+        <span class="padmini" id="padMini" hidden>LT <i class="ptbar"><b id="pmLT"></b></i> RT <i class="ptbar"><b id="pmRT"></b></i> <i class="ptbtn" id="pmLB">LB</i><i class="ptbtn" id="pmRB">RB</i> stick <i class="ptsq"><b id="pmL"></b></i></span></p>
     </footer>
+  </div>
+</div>
+
+<div id="padSetup" class="setup" hidden>
+  <div class="setupCard">
+    <h2>Réglage de la manette</h2>
+    <p class="setupEtape" id="padSetupEtape"></p>
+    <p class="setupTxt" id="padSetupTxt"></p>
+    <p class="setupAide">Le jeu retient l'entrée qui bouge. <kbd>Échap</kbd> : annuler.</p>
+    <button id="btnPadCancel" class="ghost small" type="button">Annuler</button>
   </div>
 </div>
 

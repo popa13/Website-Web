@@ -388,14 +388,24 @@
     }
     function aide(retour) {
       var ch = [{ t: 'Compris', a: retour || 'fin' }];
-      function l(a, b, c) { return '<tr><td style="padding:2px 14px 2px 0;">' + a + '</td><td style="padding:2px 14px 2px 0;color:#cfe0ec;">' + b + '</td><td style="padding:2px 0;color:#cfe0ec;">' + c + '</td></tr>'; }
-      var h = '<div class="hc" style="left:50%;top:50%;transform:translate(-50%,-50%);width:640px;padding:16px 22px 14px;"><div class="titre">Les commandes</div>' +
-        '<div style="display:flex;gap:26px;margin-top:8px;"><div style="flex:1;"><div class="st">À pied</div><table style="font-size:11.5px;width:auto;">' +
+      function l(a, b, c) { return '<tr><td style="padding:2px 14px 2px 0;white-space:nowrap;">' + a + '</td><td style="padding:2px 14px 2px 0;color:#cfe0ec;white-space:nowrap;">' + b + '</td><td style="padding:2px 0;color:#cfe0ec;white-space:nowrap;">' + c + '</td></tr>'; }
+      var h = '<div class="hc" style="left:50%;top:50%;transform:translate(-50%,-50%);width:800px;padding:16px 22px 14px;"><div class="titre">Les commandes</div>' +
+        '<div style="display:flex;gap:30px;margin-top:8px;"><div style="flex:none;"><div class="st">À pied</div><table style="font-size:11.5px;width:auto;">' +
         l('Marcher', 'Stick gauche', 'W A S D') + l('Regarder autour', 'Stick droit', '← →') + l('Parler, mettre à l’eau', 'A', 'Entrée') + l('Carte du port', 'Y', 'G') + l('Menu', 'Start', 'Échap') + '</table></div>' +
-        '<div style="flex:1.25;"><div class="st">Sur l’eau</div><table style="font-size:11.5px;width:auto;">' +
-        l('Pied avant / arrière', 'Stick gauche ↑ ↓', 'W / S') + l('Carre : se pencher au vent', 'Stick gauche ← →', 'A / D') + l('Border / choquer', 'Gâchette droite', 'E / Q') + l('Pomper wing et planche', 'Les deux gâchettes', 'Espace + Maj') +
-        l('Changer de mains, de pieds', 'X, Y', 'F, G') + l('Se lever, se mettre à genoux', 'A', 'Entrée') + l('Tout lâcher', 'Relâcher la gâchette', 'X') + l('Pause, rentrer au port', 'Start', 'Échap') + '</table></div></div>' +
-        '<div class="dim" style="font-size:11px;margin-top:8px;">En vol, sans carre du côté du vent, la wing t’emmène sous le vent. Le menu du jeu détaille toutes les commandes.</div>' +
+        '<div style="flex:none;"><div class="st">Sur l’eau' + (S.manette === 'classique' ? ' · manette classique' : '') + '</div><table style="font-size:11.5px;width:auto;">' +
+        (S.manette === 'classique'
+          ? l('Pied avant / arrière', 'Stick gauche ↑ ↓', 'W / S') + l('Carre : se pencher au vent', 'Stick gauche ← →', 'A / D') + l('Border / choquer', 'Gâchette droite', 'E / Q') + l('Pomper wing et planche', 'Les deux gâchettes', 'Espace + Maj')
+          : (S.manette === 'gachettes'
+              ? l('Monter / descendre', 'LT / RT', 'S / W : pied arrière / avant') + l('La wing tire / se vide', 'RB / LB', 'E / Q : border / choquer')
+              : l('Pied gauche / pied droit', 'LT / RT', 'W / S : pied avant / arrière') + l('Main gauche / main droite', 'LB / RB', 'E / Q : border / choquer') +
+                l('Monter / descendre', 'le pied arrière / le pied avant', 'S / W') + l('La wing tire / se vide', 'la main arrière / la main avant', 'E / Q')) +
+            l('Mi-puissance', 'LB + RB', '') + l('Tourner : carre au vent', 'Stick gauche ← →', 'A / D') +
+            l('Pomper wing et planche', 'LB + RB + LT + RT : tout serrer', 'Espace + Maj')) +
+        (S.manette === 'classique' ? l('Placer la wing', 'Stick droit', 'Flèches') : l('Placer la wing', 'elle suit tes mains', 'Flèches')) +
+        l('Changer de mains, de pieds', 'X, Y', 'F, G') + l('Se lever, se mettre à genoux', 'A', 'Entrée') +
+        (S.manette === 'classique' ? l('Tout lâcher', 'Relâcher la gâchette', 'X') : '') + l('Pause, rentrer au port', 'Start', 'Échap') + '</table></div></div>' +
+        '<div class="dim" style="font-size:11px;margin-top:8px;">' + (S.manette === 'corps' ? 'Le pied avant et la main arrière changent de côté avec les pieds et les mains : l’écran dit qui est qui. ' : '') +
+        'En vol, sans carre du côté du vent, la wing t’emmène sous le vent. Le menu du jeu détaille toutes les commandes.</div>' +
         '<div style="text-align:right;margin-top:10px;">' + choix(ch) + '</div></div>';
       montrer({ genre: 'aide', choix: ch, horizontal: true, retour: retour }, h);
     }

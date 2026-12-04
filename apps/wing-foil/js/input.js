@@ -2,16 +2,46 @@
  * FoilInput — clavier + manette (Gamepad API)
  * ------------------------------------------------------------------
  * Sorties (lues une fois par image avec poll(dt, opts)) :
- *   lean   -1..1  (+ = poids sur le pied avant)
+ *   lean   -1..1  (+ = poids sur le pied avant : le foil descend ; − = pied arrière : il monte)
  *   roll   -1..1  (+ = carre à droite / tribord)
  *   sheet   0..1  (main arrière : 0 = lâchée, ~0,85 = puissance max, 1 = sur-bordé)
  *   crouch  0..1  (flexion des jambes ; relâcher = pousser)
  *   wingFA -1..1  (+ = wing vers le nez)
- *   wingLat -1..1 (+ = wing vers la droite de l'écran)
+ *   wingLat -1..1 (+ = wing vers la droite de l'écran ; clavier et disposition classique)
+ *   wingUp -1..1  (+ = wing plus haute) quand la disposition la donne directement, sinon null (le jeu la tire de wingLat)
  *   flip, feet, action : niveaux (bouton tenu) ; pressed.xxx : fronts montants
  *   action = remonter sur la planche / se lever / se remettre à genoux (Entrée, bouton A)
+ *   lt, rt  0..1 : appui lu sur les gâchettes, pour l'affichage (null au clavier et en disposition classique)
+ *   mg, md  0..1 : force de la main gauche (LB) et de la main droite (RB), pour l'affichage (null de même)
+ *   grip 0..1 : part de la force des bras que les mains engagent (voir GRIP_MIN, GRIP_DEUX) ; null au clavier et en
+ *               disposition classique, où le rider engage tout
+ *
+ * Trois dispositions de manette (opts.padLayout) :
+ *   'corps' (par défaut) : la manette est le corps du rider. Les gâchettes sont ses pieds, les boutons du haut ses
+ *       mains, la gauche à gauche.
+ *         LT, RT   le poids sur le pied gauche, sur le pied droit. Le pied avant fait descendre le foil, le pied
+ *                  arrière le fait monter : en regular (pied gauche devant, opts.pied = +1), LT descend et RT monte ;
+ *                  en goofy (opts.pied = −1), c'est l'inverse. Les deux ensemble, à fond : les jambes fléchissent.
+ *         LB, RB   la main gauche, la main droite tirent sur la wing. La main arrière la ferme : elle prend le vent et
+ *                  tire ; la main avant l'ouvre et la monte au-dessus de la tête : elle se vide. Wing à tribord
+ *                  (opts.cote = +1), la main arrière est la droite (RB) ; wing à bâbord, c'est la gauche (LB).
+ *                  Quatre tenues, donc : aucune main (tenue minimale, WING_MIN : le vent porte la wing, elle tire à
+ *                  peine), main arrière seule (pleine puissance, WING_MAX), les deux (traction moyenne, WING_C), main
+ *                  avant seule (wing vide, au-dessus de la tête). LB et RB sont des boutons tout ou rien : la force de
+ *                  chaque main monte et retombe en quelques centièmes de seconde, et c'est la simulation qui borne la
+ *                  vitesse des bras. Des appuis répétés de la main arrière : pomper la wing. Jambes fléchies
+ *                  (LT + RT), les deux mains ensemble la ferment à fond : on pompe en serrant tout, puis en relâchant tout.
+ *         Stick gauche ← → : la carre, pour tourner. Le stick droit ne sert pas.
+ *   'gachettes' : les mêmes commandes avec des rôles fixes, quels que soient la position et le côté de la wing : LT fait
+ *       monter le foil (pied arrière), RT le fait descendre (pied avant) ; RB est la main arrière, LB la main avant.
+ *   'classique' : stick gauche = pieds et carre, gâchette droite = border, gâchette gauche = fléchir, stick droit =
+ *       position de la wing.
  * Pour les écrans de l'histoire (js/recit.js) : pressed.tabPrev / tabNext (Q / E, LB / RB) changent d'onglet,
  *   pressed.stickUp / stickDown / stickLeft / stickRight : le stick gauche utilisé comme une croix.
+ *
+ * Lecture de la manette : selon le navigateur et la façon dont elle est branchée, la même manette n'arrive pas de la
+ * même façon (voir profilDe). Quand aucune lecture connue ne convient, le joueur peut montrer lui-même ses gâchettes
+ * et son stick droit (reglageDebut) ; ce réglage est gardé pour cette manette.
  */
 (function (root) {
   'use strict';
@@ -29,6 +59,95 @@
     Escape: 1, Enter: 1, KeyV: 1, Backspace: 1
   };
 
+  // ------------------------------------------------------------------
+  // Où lire les sticks, les gâchettes et les boutons
+  // ------------------------------------------------------------------
+  // Sous Linux, une manette Xbox arrive au jeu de quatre façons :
+  //  « standard »   Chrome, Chromium, Firefox récent : 4 axes, gâchettes = boutons 6 et 7, analogiques.
+  //  « evdev-xpad » Firefox depuis la version 123, manette filaire ou sur sa clé (pilote xpad) : la disposition est
+  //                 annoncée « standard », mais les gâchettes sont deux axes en plus (4 = LT, 5 = RT), au repos à −1,
+  //                 et les boutons 6 et 7 restent muets. Lu comme une manette standard, LT et RT ne font rien.
+  //  « evdev-hid »  le même Firefox, manette en Bluetooth sans pilote dédié : le stick droit arrive sur les axes 4 et 5,
+  //                 les gâchettes sur les axes 6 (RT) et 7 (LT) ; les axes 2 et 3 n'existent pas et restent à 0.
+  //                 (Ces deux lectures « evdev » sont déduites du code de Firefox et de rapports de bogues, pas d'essais
+  //                 sur une vraie manette : l'essai du menu dit laquelle est retenue, et le réglage à la main prime.)
+  //  « brut »       lecture brute (ancien Firefox, manette que Chrome ne reconnaît pas) :
+  //                 axes [LX, LY, LT, RX, RY, RT, croixX, croixY], boutons [A, B, X, Y, LB, RB, Back, Start, …].
+  // Une source de gâchette est { a: axe, b: bouton } : l'axe s'il a déjà parlé, sinon le bouton.
+  var BTN_STD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
+  var BTN_BRUT = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 6, start: 7 };
+  var PROFILS = {
+    'standard': 'standard (gâchettes : boutons 6 et 7)',
+    'evdev-xpad': 'Firefox (gâchettes sur les axes 4 et 5)',
+    'evdev-hid': 'Firefox en Bluetooth (stick droit sur les axes 4 et 5, gâchettes sur les axes 6 et 7)',
+    'brut': 'brute (gâchettes sur les axes 2 et 5)',
+    'appris': 'réglée à la main'
+  };
+  function profilDe(gp, st) {
+    var n = gp.axes.length, std = gp.mapping === 'standard';
+    if (!std && n >= 6) return { nom: 'brut', lx: 0, ly: 1, rx: 3, ry: 4, lt: { a: 2 }, rt: { a: 5 }, btn: BTN_BRUT, croix: n >= 8 ? [6, 7] : null };
+    if (n >= 8 && !st.droit23) return { nom: 'evdev-hid', lx: 0, ly: 1, rx: 4, ry: 5, lt: { a: 7, b: 6 }, rt: { a: 6, b: 7 }, btn: BTN_STD };
+    if (n >= 6) return { nom: 'evdev-xpad', lx: 0, ly: 1, rx: 2, ry: 3, lt: { a: 4, b: 6 }, rt: { a: 5, b: 7 }, btn: BTN_STD };
+    return { nom: 'standard', lx: 0, ly: 1, rx: 2, ry: 3, lt: { b: 6 }, rt: { b: 7 }, btn: BTN_STD };
+  }
+  // Appui sur une gâchette, de 0 à 1. Un axe de gâchette va de −1 (au repos) à +1 (à fond). Tant qu'il n'a jamais
+  // bougé, certains navigateurs le donnent à 0, ce qui se lirait « à mi-course » : on attend sa première vraie valeur.
+  // S'il revient ensuite se poser pile à 0, c'est qu'il va en réalité de 0 à 1, et on le lit ainsi.
+  // Un axe appris porte son repos (r) et sa valeur à fond (f).
+  function lireGachette(src, ax, bv, st) {
+    if (!src) return 0;
+    var a = src.a, x;
+    if (a !== undefined && a < ax.length) {
+      x = ax[a] || 0;
+      if (x !== 0) st.vu[a] = true;
+      if (src.r !== undefined) return (st.vu[a] || Math.abs(src.r) < 0.5) ? clamp((x - src.r) / (src.f - src.r), 0, 1) : 0;
+      if (st.vu[a]) {
+        if (x < -0.02) st.conv[a] = 'pm';                       // vue sous zéro : elle repose bien à −1
+        else if (x === 0 && st.conv[a] !== 'pm') { st.z[a] = (st.z[a] || 0) + 1; if (st.z[a] >= 3) st.conv[a] = 'zu'; }
+        else st.z[a] = 0;
+        return st.conv[a] === 'zu' ? Math.max(0, x) : (x + 1) / 2;
+      }
+    }
+    return src.b !== undefined ? bv(src.b) : 0;
+  }
+  // Certains navigateurs ne donnent des gâchettes que « relâchée » ou « à fond ». Une gâchette qui a sauté deux fois d'un
+  // extrême à l'autre sans jamais passer par une valeur intermédiaire est tenue pour telle : son appui devient alors une
+  // rampe (un tiers de seconde pour aller à fond), pour rester dosable. Une seule valeur intermédiaire, et elle est
+  // lue telle quelle pour de bon.
+  function doser(st, cle, v, dt) {
+    var avant = st.prec[cle]; st.prec[cle] = v;
+    if (v > 0.03 && v < 0.97) { st.analog[cle] = true; st.sauts[cle] = 0; }
+    else if (!st.analog[cle] && Math.abs(v - avant) > 0.9) st.sauts[cle]++;
+    if (st.analog[cle] || st.sauts[cle] < 2) { st.lisse[cle] = v; return v; }
+    st.lisse[cle] = approach(st.lisse[cle], v, 3.2, 9, dt);
+    return st.lisse[cle];
+  }
+  // Les étapes du réglage à la main : le joueur montre chaque commande, le jeu retient l'entrée qui a bougé.
+  var ETAPES = [
+    { cle: 'lt', genre: 'gachette', appui: 'Appuie à fond sur LT, la gâchette gauche, et garde-la enfoncée.', relache: 'Relâche LT.' },
+    { cle: 'rt', genre: 'gachette', appui: 'Appuie à fond sur RT, la gâchette droite, et garde-la enfoncée.', relache: 'Relâche RT.' },
+    { cle: 'rx', genre: 'stick', appui: 'Pousse le stick droit à fond vers la droite et tiens-le.', relache: 'Relâche le stick droit.' },
+    { cle: 'ry', genre: 'stick', appui: 'Tire le stick droit à fond vers toi (vers le bas) et tiens-le.', relache: 'Relâche le stick droit.' }
+  ];
+  var CLE_LIENS = 'foilgame.manette';
+  function etapesDe(quoi) { return quoi === 'stick' ? [ETAPES[2], ETAPES[3]] : (quoi === 'gachettes' ? [ETAPES[0], ETAPES[1]] : ETAPES); }
+  // Les mains aux boutons LB et RB : bordé de la wing selon les mains qui tirent.
+  //   aucune : 0,25, tenue minimale (sur l'eau, la planche avance au pas ; en vol, elle se repose en une dizaine de secondes) ;
+  //   les deux : 0,58 (la wing tire normalement, bas de la zone verte de l'instrument) ;
+  //   la main arrière seule : 0,86 (puissance maximale, haut de la zone verte) ; la main avant seule : 0 (wing vide).
+  // Hauteur de la wing (−1 à 1) : elle descend un peu quand la main arrière la ferme (pas à genoux : son bout traînerait
+  // dans l'eau), elle monte au-dessus de la tête quand la main avant l'ouvre ; en tenue minimale, elle est à mi-chemin.
+  var WING_MIN = 0.25, WING_C = 0.58, WING_MAX = 0.86;
+  var UP_MIN = 0.9 * (1 - WING_MIN / WING_C), UP_ARR = -0.3, UP_AV = 0.9;
+  // Force d'une main : elle monte en quelques centièmes de seconde quand on enfonce son bouton, et retombe en 0,15 s
+  // quand on le relâche : le bras se détend, il ne lâche pas la poignée. C'est ce qui fait que des appuis répétés de la
+  // main arrière pompent la wing (elle ne se vide pas entre deux coups) ; tenu relâché, le bouton la rend pour de bon.
+  var TAU_TIRE = 0.04, TAU_LACHE = 0.15;
+  // Part de la force des bras engagée dans chaque tenue (la simulation ouvre la wing dès que sa traction la dépasse) :
+  // sans tirer, un cinquième, si bien que la tenue minimale reste minimale par tous les vents ; les deux mains, 60 % ;
+  // la main arrière seule, tout. Par vent léger, c'est le bordé de la tenue qui limite ; par vent soutenu, cette part.
+  var GRIP_MIN = 0.2, GRIP_DEUX = 0.6;
+
   function FoilInput(target) {
     var self = this;
     this.keys = {};
@@ -37,15 +156,22 @@
     this.gpIndex = -1;
     this.gpName = '';
     this.gpMapping = '';
+    this.gpProfil = '';                 // lecture en cours : 'standard', 'evdev-xpad', 'evdev-hid', 'brut' ou 'appris'
     this.gpPrev = [];
     this.stickPrev = [0, 0];            // stick gauche lu comme une croix : dernier cran (x, y)
     this.gpDenied = false;              // manette refusée au jeu (cadre sans autorisation)
-    this.trigInit = {};                 // manettes non standard : axes de gâchette pas encore initialisés
+    this.etats = {};                    // par manette : ce qu'on a observé de ses axes et de ses gâchettes
+    this.liens = {};                    // par manette (son nom) : gâchettes et stick droit montrés par le joueur
+    this.reg = null;                    // réglage à la main en cours
     this.kb = { lean: 0, leanTrim: 0, roll: 0, rollTrim: 0, sheetBase: 0, pump: 0, crouch: 0, fa: 0, lat: 0 };
-    this.out = { lean: 0, roll: 0, sheet: 0, crouch: 0, wingFA: 0, wingLat: 0, flip: false, feet: false, action: false };
+    this.vus = { g: false, d: false };  // manette : le stick gauche, le stick droit ont-ils déjà bougé ? (pour l'essai du menu)
+    this.mains = { g: 0, d: 0 };        // force de la main gauche (LB) et de la main droite (RB), lissée, de 0 à 1
+    this.gpBoutons = {};                // par manette branchée : nombre de boutons enfoncés à la lecture précédente
+    this.out = { lean: 0, roll: 0, sheet: 0, crouch: 0, wingFA: 0, wingLat: 0, wingUp: null, flip: false, feet: false, action: false, lt: null, rt: null, mg: null, md: null, grip: null };
     this.pressed = {};
     this.raw = { axes: [], buttons: [] };
     this.enabled = true;
+    try { this.liens = JSON.parse(root.localStorage.getItem(CLE_LIENS) || '{}') || {}; } catch (err) { this.liens = {}; }
 
     target.addEventListener('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -60,44 +186,183 @@
     });
     target.addEventListener('keyup', function (e) { self.keys[e.code] = false; });
     target.addEventListener('blur', function () { self.keys = {}; });
-    target.addEventListener('gamepadconnected', function (e) { self.gpIndex = e.gamepad.index; });
+    // (une manette qui se branche ne prend la main que s'il n'y en avait pas : voir manette())
+    target.addEventListener('gamepadconnected', function (e) { if (self.gpIndex < 0) self.gpIndex = e.gamepad.index; });
     target.addEventListener('gamepaddisconnected', function (e) { if (self.gpIndex === e.gamepad.index) self.gpIndex = -1; });
   }
 
-  // Lecture d'une manette : renvoie un objet normalisé ou null
-  FoilInput.prototype.readPad = function () {
+  // Les manettes que le navigateur annonce (tableau, avec des trous)
+  FoilInput.prototype.manettes = function () {
     // Dans un cadre <iframe> sans l'autorisation « gamepad », getGamepads() lève une erreur : on joue alors sans manette.
-    var pads = [], gp = null, i;
-    if (!this.gpDenied && navigator.getGamepads) {
-      try { pads = navigator.getGamepads() || []; } catch (err) { this.gpDenied = true; }
+    var pads = [];
+    if (!this.gpDenied && typeof navigator !== 'undefined' && navigator.getGamepads) {
+      try { pads = navigator.getGamepads() || []; } catch (err) { this.gpDenied = true; pads = []; }
+    }
+    return pads;
+  };
+  // La manette qui commande (objet Gamepad du navigateur), ou null. S'il y en a plusieurs (une deuxième manette, un
+  // volant, une manette virtuelle, un périphérique que le système prend pour une manette), c'est la dernière sur
+  // laquelle on a enfoncé un bouton : une manette qui se contente d'apparaître, ou dont un bouton reste collé, ne
+  // prend pas la main à celle qui joue.
+  FoilInput.prototype.manette = function () {
+    var pads = this.manettes(), gp = null, i, j, n, b, avant;
+    for (i = 0; i < pads.length; i++) {
+      if (!pads[i] || !pads[i].connected) { delete this.gpBoutons[i]; continue; }
+      b = pads[i].buttons || []; n = 0;
+      for (j = 0; j < b.length; j++) if (b[j] && (typeof b[j] === 'object' ? (b[j].pressed || b[j].value > 0.5) : b[j] > 0.5)) n++;
+      avant = this.gpBoutons[i]; this.gpBoutons[i] = n;
+      if (avant !== undefined && n > avant && i !== this.gpIndex) this.gpIndex = i;      // un bouton vient d'y être enfoncé
     }
     if (this.gpIndex >= 0 && pads[this.gpIndex] && pads[this.gpIndex].connected) gp = pads[this.gpIndex];
     if (!gp) for (i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { gp = pads[i]; this.gpIndex = i; break; }
-    if (!gp) { this.gpName = ''; return null; }
+    return gp;
+  };
+
+  // Lecture d'une manette : renvoie un objet normalisé { lx, ly, rx, ry, lt, rt, btn, pad } ou null
+  FoilInput.prototype.readPad = function (dt) {
+    var gp = this.manette(), i;
+    if (!gp) { this.gpName = ''; this.gpProfil = ''; return null; }
     this.gpName = gp.id || 'Manette'; this.gpMapping = gp.mapping || 'non standard';
     var ax = gp.axes, b = gp.buttons, n = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, btn: {} };
     function bv(k) { return b[k] ? (typeof b[k] === 'object' ? b[k].value : b[k]) : 0; }
     function bp(k) { return b[k] ? (typeof b[k] === 'object' ? (b[k].pressed || b[k].value > 0.5) : b[k] > 0.5) : false; }
     this.raw.axes = Array.prototype.slice.call(ax);
     this.raw.buttons = []; for (i = 0; i < b.length; i++) this.raw.buttons.push(Math.round(bv(i) * 100) / 100);
-    if (gp.mapping === 'standard' || ax.length < 6) {
-      n.lx = ax[0] || 0; n.ly = ax[1] || 0; n.rx = ax[2] || 0; n.ry = ax[3] || 0;
-      n.lt = bv(6); n.rt = bv(7);
-      n.btn = { a: bp(0), b: bp(1), x: bp(2), y: bp(3), lb: bp(4), rb: bp(5), back: bp(8), start: bp(9),
-                up: bp(12), down: bp(13), left: bp(14), right: bp(15) };
-    } else {
-      // Disposition brute fréquente sous Linux (pilote xpad, Firefox) :
-      // axes [LX, LY, LT, RX, RY, RT, croixX, croixY], boutons [A, B, X, Y, LB, RB, Back, Start, ...]
-      var ti = this.trigInit[gp.index] || (this.trigInit[gp.index] = { l: false, r: false });
-      if (ax[2] !== 0) ti.l = true; if (ax[5] !== 0) ti.r = true;
-      n.lx = ax[0] || 0; n.ly = ax[1] || 0; n.rx = ax[3] || 0; n.ry = ax[4] || 0;
-      n.lt = ti.l ? (ax[2] + 1) / 2 : 0; n.rt = ti.r ? (ax[5] + 1) / 2 : 0;
-      var dx = ax[6] || 0, dy = ax[7] || 0;
-      n.btn = { a: bp(0), b: bp(1), x: bp(2), y: bp(3), lb: bp(4), rb: bp(5), back: bp(6), start: bp(7),
-                up: dy < -0.5, down: dy > 0.5, left: dx < -0.5, right: dx > 0.5 };
+    var cle = gp.index + '|' + this.gpName;
+    var st = this.etats[cle];
+    if (!st) { st = this.etats[cle] = { vu: {}, conv: {}, z: {}, droit23: false, hid: false, t45: 0, t67: 0, sorti45: false, c45: 0, analog: { lt: false, rt: false }, sauts: { lt: 0, rt: 0 }, prec: { lt: 0, rt: 0 }, lisse: { lt: 0, rt: 0 } }; this.vus = { g: false, d: false }; }
+    // Huit axes et une disposition « standard » : le stick droit est sur les axes 4 et 5 si les axes 2 et 3 n'existent pas
+    // (ils restent à 0). S'ils vivent, on lit la manette comme « evdev-xpad » (stick droit sur 2 et 3, gâchettes sur 4 et 5).
+    // À l'inverse, la lecture « evdev-hid » est acquise dès que les axes 6 et 7 reposent ensemble à −1 un quart de seconde,
+    // ou prennent une valeur qu'une croix ne donne jamais (ni −1, ni 0, ni 1) : ce sont des gâchettes ; ou dès que les
+    // axes 4 et 5, après s'être écartés, reviennent se poser ensemble près de zéro : un stick revient au centre, deux
+    // gâchettes jamais. Reste le cas où rien de tout cela ne s'est vu et où les axes 4 et 5 reposent ensemble à −1 : des
+    // gâchettes au repos, sans doute, mais un stick tenu dans un coin donne la même chose ; on attend donc une seconde
+    // entière. Une fois la lecture décidée, elle ne change plus.
+    if (ax.length >= 8) {
+      var dts = dt || 0.016, a4 = ax[4] || 0, a5 = ax[5] || 0, a6 = ax[6] || 0, a7 = ax[7] || 0;
+      st.t45 = (a4 <= -0.98 && a5 <= -0.98) ? st.t45 + dts : 0;
+      st.t67 = (a6 <= -0.98 && a7 <= -0.98) ? st.t67 + dts : 0;
+      if (Math.abs(a4) > 0.5 || Math.abs(a5) > 0.5) st.sorti45 = true;
+      st.c45 = (st.sorti45 && Math.abs(a4) < 0.25 && Math.abs(a5) < 0.25) ? st.c45 + dts : 0;
+      var fin6 = Math.abs(a6) > 0.04 && Math.abs(a6) < 0.96, fin7 = Math.abs(a7) > 0.04 && Math.abs(a7) < 0.96;
+      if (!st.droit23 && !st.hid) {
+        if ((ax[2] || 0) !== 0 || (ax[3] || 0) !== 0) st.droit23 = true;      // les axes 2 et 3 existent : c'est le stick droit
+        else if (st.t67 > 0.25 || fin6 || fin7 || st.c45 > 0.4) st.hid = true;
+        else if (st.t45 > 1.0) st.droit23 = true;
+      }
     }
+    var p = profilDe(gp, st), appris = this.liens[this.gpName];
+    this.gpProfil = appris ? 'appris' : p.nom;
+    if (this.reg) {                                        // réglage à la main en cours : la manette ne commande rien d'autre
+      this.reglagePas(gp, dt || 0.016);
+      n.pad = gp; n.btn = { a: false, b: false, x: false, y: false, lb: false, rb: false, back: false, start: false, up: false, down: false, left: false, right: false };
+      return n;
+    }
+    n.lx = ax[p.lx] || 0; n.ly = ax[p.ly] || 0;
+    if (appris && appris.rx) n.rx = (ax[appris.rx.a] || 0) * appris.rx.s; else n.rx = ax[p.rx] || 0;
+    if (appris && appris.ry) n.ry = (ax[appris.ry.a] || 0) * appris.ry.s; else n.ry = ax[p.ry] || 0;
+    // huit axes, rien de décidé encore, et les axes 4 et 5 ensemble à −1 : des gâchettes au repos, presque sûrement.
+    // Le temps d'en être sûr (un quart de seconde), on ne les lit pas comme un stick droit poussé dans un coin.
+    if (p.nom === 'evdev-hid' && !st.hid && st.t45 > 0 && !(appris && appris.rx) && !(appris && appris.ry)) { n.rx = 0; n.ry = 0; }
+    var lt = lireGachette((appris && appris.lt) || p.lt, ax, bv, st), rt = lireGachette((appris && appris.rt) || p.rt, ax, bv, st);
+    n.lt = doser(st, 'lt', lt, dt || 0.016); n.rt = doser(st, 'rt', rt, dt || 0.016);
+    var B = p.btn;
+    n.btn = { a: bp(B.a), b: bp(B.b), x: bp(B.x), y: bp(B.y), lb: bp(B.lb), rb: bp(B.rb), back: bp(B.back), start: bp(B.start),
+              up: false, down: false, left: false, right: false };
+    // (une croix lue sur deux axes ne compte pas si le joueur a montré que ces axes sont son stick droit ou ses gâchettes)
+    var croix = p.croix, q;
+    if (croix && appris) for (q in appris) if (appris[q].a !== undefined && p.croix.indexOf(appris[q].a) >= 0) croix = null;
+    if (croix) { var dx = ax[croix[0]] || 0, dy = ax[croix[1]] || 0; n.btn.up = dy < -0.5; n.btn.down = dy > 0.5; n.btn.left = dx < -0.5; n.btn.right = dx > 0.5; }
+    else if (B.up !== undefined) { n.btn.up = bp(B.up); n.btn.down = bp(B.down); n.btn.left = bp(B.left); n.btn.right = bp(B.right); }
+    // les axes que cette lecture utilise : l'essai du menu signale un axe qui bouge sans être lu
+    var lus = [p.lx, p.ly, appris && appris.rx ? appris.rx.a : p.rx, appris && appris.ry ? appris.ry.a : p.ry], srcL = (appris && appris.lt) || p.lt, srcR = (appris && appris.rt) || p.rt;
+    if (srcL.a !== undefined) lus.push(srcL.a); if (srcR.a !== undefined) lus.push(srcR.a);
+    if (croix) lus.push(croix[0], croix[1]);
+    n.axesLus = lus;
+    if (Math.abs(n.lx) > 0.5 || Math.abs(n.ly) > 0.5) this.vus.g = true;
+    if (Math.abs(n.rx) > 0.5 || Math.abs(n.ry) > 0.5) this.vus.d = true;
     n.pad = gp;
     return n;
+  };
+
+  // ------------------------------------------------------------------
+  // Réglage à la main : le joueur montre LT, RT et son stick droit
+  // ------------------------------------------------------------------
+  // Pour chaque étape : on attend que tout soit relâché, puis l'entrée qui s'écarte le plus de son repos (ni le stick
+  // gauche, ni une entrée déjà attribuée) est retenue quand elle est tenue à fond ; au relâchement, on note sa valeur de
+  // repos. Un axe de gâchette que le navigateur donne à 0 avant son premier mouvement est ainsi appris correctement.
+  // quoi : 'tout' (LT, RT puis le stick droit), 'stick' (le stick droit seul) ou 'gachettes' (LT et RT seules) ;
+  // ce qui n'est pas montré garde sa lecture (automatique, ou un réglage précédent)
+  FoilInput.prototype.reglageDebut = function (quoi) {
+    if (!this.manette()) return false;
+    this.reg = { i: 0, etapes: etapesDe(quoi), phase: 'calme', t: 0, stable: 0, prec: null, base: null, cand: null, vPrec: 0, tenue: 0, plein: 0, liens: {}, pris: {}, fini: false, erreur: '' };
+    return true;
+  };
+  FoilInput.prototype.reglageFin = function () { this.reg = null; };
+  // état du réglage, pour l'affichage : null, ou { etape, total, phase, texte, fini, erreur }
+  FoilInput.prototype.reglageEtat = function () {
+    var R = this.reg; if (!R) return null;
+    var E = R.etapes, e = E[Math.min(R.i, E.length - 1)];
+    return { etape: Math.min(R.i + 1, E.length), total: E.length, phase: R.phase, fini: R.fini, erreur: R.erreur,
+             texte: R.fini ? 'Réglage enregistré pour cette manette.' : (R.erreur || (R.phase === 'calme' ? 'Relâche tout : ne touche à rien un instant.' : (R.phase === 'appui' ? e.appui : e.relache))) };
+  };
+  FoilInput.prototype.sauverLiens = function () {
+    try { root.localStorage.setItem(CLE_LIENS, JSON.stringify(this.liens)); } catch (err) { /* stockage indisponible */ }
+  };
+  // oublie le réglage à la main de la manette branchée : retour à la lecture automatique
+  FoilInput.prototype.oublierReglage = function () {
+    if (this.gpName && this.liens[this.gpName]) { delete this.liens[this.gpName]; this.sauverLiens(); }
+  };
+  FoilInput.prototype.reglagePas = function (gp, dt) {
+    var R = this.reg, ax = gp.axes, b = gp.buttons, nA = ax.length, cur = [], i, v, E = R.etapes, e = E[R.i];
+    if (R.fini || R.erreur) return;
+    for (i = 0; i < nA; i++) cur.push(ax[i] || 0);
+    for (i = 0; i < b.length; i++) cur.push(b[i] ? (typeof b[i] === 'object' ? b[i].value : b[i]) : 0);
+    var bouge = 0;
+    if (R.prec && R.prec.length === cur.length) for (i = 0; i < cur.length; i++) bouge = Math.max(bouge, Math.abs(cur[i] - R.prec[i]));
+    R.prec = cur; R.stable = bouge < 0.05 ? R.stable + dt : 0; R.t += dt;
+    // la commande retenue : depuis combien de temps elle ne bouge plus
+    if (R.cand !== null) { v = cur[R.cand]; R.tenue = Math.abs(v - R.vPrec) < 0.02 ? R.tenue + dt : 0; R.vPrec = v; }
+    if (R.phase === 'calme') {
+      var tenu = false;
+      for (i = nA; i < cur.length; i++) if (cur[i] > 0.3) tenu = true;
+      if (!tenu && R.stable > 0.4) { R.base = cur.slice(); R.phase = 'appui'; R.t = 0; R.cand = null; }
+      else if (R.t > 10) R.erreur = 'Un bouton reste enfoncé ou un stick bouge sans arrêt : le réglage est abandonné.';
+      return;
+    }
+    if (R.phase === 'appui') {
+      if (R.cand === null) {
+        var best = -1, dmax = 0.55;
+        for (i = 2; i < cur.length; i++) {
+          if (R.pris[i] || (e.genre === 'stick' && i >= nA)) continue;      // un stick n'est pas un bouton
+          v = i < nA ? Math.abs(cur[i] - R.base[i]) : cur[i] - R.base[i];
+          if (v > dmax) { dmax = v; best = i; }
+        }
+        if (best >= 0) { R.cand = best; R.vPrec = cur[best]; R.tenue = 0; }
+      } else {
+        v = cur[R.cand];
+        if (Math.abs(v - R.base[R.cand]) > 0.55) { if (R.tenue > 0.35) { R.plein = v; R.phase = 'relache'; R.t = 0; R.tenue = 0; } }
+        else if (R.tenue > 0.6) R.cand = null;                               // revenue au repos sans avoir été tenue : on recommence
+      }
+      if (R.t > 25) R.erreur = 'Rien n\'a bougé : le réglage est abandonné.';
+      return;
+    }
+    // relâchement : la valeur de repos est celle où l'entrée s'arrête, loin de sa valeur à fond
+    v = cur[R.cand];
+    if (Math.abs(v - R.plein) > 0.5 && R.tenue > 0.3) {
+      var r2 = function (x) { return Math.round(x * 100) / 100; };
+      if (R.cand >= nA) R.liens[e.cle] = { b: R.cand - nA };
+      else if (e.genre === 'gachette') R.liens[e.cle] = { a: R.cand, r: r2(v), f: r2(R.plein) };
+      else R.liens[e.cle] = { a: R.cand, s: R.plein > v ? 1 : -1 };
+      R.pris[R.cand] = true; R.cand = null; R.i++;
+      if (R.i >= E.length) {
+        var nom = gp.id || 'Manette', anciens = this.liens[nom] || {}, q;
+        for (q in anciens) if (R.liens[q] === undefined) R.liens[q] = anciens[q];     // ce qui avait déjà été montré reste
+        R.fini = true; this.liens[nom] = R.liens; this.sauverLiens();
+        this.etats = {};                                                     // on repart d'observations neuves
+      } else { R.phase = 'calme'; R.t = 0; R.stable = 0; }
+    } else if (R.t > 25) R.erreur = 'La commande n\'est pas revenue au repos : le réglage est abandonné.';
   };
 
   function stick(x, y, dz) {
@@ -106,14 +371,20 @@
     var k = Math.min(1, (m - dz) / (1 - dz)) / m;
     return [x * k, y * k];
   }
+  function gachette(v) { return clamp((v - 0.04) / 0.92, 0, 1); }
 
+  // opts.padLayout : disposition de la manette, 'corps' (par défaut), 'gachettes' ou 'classique' (voir en tête)
+  // opts.cote : côté de la wing, +1 à tribord (la main arrière est la droite), −1 à bâbord, entre les deux pendant un
+  //             changement de mains (défaut : +1) ; opts.pied : +1 pied gauche devant (regular), −1 pied droit devant
+  //             (goofy), entre les deux pendant un changement de pieds (défaut : +1). Disposition « corps » seulement.
+  // opts.genoux : 1 à genoux, 0 debout (défaut). À genoux, fermer la wing ne la baisse pas : son bout traînerait dans l'eau.
   // opts.leanPersistent : au clavier, W/S règlent une assiette mémorisée (modes sans maintien de hauteur)
   // opts.rollPersistent : au clavier, A/D règlent une carre mémorisée (en vol, quand c'est la carre qui tient le cap) ;
   //                       elle revient plus vite vers le centre qu'elle ne s'en éloigne. Z recentre l'assiette et la carre.
   FoilInput.prototype.poll = function (dt, opts) {
     opts = opts || {};
     var k = this.keys, kb = this.kb, o = this.out, pr = {}, e = this.keyEdges, name;
-    var pad = this.readPad();
+    var pad = this.readPad(dt), classique = opts.padLayout === 'classique', corps = !classique && opts.padLayout !== 'gachettes';
 
     // ----- fronts montants clavier
     if (e.KeyF) pr.flip = true;
@@ -158,15 +429,41 @@
     kb.lat = approach(kb.lat, (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0), 2.5, 4, dt);
 
     // ----- manette
-    var g = null;
+    var g = null, M = this.mains;
     if (pad) {
-      var L = stick(pad.lx, pad.ly, 0.14), R = stick(pad.rx, pad.ry, 0.18);
-      g = {
-        lean: expo(-L[1], 1.5), roll: expo(L[0], 1.5),
-        sheet: clamp((pad.rt - 0.03) / 0.94, 0, 1), crouch: clamp((pad.lt - 0.05) / 0.9, 0, 1),
-        wingFA: -R[1], wingLat: R[0], flip: pad.btn.x, feet: pad.btn.y, action: pad.btn.a
-      };
-      var pb = this.gpPrev, bt = pad.btn;
+      var L = stick(pad.lx, pad.ly, 0.14), R = stick(pad.rx, pad.ry, 0.18), bt = pad.btn;
+      if (classique) {
+        M.g = 0; M.d = 0;
+        g = { lean: expo(-L[1], 1.5), roll: expo(L[0], 1.5), sheet: clamp((pad.rt - 0.03) / 0.94, 0, 1), crouch: clamp((pad.lt - 0.05) / 0.9, 0, 1), lt: null, rt: null,
+              mg: null, md: null, grip: null, wingFA: -R[1], wingLat: R[0], wingUp: null };
+      } else {
+        // Les pieds aux gâchettes. C'est la différence des deux appuis qui penche la planche : le pied avant fait
+        // descendre le foil, le pied arrière le fait monter. Disposition « corps » : LT est le pied gauche, RT le pied
+        // droit, et opts.pied dit lequel est devant. Disposition « gachettes » : LT est toujours le pied arrière.
+        // Les deux ensemble, au-delà de la mi-course : les jambes fléchissent (pomper la planche) ; la flexion suit la
+        // part commune des deux appuis, et tant qu'on pompe, un petit écart entre les deux doigts ne penche pas la planche.
+        var lt = gachette(pad.lt), rt = gachette(pad.rt);
+        var pied = corps ? clamp(opts.pied === undefined ? 1 : opts.pied, -1, 1) : -1;
+        var pompe = clamp((Math.min(lt, rt) - 0.5) / 0.35, 0, 1), d = pied * (lt - rt), dz = 0.45 * pompe;
+        d = Math.abs(d) > dz ? (d > 0 ? 1 : -1) * (Math.abs(d) - dz) / (1 - dz) : 0;
+        // Les mains aux boutons LB et RB (voir en tête). La force de chaque main suit son bouton ; la main arrière est
+        // celle du côté de la queue : la droite quand la wing est à tribord (opts.cote = +1), la gauche à bâbord.
+        // Disposition « gachettes » : RB est toujours la main arrière.
+        M.g += ((bt.lb ? 1 : 0) - M.g) * (1 - Math.exp(-dt / (bt.lb ? TAU_TIRE : TAU_LACHE)));
+        M.d += ((bt.rb ? 1 : 0) - M.d) * (1 - Math.exp(-dt / (bt.rb ? TAU_TIRE : TAU_LACHE)));
+        var cote = corps ? clamp(opts.cote === undefined ? 1 : opts.cote, -1, 1) : 1;
+        var arr = 0.5 * ((1 + cote) * M.d + (1 - cote) * M.g), av = 0.5 * ((1 - cote) * M.d + (1 + cote) * M.g);
+        // quatre tenues, fondues entre elles : aucune main, main arrière seule, les deux, main avant seule.
+        // Jambes fléchies (LT et RT serrées ensemble), les deux mains qui tirent ne retiennent plus la wing à
+        // mi-ouverture : elles la ramènent à fond, comme la main arrière seule. C'est le coup de pompe, et l'on peut
+        // donc pomper en serrant tout et en relâchant tout, sans se demander quelle main est derrière.
+        var k0 = (1 - av) * (1 - arr), kArr = arr * (1 - av) + pompe * av * arr, kDeux = (1 - pompe) * av * arr, kAv = av * (1 - arr);
+        g = { lean: expo(clamp(d, -1, 1), 1.5), roll: expo(L[0], 1.5), crouch: pompe, lt: lt, rt: rt, mg: M.g, md: M.d, grip: GRIP_MIN * k0 + kArr + GRIP_DEUX * kDeux + kAv,
+              sheet: WING_MIN * k0 + WING_MAX * kArr + WING_C * kDeux,
+              wingUp: UP_MIN * k0 + UP_ARR * (1 - clamp(opts.genoux || 0, 0, 1)) * kArr + UP_AV * kAv, wingFA: 0, wingLat: 0 };
+      }
+      g.flip = bt.x; g.feet = bt.y; g.action = bt.a;
+      var pb = this.gpPrev;
       for (name in bt) { if (bt[name] && !pb[name]) pr['gp_' + name] = true; }
       this.gpPrev = bt;
       if (pr.gp_x) pr.flip = true;
@@ -174,9 +471,12 @@
       if (pr.gp_b) { pr.reset = true; pr.back = true; }
       if (pr.gp_a) { pr.accept = true; pr.action = true; }
       if (pr.gp_start) pr.pause = true;
-      if (pr.gp_rb || pr.gp_back) pr.camera = true;
-      if (pr.gp_lb) { pr.help = true; pr.tabPrev = true; }
+      if (pr.gp_back) pr.camera = true;
+      if (pr.gp_lb) pr.tabPrev = true;
       if (pr.gp_rb) pr.tabNext = true;
+      // caméra et aide : RB et LB en disposition classique ; ailleurs LB et RB sont les mains, et c'est la croix (→ et ←)
+      if (classique) { if (pr.gp_rb) pr.camera = true; if (pr.gp_lb) pr.help = true; }
+      else { if (pr.gp_right) pr.camera = true; if (pr.gp_left) pr.help = true; }
       if (pr.gp_up) { pr.menuUp = true; pr.windUp = true; }
       if (pr.gp_down) { pr.menuDown = true; pr.windDown = true; }
       if (pr.gp_left) pr.menuLeft = true;
@@ -187,16 +487,18 @@
       if (cx !== sp[0] && cx) pr[cx > 0 ? 'stickRight' : 'stickLeft'] = true;
       if (cy !== sp[1] && cy) pr[cy > 0 ? 'stickDown' : 'stickUp'] = true;
       this.stickPrev = [cx, cy];
-      var active = Math.abs(g.lean) > 0.05 || Math.abs(g.roll) > 0.05 || g.sheet > 0.05 || g.crouch > 0.05 ||
-                   Math.abs(g.wingFA) > 0.05 || Math.abs(g.wingLat) > 0.05;
+      // (le stick droit ne compte que là où il sert : mal lu, il ne doit pas retenir la main au clavier)
+      var active = Math.abs(L[0]) > 0.05 || Math.abs(L[1]) > 0.05 || (classique && (Math.abs(R[0]) > 0.05 || Math.abs(R[1]) > 0.05)) || pad.lt > 0.09 || pad.rt > 0.09;
       for (name in bt) if (bt[name]) active = true;
       if (active) this.device = 'gamepad';
-    } else if (this.device === 'gamepad') this.device = 'keyboard';
+    } else { M.g = 0; M.d = 0; if (this.device === 'gamepad') this.device = 'keyboard'; }
 
     if (this.device === 'gamepad' && g) {
       o.lean = g.lean; o.roll = g.roll; o.sheet = g.sheet; o.crouch = g.crouch;
-      o.wingFA = g.wingFA; o.wingLat = g.wingLat; o.flip = !!g.flip; o.feet = !!g.feet; o.action = !!g.action || !!k.Enter || !!pr.action;
+      o.wingFA = g.wingFA; o.wingLat = g.wingLat; o.wingUp = g.wingUp; o.flip = !!g.flip; o.feet = !!g.feet; o.action = !!g.action || !!k.Enter || !!pr.action;
+      o.lt = g.lt; o.rt = g.rt; o.mg = g.mg; o.md = g.md; o.grip = g.grip;
     } else {
+      o.lt = null; o.rt = null; o.mg = null; o.md = null; o.grip = null; o.wingUp = null;
       o.lean = kb.lean; o.roll = kb.roll; o.sheet = clamp(kb.sheetBase + 0.45 * kb.pump, 0, 1); o.crouch = kb.crouch;
       o.wingFA = kb.fa; o.wingLat = kb.lat; o.flip = !!k.KeyF; o.feet = !!k.KeyG; o.action = !!k.Enter || !!pr.action;      // un appui plus bref qu'une image compte aussi
     }
@@ -206,7 +508,7 @@
     return o;
   };
 
-  // Remet à zéro les réglages mémorisés du clavier (après une chute, un départ)
+  // Remet à zéro les réglages mémorisés du clavier (après une chute, un départ) : assiette, carre et bordé
   FoilInput.prototype.resetStates = function () {
     this.kb.leanTrim = 0; this.kb.lean = 0; this.kb.sheetBase = 0; this.kb.roll = 0; this.kb.rollTrim = 0; this.kb.pump = 0;
   };
@@ -221,5 +523,43 @@
     } catch (err) { /* vibrations non disponibles */ }
   };
 
+  // Ce que le navigateur donne de la manette et ce que le jeu en fait, en clair : un texte à copier pour signaler un souci.
+  FoilInput.prototype.diagnostic = function () {
+    var L = [], pads = this.manettes(), i, j, gp, n = 0, f = function (x) { return String(Math.round((x || 0) * 100) / 100); };
+    L.push('Navigateur : ' + (typeof navigator !== 'undefined' && navigator.userAgent ? navigator.userAgent : 'inconnu'));
+    for (i = 0; i < pads.length; i++) {
+      gp = pads[i]; if (!gp) continue; n++;
+      var bs = [], v;
+      for (j = 0; j < gp.buttons.length; j++) { v = gp.buttons[j] ? (typeof gp.buttons[j] === 'object' ? gp.buttons[j].value : gp.buttons[j]) : 0; if (v > 0.02) bs.push(j + '=' + f(v)); }
+      L.push('Manette ' + i + (i === this.gpIndex ? ' (celle qui commande)' : '') + ' : « ' + gp.id + ' » · disposition annoncée : ' + (gp.mapping || 'aucune') +
+             ' · ' + gp.axes.length + ' axes, ' + gp.buttons.length + ' boutons' + (gp.connected ? '' : ' · débranchée'));
+      L.push('  axes : ' + Array.prototype.map.call(gp.axes, f).join('  '));
+      L.push('  boutons enfoncés : ' + (bs.length ? bs.join(', ') : 'aucun'));
+    }
+    if (!n) L.push(this.gpDenied ? 'Aucune manette : la page qui contient le jeu ne l\'autorise pas.' : 'Aucune manette vue par le navigateur (il faut appuyer sur un de ses boutons).');
+    L.push('Lecture retenue : ' + (PROFILS[this.gpProfil] || this.gpProfil || 'aucune'));
+    var st = this.etats[this.gpIndex + '|' + this.gpName], vus = [], q;
+    if (st) {
+      for (q in st.vu) vus.push(q);
+      L.push('  indices : axes 2 et 3 vivants ' + (st.droit23 ? 'oui' : 'non') + ' · gâchettes sur les axes 6 et 7 ' + (st.hid ? 'oui' : 'non') +
+             ' · gâchettes dosables : LT ' + (st.analog.lt ? 'oui' : 'non') + ', RT ' + (st.analog.rt ? 'oui' : 'non') + ' · axes de gâchette vus bouger : ' + (vus.length ? vus.join(', ') : 'aucun'));
+    }
+    if (this.gpName && this.liens[this.gpName]) L.push('Réglage à la main : ' + JSON.stringify(this.liens[this.gpName]));
+    var p = this.pad;
+    if (p) L.push('Ce que le jeu lit : LT ' + f(p.lt) + ' · RT ' + f(p.rt) + ' · LB ' + (p.btn.lb ? 'enfoncé' : 'relâché') + ' · RB ' + (p.btn.rb ? 'enfoncé' : 'relâché') +
+                  ' · stick gauche ' + f(p.lx) + ' / ' + f(p.ly) + ' · stick droit ' + f(p.rx) + ' / ' + f(p.ry));
+    L.push('Appareil qui commande : ' + (this.device === 'gamepad' ? 'la manette' : 'le clavier'));
+    return L.join('\n');
+  };
+  // une ligne de l'état de la manette, pour le journal de la partie (valeurs brutes des axes, boutons enfoncés)
+  FoilInput.prototype.ligneBrute = function () {
+    var r = this.raw, bb = [], i;
+    for (i = 0; i < r.buttons.length; i++) if (r.buttons[i] > 0.05) bb.push(i);
+    return (this.device === 'gamepad' ? 'manette' : 'clavier') + ' ' + (this.gpProfil || '-') + ' axes[' + r.axes.map(function (x) { return (Math.round(x * 10) / 10).toString(); }).join(' ') + '] boutons[' + bb.join(' ') + ']';
+  };
+
+  FoilInput.PROFILS = PROFILS;
+  FoilInput.ETAPES = ETAPES;
+  FoilInput.WING = { min: WING_MIN, centre: WING_C, max: WING_MAX, hautMin: UP_MIN, gripMin: GRIP_MIN, gripDeux: GRIP_DEUX };
   root.FoilInput = FoilInput;
 })(typeof self !== 'undefined' ? self : this);

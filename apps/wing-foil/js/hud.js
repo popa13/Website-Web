@@ -111,19 +111,33 @@
     var ax = m, aw = 330 * s, ah = 146 * s, ay = H - m - ah;
     this.panel(ax, ay, aw, ah);
     this.text('APPUIS', ax + 14 * s, ay + 22 * s, 11.5, COL.dim, 'left', '700');
-    // pied arrière ↔ pied avant
-    var bx = ax + 62 * s, bw = aw - 124 * s, by = ay + 46 * s;
-    this.text('pied AR', bx - 8 * s, by + 5 * s, 12, COL.dim, 'right', '600');
-    this.text('pied AV', bx + bw + 8 * s, by + 5 * s, 12, COL.dim, 'left', '600');
+    // pied arrière ↔ pied avant. À la manette « pieds et mains », la barre se lit comme la manette : LT, le pied gauche,
+    // est à gauche ; c'est donc le pied avant qui est à gauche en regular (inv), et il change de bout avec les pieds.
+    var bx = ax + 62 * s, bw = aw - 124 * s, by = ay + 46 * s, inv = !!(G.feet && G.feet.corps && G.feet.gaucheDevant);
+    var bX = function (f) { return bx + bw * (inv ? 1 - f : f); };
+    this.text(inv ? 'pied AV' : 'pied AR', bx - 8 * s, by + 5 * s, 12, COL.dim, 'right', '600');
+    this.text(inv ? 'pied AR' : 'pied AV', bx + bw + 8 * s, by + 5 * s, 12, COL.dim, 'left', '600');
     g.lineWidth = 8 * s; g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,0.16)';
     g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + bw, by); g.stroke();
     var ffp = clamp(tel.frontFoot === undefined ? 0.5 : tel.frontFoot, 0, 1), sat = ffp < 0.03 || ffp > 0.97;
-    g.strokeStyle = sat ? COL.bad : COL.teal; g.beginPath(); g.moveTo(bx + bw * 0.5, by); g.lineTo(bx + bw * ffp, by); g.stroke();
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(bx + bw * ffp, by, 7 * s, 0, 7); g.fill();
+    g.strokeStyle = sat ? COL.bad : COL.teal; g.beginPath(); g.moveTo(bx + bw * 0.5, by); g.lineTo(bX(ffp), by); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(bX(ffp), by, 7 * s, 0, 7); g.fill();
     // consigne du joueur
-    var lc = clamp(0.5 + 0.5 * (G.ctl.lean || 0), 0, 1);
-    g.fillStyle = COL.warn; g.beginPath(); g.moveTo(bx + bw * lc, by + 11 * s); g.lineTo(bx + bw * lc - 5 * s, by + 19 * s); g.lineTo(bx + bw * lc + 5 * s, by + 19 * s); g.closePath(); g.fill();
+    var lc = bX(clamp(0.5 + 0.5 * (G.ctl.lean || 0), 0, 1));
+    g.fillStyle = COL.warn; g.beginPath(); g.moveTo(lc, by + 11 * s); g.lineTo(lc - 5 * s, by + 19 * s); g.lineTo(lc + 5 * s, by + 19 * s); g.closePath(); g.fill();
     this.text(Math.round(ffp * 100) + ' % avant', bx + bw / 2, by - 12 * s, 12, COL.txt, 'center', '600');
+    // une pastille par commande de la manette : son nom, son effet, allumée selon l'appui
+    var self = this, pastille = function (nom, x, y, w, p) {
+      self.rr(x, y, w, 16 * s, 5 * s);
+      g.fillStyle = 'rgba(39,201,201,' + (0.08 + 0.88 * clamp(p || 0, 0, 1)).toFixed(2) + ')'; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,' + ((p || 0) > 0.05 ? '0.85' : '0.35') + ')'; g.lineWidth = 1 * s; g.stroke();
+      self.text(nom, x + w / 2, y + 12 * s, 10.5, (p || 0) > 0.5 ? '#062431' : COL.txt, 'center', '800');
+    };
+    // manette : sous chaque pied, sa gâchette (▲ le pied arrière fait monter, ▼ le pied avant fait descendre)
+    if (G.feet) {
+      pastille(inv ? G.feet.front + ' ▼' : G.feet.back + ' ▲', ax + 12 * s, by + 11 * s, 40 * s, inv ? G.feet.pf : G.feet.pb);
+      pastille(inv ? G.feet.back + ' ▲' : G.feet.front + ' ▼', bx + bw + 8 * s, by + 11 * s, 40 * s, inv ? G.feet.pb : G.feet.pf);
+    }
     // gîte : coupe de la planche vue de l'arrière
     var cx0 = ax + 80 * s, cy0 = ay + 98 * s, roll = tel.roll || 0;
     g.save(); g.translate(cx0, cy0);
@@ -151,13 +165,21 @@
     else this.text((tel.stance > 0 ? 'regular' : 'goofy') + ' · tangage ' + fr((tel.pitch || 0) / DEG) + '°', ax + 150 * s, ay + 126 * s, 11.5, COL.dim, 'left', '500');
 
     // ---------- wing (bas droite)
-    var ww = 330 * s, wh = 132 * s, wx = W - m - ww, wy2 = H - m - wh;
+    // (à la manette, une ligne de plus : les deux mains)
+    var dm = G.mains ? 26 * s : 0, ww = 330 * s, wh = 132 * s + dm, wx = W - m - ww, wy2 = H - m - wh;
     this.panel(wx, wy2, ww, wh);
     this.text('WING', wx + 14 * s, wy2 + 22 * s, 11.5, COL.dim, 'left', '700');
     this.text((tel.sigma > 0 ? 'à tribord' : 'à bâbord') + (tel.flipT > 0 ? ' · changement de mains…' : ''), wx + ww - 14 * s, wy2 + 22 * s, 12, tel.flipT > 0 ? COL.warn : COL.dim, 'right', '600');
-    // bordé
-    var sx = wx + 70 * s, sw = ww - 94 * s, sy = wy2 + 48 * s;
-    this.text('bordé', sx - 8 * s, sy + 5 * s, 12, COL.dim, 'right', '600');
+    // manette : les deux mains, posées comme sur la manette (LB à gauche, RB à droite), chacune avec son rôle du moment
+    if (G.mains) {
+      var mw = (ww - 38 * s) / 2, mgAr = !G.mains.droiteArriere;
+      pastille('LB · main ' + (mgAr ? 'arrière : tire' : 'avant : ouvre'), wx + 14 * s, wy2 + 32 * s, mw, mgAr ? G.mains.par : G.mains.pav);
+      pastille('RB · main ' + (mgAr ? 'avant : ouvre' : 'arrière : tire'), wx + 24 * s + mw, wy2 + 32 * s, mw, mgAr ? G.mains.pav : G.mains.par);
+    }
+    // bordé : de combien la wing est fermée sur le vent (c'est la main arrière qui la ferme)
+    var mainsW = !!G.mains;
+    var sx = wx + 70 * s, sw = ww - 94 * s, sy = wy2 + 48 * s + dm;
+    this.text(mainsW ? 'fermée' : 'bordé', sx - 8 * s, sy + 5 * s, 12, COL.dim, 'right', '600');
     g.lineWidth = 10 * s; g.lineCap = 'butt';
     g.strokeStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + sw, sy); g.stroke();
     g.strokeStyle = 'rgba(79,214,138,0.35)'; g.beginPath(); g.moveTo(sx + sw * 0.55, sy); g.lineTo(sx + sw * 0.86, sy); g.stroke();
@@ -167,15 +189,17 @@
     g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + sw * sh, sy); g.stroke();
     var cmd = clamp(G.ctl.sheet || 0, 0, 1);
     g.fillStyle = COL.warn; g.beginPath(); g.moveTo(sx + sw * cmd, sy + 8 * s); g.lineTo(sx + sw * cmd - 5 * s, sy + 16 * s); g.lineTo(sx + sw * cmd + 5 * s, sy + 16 * s); g.closePath(); g.fill();
-    if (tel.wingStall > 0.4 && sh > 0.5) this.text('sur-bordé', sx + sw, sy - 9 * s, 11, COL.bad, 'right', '800');
-    // traction
-    var ty = wy2 + 82 * s, frc = clamp((tel.wingForce || 0) / (tel.Fhold || 380), 0, 1.05);
+    if (tel.wingStall > 0.4 && sh > 0.5 && !mainsW) this.text('sur-bordé', sx + sw, sy - 9 * s, 11, COL.bad, 'right', '800');
+    // traction, rapportée à ce que tiennent les bras. Au-delà, la main arrière cède et la wing s'ouvre d'elle-même :
+    // avec les mains à LB et RB, c'est la façon normale de naviguer (on tire, les bras donnent ce qu'ils peuvent) ; la
+    // barre ne vire au rouge que si la wing a dû s'ouvrir de plus de moitié.
+    var ty = wy2 + 82 * s + dm, frc = clamp((tel.wingForce || 0) / (tel.Fhold || 380), 0, 1.05), trop = mainsW ? (tel.sheetCap || 1) < 0.42 : !!tel.overpower;
     this.text('traction', sx - 8 * s, ty + 5 * s, 12, COL.dim, 'right', '600');
     g.lineWidth = 10 * s; g.strokeStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(sx, ty); g.lineTo(sx + sw, ty); g.stroke();
-    g.strokeStyle = tel.overpower ? COL.bad : (frc > 0.8 ? COL.warn : COL.teal); g.beginPath(); g.moveTo(sx, ty); g.lineTo(sx + sw * Math.min(frc, 1), ty); g.stroke();
-    this.text(Math.round((tel.wingForce || 0) / 9.81) + ' kg', sx + sw, ty - 9 * s, 11, tel.overpower ? COL.bad : COL.dim, 'right', '700');
+    g.strokeStyle = trop ? COL.bad : (frc > 0.8 ? COL.warn : COL.teal); g.beginPath(); g.moveTo(sx, ty); g.lineTo(sx + sw * Math.min(frc, 1), ty); g.stroke();
+    this.text(Math.round((tel.wingForce || 0) / 9.81) + ' kg' + (mainsW && tel.overpower ? ' · tes bras donnent tout' : ''), sx + sw, ty - 9 * s, 11, trop ? COL.bad : COL.dim, 'right', '700');
     // position de la wing : élévation et avant/arrière
-    var ex = wx + 34 * s, ey = wy2 + 116 * s;
+    var ex = wx + 34 * s, ey = wy2 + 116 * s + dm;
     g.strokeStyle = COL.line; g.lineWidth = 2 * s; g.beginPath(); g.arc(ex, ey, 20 * s, Math.PI, 1.5 * Math.PI); g.stroke();
     var ea = tel.eps || 0.78; g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - 20 * s * Math.cos(ea), ey - 20 * s * Math.sin(ea), 4.5 * s, 0, 7); g.fill();
     this.text('hauteur ' + Math.round(ea / DEG) + '°', ex + 12 * s, ey + 2 * s, 11.5, COL.dim, 'left', '600');
@@ -227,11 +251,25 @@
     if (this.coachShown && this.coachA > 0.01 && !crashed && G.state === 'play') {      // pas de conseil derrière un menu ou un écran de l'histoire
       g.globalAlpha = this.coachA;
       g.font = '600 ' + Math.round(17 * s) + 'px system-ui, sans-serif';
+      // Le conseil tient entre l'instrument de vitesse et la rose des vents : trop long pour une ligne, il passe sur
+      // deux ou trois, coupées entre deux mots, de longueurs voisines.
+      var cMax = Math.max(260 * s, W - 2 * (m + 262 * s)), cTxt = this.coachShown, cW = g.measureText(cTxt).width, cL = [cTxt];
+      if (cW > cMax) {
+        var nL = Math.min(3, Math.ceil(cW / cMax)), mots = cTxt.split(' '), cible = cW / nL + 12 * s, cur = '';
+        cL = [];
+        for (i = 0; i < mots.length; i++) {
+          var essai = cur ? cur + ' ' + mots[i] : mots[i];
+          if (cur && cL.length < nL - 1 && g.measureText(essai).width > cible) { cL.push(cur); cur = mots[i]; } else cur = essai;
+        }
+        cL.push(cur);
+      }
+      var tw = 0; for (i = 0; i < cL.length; i++) tw = Math.max(tw, g.measureText(cL[i]).width);
+      tw += 44 * s;
       // G.coachTop (pixels CSS) : le conseil se place sous le bandeau d'un défi de l'histoire
-      var tw = g.measureText(this.coachShown).width + 44 * s, cxp = W / 2 - tw / 2, cyp = G.coachTop ? G.coachTop * W / (this.c.clientWidth || W) : m + 6 * s;
-      this.rr(cxp, cyp, tw, 40 * s, 20 * s); g.fillStyle = 'rgba(8,20,32,0.72)'; g.fill();
+      var cxp = W / 2 - tw / 2, cyp = G.coachTop ? G.coachTop * W / (this.c.clientWidth || W) : m + 6 * s, cH = (16 + 24 * cL.length) * s;
+      this.rr(cxp, cyp, tw, cH, Math.min(20 * s, cH / 2)); g.fillStyle = 'rgba(8,20,32,0.72)'; g.fill();
       g.strokeStyle = 'rgba(255,193,77,0.55)'; g.lineWidth = 1.5 * s; g.stroke();
-      this.text(this.coachShown, W / 2, cyp + 26 * s, 17, '#ffe7b0', 'center', '600');
+      for (i = 0; i < cL.length; i++) this.text(cL[i], W / 2, cyp + (26 + 24 * i) * s, 17, '#ffe7b0', 'center', '600');
       g.globalAlpha = 1;
     }
 
@@ -272,7 +310,18 @@
     // ---------- aide des commandes (bas centre)
     if (G.showHelp) {
       var pad = G.device === 'gamepad';
-      var lines = pad ? [
+      // manette, pieds et mains : les lignes nomment la gâchette du pied arrière, le bouton de la main arrière, en ce moment
+      var Fe = G.feet || { back: 'LT', front: 'RT' }, Ma = G.mains || { ar: 'RB', av: 'LB' };
+      var lines = (pad && G.pad !== 'classique') ? [
+        ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
+        [Fe.back + ' · ' + Fe.front, 'pied arrière : monter · pied avant : descendre · sans appui : à plat'],
+        [Ma.ar + ' · ' + Ma.av, 'main arrière : la wing tire · main avant : elle s\'ouvre et se vide'],
+        ['LB + RB', 'les deux mains : mi-puissance · aucune : tu la tiens à peine'],
+        ['Stick gauche', G.rollPersist ? '← → tourner : carre du côté du vent pour tenir ton cap' : '← → tourner (carre à gauche / à droite)'],
+        ['Pomper', 'LB + RB + LT + RT : tout serrer, tout relâcher, en rythme'],
+        G.noReset ? ['X · Y', 'changer de mains · changer de pieds'] : ['X · Y · B', 'changer de mains · changer de pieds · repartir'],
+        ['Croix → ← · Start', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
+      ] : pad ? [
         ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
         ['Stick gauche', G.rollPersist ? 'ton poids : pied avant / arrière · carre du côté du vent' : 'ton poids : pied avant / arrière · carre gauche / droite'],
         ['Gâchette droite', 'border (puissance) · à-coups = pomper la wing'],
@@ -299,7 +348,7 @@
         }
       }
     } else {
-      this.text((G.device === 'gamepad' ? 'Manette' : 'Clavier') + ' · ' + G.assistLabel + ' · ' + (G.device === 'gamepad' ? 'LB' : 'H') + ' : aide', W / 2, H - m - 4 * s, 12, COL.dim, 'center', '500');
+      this.text((G.device === 'gamepad' ? 'Manette' : 'Clavier') + ' · ' + G.assistLabel + ' · ' + (G.device === 'gamepad' ? (G.pad === 'classique' ? 'LB' : 'Croix ←') : 'H') + ' : aide', W / 2, H - m - 4 * s, 12, COL.dim, 'center', '500');
     }
     void geo;
   };

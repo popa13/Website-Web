@@ -61,6 +61,44 @@ td:first-child { white-space: nowrap; color: #eef5fa; }
 kbd { display: inline-block; min-width: 20px; text-align: center; padding: 1px 5px; border-radius: 5px; font: inherit; font-size: 11.5px;
   background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); }
 
+/* essai de la manette : ce que le jeu lit des gâchettes et des sticks, en direct */
+.padtest { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.10); }
+.pt { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; color: #cfe0ec; }
+.ptg { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ptg .ptbar { margin-right: 0; }
+.ptbar { display: inline-block; width: 86px; height: 12px; border-radius: 6px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); overflow: hidden; margin-right: 8px; }
+.ptbar b { display: block; width: 0; height: 100%; background: #27c9c9; }
+.ptsq { position: relative; display: inline-block; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); }
+.ptsq b { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #ffd98a; }
+.ptinfo { margin: 6px 0 0; font-size: 12px; color: #8fb0c6; line-height: 1.35; }
+.ptinfo.brut { font-size: 11px; font-variant-numeric: tabular-nums; color: #7f9bb0; min-height: 1.35em; overflow-wrap: anywhere; }
+.ptinfo.brut.alerte { color: #ffc14d; }
+.padtest .row { margin: 8px 0 2px; }
+/* au pied du menu, toujours visibles : les deux gâchettes telles que le jeu les lit */
+.padmini { display: inline-block; margin-left: 10px; white-space: nowrap; font-weight: 700; color: #cfe0ec; }
+.padmini[hidden] { display: none; }
+.padmini .ptbar { width: 46px; height: 9px; margin: 0 6px 0 2px; vertical-align: -1px; }
+.padmini .ptsq { width: 18px; height: 18px; margin: 0 2px; vertical-align: -5px; }
+.padmini .ptsq b { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
+/* un stick qui n'a pas encore bougé depuis que la manette est branchée */
+.ptsq.muet { border-style: dashed; border-color: rgba(255,193,77,0.75); }
+/* les mains (LB, RB) dans l'essai de la manette : une pastille qui s'allume quand le bouton est enfoncé */
+.ptbtn { display: inline-block; min-width: 30px; padding: 3px 7px; border-radius: 7px; font-style: normal; font-size: 11.5px; font-weight: 800; text-align: center;
+  color: #cfe0ec; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.28); }
+.ptbtn.on { color: #062431; background: #27c9c9; border-color: #27c9c9; }
+.padmini .ptbtn { min-width: 22px; padding: 1px 5px; margin: 0 2px; font-size: 10.5px; }
+.ptdiag { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px; border-radius: 8px; resize: vertical; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #cfe0ec; background: rgba(4,14,24,0.75); border: 1px solid rgba(255,255,255,0.22); }
+.ptdiag[hidden] { display: none; }
+button.small[hidden] { display: none; }
+/* réglage à la main : une carte par-dessus le menu, qui dit quoi presser */
+.setup { position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(6,22,36,0.78); }
+.setup[hidden] { display: none; }
+.setupCard { width: min(520px, 100%); background: rgba(10,28,44,0.97); border: 1px solid rgba(255,255,255,0.16); border-radius: 16px; padding: 20px 24px 16px; box-shadow: 0 24px 80px rgba(0,0,0,0.5); text-align: center; }
+.setupEtape { margin: 2px 0 0; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #9fd4f2; font-weight: 700; }
+.setupTxt { margin: 10px 0 12px; font-size: 20px; font-weight: 800; line-height: 1.3; min-height: 2.6em; }
+.setupAide { margin: 0 0 12px; font-size: 12.5px; color: #8fb0c6; }
+
 /* matériel libre : dix curseurs sur deux colonnes (libellé et valeur au-dessus du curseur) */
 .custom { margin: 2px 0 6px 104px; padding: 10px 14px 4px; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; background: rgba(255,255,255,0.035); }
 .custom[hidden] { display: none; }
