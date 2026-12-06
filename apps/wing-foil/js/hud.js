@@ -110,7 +110,7 @@
     // ---------- appuis (bas gauche)
     var ax = m, aw = 330 * s, ah = 146 * s, ay = H - m - ah;
     this.panel(ax, ay, aw, ah);
-    this.text('APPUIS', ax + 14 * s, ay + 22 * s, 11.5, COL.dim, 'left', '700');
+    this.text((G.feet && G.feet.stick) ? 'APPUIS · stick droit' : 'APPUIS', ax + 14 * s, ay + 22 * s, 11.5, COL.dim, 'left', '700');
     // pied arrière ↔ pied avant. À la manette « pieds et mains », la barre se lit comme la manette : LT, le pied gauche,
     // est à gauche ; c'est donc le pied avant qui est à gauche en regular (inv), et il change de bout avec les pieds.
     var bx = ax + 62 * s, bw = aw - 124 * s, by = ay + 46 * s, inv = !!(G.feet && G.feet.corps && G.feet.gaucheDevant);
@@ -127,14 +127,34 @@
     g.fillStyle = COL.warn; g.beginPath(); g.moveTo(lc, by + 11 * s); g.lineTo(lc - 5 * s, by + 19 * s); g.lineTo(lc + 5 * s, by + 19 * s); g.closePath(); g.fill();
     this.text(Math.round(ffp * 100) + ' % avant', bx + bw / 2, by - 12 * s, 12, COL.txt, 'center', '600');
     // une pastille par commande de la manette : son nom, son effet, allumée selon l'appui
-    var self = this, pastille = function (nom, x, y, w, p) {
+    // (jauge : la pastille se remplit de gauche à droite selon l'appui, pour une commande qui se dose ; sinon elle s'allume)
+    var self = this, pastille = function (nom, x, y, w, p, jauge) {
+      p = clamp(p || 0, 0, 1);
       self.rr(x, y, w, 16 * s, 5 * s);
-      g.fillStyle = 'rgba(39,201,201,' + (0.08 + 0.88 * clamp(p || 0, 0, 1)).toFixed(2) + ')'; g.fill();
-      g.strokeStyle = 'rgba(255,255,255,' + ((p || 0) > 0.05 ? '0.85' : '0.35') + ')'; g.lineWidth = 1 * s; g.stroke();
-      self.text(nom, x + w / 2, y + 12 * s, 10.5, (p || 0) > 0.5 ? '#062431' : COL.txt, 'center', '800');
+      if (jauge) {
+        // le texte est écrit deux fois : clair sur le fond, sombre sur la partie remplie (il reste lisible à tout appui)
+        g.fillStyle = 'rgba(39,201,201,0.10)'; g.fill();
+        self.text(nom, x + w / 2, y + 12 * s, 10.5, COL.txt, 'center', '800');
+        if (p > 0.02) {
+          g.save(); self.rr(x, y, w, 16 * s, 5 * s); g.clip(); g.beginPath(); g.rect(x, y, w * p, 16 * s); g.clip();
+          g.fillStyle = '#27c9c9'; g.fillRect(x, y, w * p, 16 * s);
+          self.text(nom, x + w / 2, y + 12 * s, 10.5, '#062431', 'center', '800');
+          g.restore();
+        }
+        self.rr(x, y, w, 16 * s, 5 * s);
+        g.strokeStyle = 'rgba(255,255,255,' + (p > 0.05 ? '0.85' : '0.35') + ')'; g.lineWidth = 1 * s; g.stroke();
+        return;
+      }
+      g.fillStyle = 'rgba(39,201,201,' + (0.08 + 0.88 * p).toFixed(2) + ')'; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,' + (p > 0.05 ? '0.85' : '0.35') + ')'; g.lineWidth = 1 * s; g.stroke();
+      self.text(nom, x + w / 2, y + 12 * s, 10.5, p > 0.5 ? '#062431' : COL.txt, 'center', '800');
     };
-    // manette : sous chaque pied, sa gâchette (▲ le pied arrière fait monter, ▼ le pied avant fait descendre)
-    if (G.feet) {
+    // manette : sous chaque pied, sa commande. Le poids au stick droit : vers le bas, le pied arrière ; vers le haut, le
+    // pied avant. Les pieds aux gâchettes : ▲ le pied arrière fait monter, ▼ le pied avant fait descendre.
+    if (G.feet && G.feet.stick) {
+      pastille('stick ↓', ax + 8 * s, by + 11 * s, 48 * s, G.feet.pb);
+      pastille('stick ↑', bx + bw + 6 * s, by + 11 * s, 48 * s, G.feet.pf);
+    } else if (G.feet) {
       pastille(inv ? G.feet.front + ' ▼' : G.feet.back + ' ▲', ax + 12 * s, by + 11 * s, 40 * s, inv ? G.feet.pf : G.feet.pb);
       pastille(inv ? G.feet.back + ' ▲' : G.feet.front + ' ▼', bx + bw + 8 * s, by + 11 * s, 40 * s, inv ? G.feet.pb : G.feet.pf);
     }
@@ -170,11 +190,12 @@
     this.panel(wx, wy2, ww, wh);
     this.text('WING', wx + 14 * s, wy2 + 22 * s, 11.5, COL.dim, 'left', '700');
     this.text((tel.sigma > 0 ? 'à tribord' : 'à bâbord') + (tel.flipT > 0 ? ' · changement de mains…' : ''), wx + ww - 14 * s, wy2 + 22 * s, 12, tel.flipT > 0 ? COL.warn : COL.dim, 'right', '600');
-    // manette : les deux mains, posées comme sur la manette (LB à gauche, RB à droite), chacune avec son rôle du moment
+    // manette : les deux mains, posées comme sur la manette (la gauche à gauche : LT ou LB ; la droite à droite : RT ou
+    // RB), chacune avec son rôle du moment ; la pastille se remplit selon la force de la main
     if (G.mains) {
-      var mw = (ww - 38 * s) / 2, mgAr = !G.mains.droiteArriere;
-      pastille('LB · main ' + (mgAr ? 'arrière : tire' : 'avant : ouvre'), wx + 14 * s, wy2 + 32 * s, mw, mgAr ? G.mains.par : G.mains.pav);
-      pastille('RB · main ' + (mgAr ? 'avant : ouvre' : 'arrière : tire'), wx + 24 * s + mw, wy2 + 32 * s, mw, mgAr ? G.mains.pav : G.mains.par);
+      var mw = (ww - 38 * s) / 2, mgAr = !G.mains.droiteArriere, nG = G.mains.g || 'LB', nD = G.mains.d || 'RB';
+      pastille(nG + ' · main ' + (mgAr ? 'arrière : tire' : 'avant : ouvre'), wx + 14 * s, wy2 + 32 * s, mw, mgAr ? G.mains.par : G.mains.pav, !!G.mains.stick);
+      pastille(nD + ' · main ' + (mgAr ? 'avant : ouvre' : 'arrière : tire'), wx + 24 * s + mw, wy2 + 32 * s, mw, mgAr ? G.mains.pav : G.mains.par, !!G.mains.stick);
     }
     // bordé : de combien la wing est fermée sur le vent (c'est la main arrière qui la ferme)
     var mainsW = !!G.mains;
@@ -312,7 +333,16 @@
       var pad = G.device === 'gamepad';
       // manette, pieds et mains : les lignes nomment la gâchette du pied arrière, le bouton de la main arrière, en ce moment
       var Fe = G.feet || { back: 'LT', front: 'RT' }, Ma = G.mains || { ar: 'RB', av: 'LB' };
-      var lines = (pad && G.pad !== 'classique') ? [
+      var lines = (pad && G.pad === 'stick') ? [
+        ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
+        ['Stick droit', '↑ poids vers l\'avant : descendre · ↓ vers l\'arrière : monter · relâché : à plat'],
+        [Ma.ar + ' · ' + Ma.av, 'main arrière : la wing tire, selon l\'appui · main avant : elle se vide'],
+        ['LT + RT', 'les deux mains à fond : mi-puissance · aucune : tu la tiens à peine'],
+        ['Stick gauche', G.rollPersist ? '← → tourner : carre du côté du vent pour tenir ton cap' : '← → tourner (carre à gauche / à droite)'],
+        ['LB ou RB', 'fléchir les jambes · tout serrer, tout relâcher, en rythme : pomper'],
+        G.noReset ? ['X · Y', 'changer de mains · changer de pieds'] : ['X · Y · B', 'changer de mains · changer de pieds · repartir'],
+        ['Croix → ← · Start', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
+      ] : (pad && G.pad !== 'classique') ? [
         ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
         [Fe.back + ' · ' + Fe.front, 'pied arrière : monter · pied avant : descendre · sans appui : à plat'],
         [Ma.ar + ' · ' + Ma.av, 'main arrière : la wing tire · main avant : elle s\'ouvre et se vide'],

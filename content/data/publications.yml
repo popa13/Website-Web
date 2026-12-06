@@ -57,6 +57,89 @@ publications:
   - status: submitted
     year: 2026
     month: 12
+    authors: "P.-O. Parisé"
+    title: "Classification of the Principal 3D Slices of Multicomplex Multicorns of Even and Odd Degree"
+    note: {en: "Submitted in December 2026", fr: "Soumis en décembre 2026"}
+    links:
+      - {label: PDF, url: "documents/MC-classi-multicorns.pdf"}
+    abstract: >-
+      We study the multicorns of the maps \(\zeta \mapsto (\zeta^{\ddagger_q})^p + c\) for every
+      multicomplex algebra \(\mathbb{M}\mathbb{C}(n)\), every conjugation \(\ddagger_q\) and every
+      degree \(p \geq 2\). We classify the principal 3D slices of these sets up to dynamical
+      equivalence, and the result depends on the parity of \(p\). For even \(p\), we recover the
+      classes of the quadratic case: 10, 31 and 35 classes for \(n = 2\), \(n = 3\) and \(n \geq 4\).
+      For odd \(p\), only 5 classes remain for \(n = 2\), and 10 for \(n \geq 3\). The slices with
+      real dynamics are convex bodies, among which we find regular octahedra, a regular tetrahedron
+      for \(p = 2\) and truncated tetrahedra for even \(p \geq 4\). We visualize the classes by ray
+      marching, with a certified distance estimate.
+
+  - status: submitted
+    year: 2026
+    month: 12
+    authors: "P.-O. Parisé"
+    title: "Principal 3D Slices of Multicomplex Filled-in Julia Sets: Classification for Real and Non-Real Parameters"
+    note: {en: "Submitted in December 2026", fr: "Soumis en décembre 2026"}
+    links:
+      - {label: PDF, url: "documents/MC-filledJConj-classi.pdf"}
+    abstract: >-
+      We classify the principal 3D slices of the multicomplex filled-in Julia sets of
+      \(\zeta \mapsto \zeta^p + c\) and of the maps \(\zeta \mapsto (\zeta^{\ddagger_q})^p + c\), where
+      \(\ddagger_q\) is a multicomplex conjugation, for every order and every degree, up to a
+      dynamical equivalence adapted to the conjugations. For a real parameter \(c\), all these maps
+      give the same set, and, from order 4 on, there are two, four or nine classes, depending on
+      \(p\) and on whether \(c = 0\). This refines the counts of Charles and the author. For
+      \(c = a + b\mathbf{i_1}\) or \(c = a + b\mathbf{i_1}\mathbf{i_2}\) with \(b \neq 0\), the
+      conjugations give two different sets, and the classes also depend on the position of
+      \(\mathbf{i_1}\) or \(\mathbf{i_1}\mathbf{i_2}\) with respect to the units of a slice. In all
+      cases, the equivalences are signed permutations of the coordinates.
+
+  - status: submitted
+    year: 2026
+    month: 12
+    authors: "P.-O. Parisé"
+    title: "Platonic Solids as Slices of Multicomplex Mandelbrot and Julia Sets"
+    note: {en: "Submitted in December 2026", fr: "Soumis en décembre 2026"}
+    links:
+      - {label: PDF, url: "documents/MC-Mandel-Platonic.pdf"}
+    abstract: >-
+      We show that the five Platonic solids are three-dimensional slices of the hyperbolic part of
+      the multicomplex Mandelbrot set of order 5, and that no smaller order has this property. The
+      tetrahedron, the octahedron and the cube were known in the tricomplex Mandelbrot set; the
+      dodecahedron and the icosahedron are new. The same holds for the multicomplex Multibrot sets
+      and for the multicomplex filled-in Julia sets of \(\zeta \mapsto \zeta^p + c\) when \(c\) is a
+      real point of the Multibrot set. The key fact is that, in idempotent coordinates, the trace of
+      these sets on the hyperbolic part is a cube. Hence, in order \(n\), every three-dimensional
+      slice of this trace is a convex polytope cut out by at most \(2^{n-1}\) slabs, and for
+      polytopes with enough symmetry this is the only obstruction. This gives the smallest order for
+      each Archimedean and Catalan solid.
+
+  - status: submitted
+    year: 2026
+    month: 12
+    authors: "P.-O. Parisé"
+    title: "Characterization of the Principal 3D Slices Related to the Multicomplex Mandelbar Sets"
+    note: {en: "Submitted in December 2026", fr: "Soumis en décembre 2026"}
+    links:
+      - {label: PDF, url: "documents/Multicomplex-mandelbar.pdf"}
+    abstract: >-
+      For every order \(n \geq 2\) and each of the \(2^n\) conjugations \(\ddagger_q\) of the
+      multicomplex algebra \(\mathbb{M}\mathbb{C}(n)\), obtained by composing the multicomplex
+      conjugates \(\dagger_1, \ldots, \dagger_n\), we study the Mandelbar set of the parameters
+      \(c\) for which the orbit of \(0\) under \(\zeta \mapsto (\zeta^{\ddagger_q})^2 + c\) is
+      bounded. We give a complete characterization of the dynamical equivalence classes of the
+      principal 3D slices of these sets. For a fixed conjugation, the number of classes only depends
+      on whether the conjugation is the identity, the conjugation reversing all the generators, or
+      another one: the first two give 3, 8 and 9 classes for \(n = 2\), \(n = 3\) and \(n \geq 4\),
+      while every other conjugation gives 4, 23, 34 and 35 classes for \(n = 2\), \(n = 3\),
+      \(n = 4\) and \(n \geq 5\). When all the conjugations are taken together, the principal 3D
+      slices form exactly 10, 31 and 35 classes for \(n = 2\), \(n = 3\) and \(n \geq 4\). In
+      particular, the 28 tricomplex representatives obtained by Demir, Ersoy and Öztürk are pairwise
+      dynamically inequivalent, and four classes appear only from \(n = 4\) on. We also visualize
+      the 35 classes.
+
+  - status: submitted
+    year: 2026
+    month: 12
     authors: "P.-O. Parisé & D. Rochon"
     title: "A Generalized Mandelbar Set for Bicomplex Numbers"
     note: {en: "Submitted in December 2026", fr: "Soumis en décembre 2026"}

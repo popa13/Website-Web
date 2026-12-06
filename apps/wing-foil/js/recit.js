@@ -395,16 +395,22 @@
         '<div style="flex:none;"><div class="st">Sur l’eau' + (S.manette === 'classique' ? ' · manette classique' : '') + '</div><table style="font-size:11.5px;width:auto;">' +
         (S.manette === 'classique'
           ? l('Pied avant / arrière', 'Stick gauche ↑ ↓', 'W / S') + l('Carre : se pencher au vent', 'Stick gauche ← →', 'A / D') + l('Border / choquer', 'Gâchette droite', 'E / Q') + l('Pomper wing et planche', 'Les deux gâchettes', 'Espace + Maj')
-          : (S.manette === 'gachettes'
-              ? l('Monter / descendre', 'LT / RT', 'S / W : pied arrière / avant') + l('La wing tire / se vide', 'RB / LB', 'E / Q : border / choquer')
-              : l('Pied gauche / pied droit', 'LT / RT', 'W / S : pied avant / arrière') + l('Main gauche / main droite', 'LB / RB', 'E / Q : border / choquer') +
-                l('Monter / descendre', 'le pied arrière / le pied avant', 'S / W') + l('La wing tire / se vide', 'la main arrière / la main avant', 'E / Q')) +
-            l('Mi-puissance', 'LB + RB', '') + l('Tourner : carre au vent', 'Stick gauche ← →', 'A / D') +
+          : (S.manette === 'stick'
+              ? l('Descendre / monter', 'Stick droit ↑ / ↓ : poids avant / arrière', 'W / S : pied avant / arrière') +
+                l('Main gauche / main droite', 'LT / RT, dosées', 'E / Q : border / choquer') +
+                l('La wing tire / se vide', 'la main arrière / la main avant', 'E / Q') +
+                l('Fléchir les jambes', 'LB ou RB', 'Maj')
+              : (S.manette === 'gachettes'
+                  ? l('Monter / descendre', 'LT / RT', 'S / W : pied arrière / avant') + l('La wing tire / se vide', 'RB / LB', 'E / Q : border / choquer')
+                  : l('Pied gauche / pied droit', 'LT / RT', 'W / S : pied avant / arrière') + l('Main gauche / main droite', 'LB / RB', 'E / Q : border / choquer') +
+                    l('Monter / descendre', 'le pied arrière / le pied avant', 'S / W') + l('La wing tire / se vide', 'la main arrière / la main avant', 'E / Q'))) +
+            l('Mi-puissance', S.manette === 'stick' ? 'LT + RT à fond, ou la main arrière à moitié' : 'LB + RB', '') + l('Tourner : carre au vent', 'Stick gauche ← →', 'A / D') +
             l('Pomper wing et planche', 'LB + RB + LT + RT : tout serrer', 'Espace + Maj')) +
         (S.manette === 'classique' ? l('Placer la wing', 'Stick droit', 'Flèches') : l('Placer la wing', 'elle suit tes mains', 'Flèches')) +
         l('Changer de mains, de pieds', 'X, Y', 'F, G') + l('Se lever, se mettre à genoux', 'A', 'Entrée') +
         (S.manette === 'classique' ? l('Tout lâcher', 'Relâcher la gâchette', 'X') : '') + l('Pause, rentrer au port', 'Start', 'Échap') + '</table></div></div>' +
         '<div class="dim" style="font-size:11px;margin-top:8px;">' + (S.manette === 'corps' ? 'Le pied avant et la main arrière changent de côté avec les pieds et les mains : l’écran dit qui est qui. ' : '') +
+        (S.manette === 'stick' ? 'La main arrière change de côté à chaque changement de mains : l’écran dit qui est qui. ' : '') +
         'En vol, sans carre du côté du vent, la wing t’emmène sous le vent. Le menu du jeu détaille toutes les commandes.</div>' +
         '<div style="text-align:right;margin-top:10px;">' + choix(ch) + '</div></div>';
       montrer({ genre: 'aide', choix: ch, horizontal: true, retour: retour }, h);
