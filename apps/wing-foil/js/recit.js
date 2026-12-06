@@ -181,7 +181,7 @@
       if (input.device === 'gamepad' && pad) {
         var mg = Math.sqrt(pad.lx * pad.lx + pad.ly * pad.ly);
         if (mg > 0.18) { var g = Math.min(1, (mg - 0.18) / 0.72) / mg; o.x = pad.lx * g; o.y = -pad.ly * g; }
-        if (Math.abs(pad.rx) > 0.2) o.cam = pad.rx;
+        if (pad.rsFiable === true && Math.abs(pad.rx) > 0.2) o.cam = pad.rx;      // (un stick droit jamais vu au centre : on ne s'y fie pas)
       } else {
         o.x = (kk.KeyD ? 1 : 0) - (kk.KeyA ? 1 : 0); o.y = clamp((kk.KeyW || kk.ArrowUp ? 1 : 0) - (kk.KeyS || kk.ArrowDown ? 1 : 0), -1, 1);
         o.cam = (kk.ArrowRight ? 1 : 0) - (kk.ArrowLeft ? 1 : 0);
@@ -396,7 +396,7 @@
         (S.manette === 'classique'
           ? l('Pied avant / arrière', 'Stick gauche ↑ ↓', 'W / S') + l('Carre : se pencher au vent', 'Stick gauche ← →', 'A / D') + l('Border / choquer', 'Gâchette droite', 'E / Q') + l('Pomper wing et planche', 'Les deux gâchettes', 'Espace + Maj')
           : (S.manette === 'stick'
-              ? l('Descendre / monter', 'Stick droit ↑ / ↓ : poids avant / arrière', 'W / S : pied avant / arrière') +
+              ? l('Descendre / monter', 'Stick gauche ↑ / ↓ : poids avant / arrière', 'W / S : pied avant / arrière') +
                 l('Main gauche / main droite', 'LT / RT, dosées', 'E / Q : border / choquer') +
                 l('La wing tire / se vide', 'la main arrière / la main avant', 'E / Q') +
                 l('Fléchir les jambes', 'LB ou RB', 'Maj')
@@ -406,7 +406,7 @@
                     l('Monter / descendre', 'le pied arrière / le pied avant', 'S / W') + l('La wing tire / se vide', 'la main arrière / la main avant', 'E / Q'))) +
             l('Mi-puissance', S.manette === 'stick' ? 'LT + RT à fond, ou la main arrière à moitié' : 'LB + RB', '') + l('Tourner : carre au vent', 'Stick gauche ← →', 'A / D') +
             l('Pomper wing et planche', 'LB + RB + LT + RT : tout serrer', 'Espace + Maj')) +
-        (S.manette === 'classique' ? l('Placer la wing', 'Stick droit', 'Flèches') : l('Placer la wing', 'elle suit tes mains', 'Flèches')) +
+        (S.manette === 'classique' ? l('Placer la wing', 'Stick droit', 'Flèches') : l('Placer la wing', 'elle suit tes mains', 'Flèches') + l('Tourner la caméra', 'Stick droit (clic : recentrer)', '')) +
         l('Changer de mains, de pieds', 'X, Y', 'F, G') + l('Se lever, se mettre à genoux', 'A', 'Entrée') +
         (S.manette === 'classique' ? l('Tout lâcher', 'Relâcher la gâchette', 'X') : '') + l('Pause, rentrer au port', 'Start', 'Échap') + '</table></div></div>' +
         '<div class="dim" style="font-size:11px;margin-top:8px;">' + (S.manette === 'corps' ? 'Le pied avant et la main arrière changent de côté avec les pieds et les mains : l’écran dit qui est qui. ' : '') +

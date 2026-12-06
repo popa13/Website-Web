@@ -110,7 +110,7 @@
     // ---------- appuis (bas gauche)
     var ax = m, aw = 330 * s, ah = 146 * s, ay = H - m - ah;
     this.panel(ax, ay, aw, ah);
-    this.text((G.feet && G.feet.stick) ? 'APPUIS · stick droit' : 'APPUIS', ax + 14 * s, ay + 22 * s, 11.5, COL.dim, 'left', '700');
+    this.text((G.feet && G.feet.stick) ? 'APPUIS · stick gauche' : 'APPUIS', ax + 14 * s, ay + 22 * s, 11.5, COL.dim, 'left', '700');
     // pied arrière ↔ pied avant. À la manette « pieds et mains », la barre se lit comme la manette : LT, le pied gauche,
     // est à gauche ; c'est donc le pied avant qui est à gauche en regular (inv), et il change de bout avec les pieds.
     var bx = ax + 62 * s, bw = aw - 124 * s, by = ay + 46 * s, inv = !!(G.feet && G.feet.corps && G.feet.gaucheDevant);
@@ -149,7 +149,7 @@
       g.strokeStyle = 'rgba(255,255,255,' + (p > 0.05 ? '0.85' : '0.35') + ')'; g.lineWidth = 1 * s; g.stroke();
       self.text(nom, x + w / 2, y + 12 * s, 10.5, p > 0.5 ? '#062431' : COL.txt, 'center', '800');
     };
-    // manette : sous chaque pied, sa commande. Le poids au stick droit : vers le bas, le pied arrière ; vers le haut, le
+    // manette : sous chaque pied, sa commande. Le poids au stick gauche : vers le bas, le pied arrière ; vers le haut, le
     // pied avant. Les pieds aux gâchettes : ▲ le pied arrière fait monter, ▼ le pied avant fait descendre.
     if (G.feet && G.feet.stick) {
       pastille('stick ↓', ax + 8 * s, by + 11 * s, 48 * s, G.feet.pb);
@@ -335,13 +335,14 @@
       var Fe = G.feet || { back: 'LT', front: 'RT' }, Ma = G.mains || { ar: 'RB', av: 'LB' };
       var lines = (pad && G.pad === 'stick') ? [
         ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
-        ['Stick droit', '↑ poids vers l\'avant : descendre · ↓ vers l\'arrière : monter · relâché : à plat'],
+        ['Stick gauche ↑ ↓', 'poids vers l\'avant : descendre · vers l\'arrière : monter · relâché : à plat'],
+        ['Stick gauche ← →', G.rollPersist ? 'tourner : carre du côté du vent pour tenir ton cap' : 'tourner (carre à gauche / à droite)'],
         [Ma.ar + ' · ' + Ma.av, 'main arrière : la wing tire, selon l\'appui · main avant : elle se vide'],
         ['LT + RT', 'les deux mains à fond : mi-puissance · aucune : tu la tiens à peine'],
-        ['Stick gauche', G.rollPersist ? '← → tourner : carre du côté du vent pour tenir ton cap' : '← → tourner (carre à gauche / à droite)'],
         ['LB ou RB', 'fléchir les jambes · tout serrer, tout relâcher, en rythme : pomper'],
+        ['Stick droit', 'la caméra, autour de toi · clic : la recentrer'],
         G.noReset ? ['X · Y', 'changer de mains · changer de pieds'] : ['X · Y · B', 'changer de mains · changer de pieds · repartir'],
-        ['Croix → ← · Start', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
+        ['Croix → ← · Start', 'changer de vue · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
       ] : (pad && G.pad !== 'classique') ? [
         ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
         [Fe.back + ' · ' + Fe.front, 'pied arrière : monter · pied avant : descendre · sans appui : à plat'],

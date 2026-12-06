@@ -794,6 +794,7 @@
     this.light = nrm(PAL0.light);
     this.skyH = PAL0.skyH; this.skyZ = PAL0.skyZ; this.deep = PAL0.deep; this.fog = PAL0.fog; this.cloud = 0;
     this.camMode = 0; this.camYaw = null; this.camPos = [0, 3, 8]; this.camTgt = [0, 1, 0];
+    this.camOrb = [0, 0]; this.camEl0 = 0.25;      // caméra tournée par le joueur : cap et hauteur (radians) ajoutés à la vue ; hauteur de la vue elle-même
     this.sigVis = 1; this.dirW = [0, 1, 0];
     this.decor = []; this.shore = []; this.mCoast = null; this.spotKey = null; this.curMat = MAT.def;
     this.buildStatic();
@@ -1167,6 +1168,15 @@
       if (dm.n) self.markDecals.push({ m: self.mesh(dm), x: mk.x, z: mk.z });
     });
   };
+  // Le joueur tourne la caméra (stick droit) : dx > 0, elle regarde plus à droite (elle tourne autour du rider) ;
+  // dy > 0, elle monte. Vitesses à fond de course : 110° et 63° par seconde. Les angles restent où on les laisse.
+  FoilRenderer.prototype.orbite = function (dx, dy, dt) {
+    var o = this.camOrb;
+    o[0] += dx * 1.9 * dt;
+    if (o[0] > Math.PI) o[0] -= 2 * Math.PI; else if (o[0] < -Math.PI) o[0] += 2 * Math.PI;
+    o[1] = clamp(o[1] + dy * 1.1 * dt, Math.min(0, 0.03 - this.camEl0), Math.max(0, 1.4 - this.camEl0));
+  };
+  FoilRenderer.prototype.recentrer = function () { this.camOrb = [0, 0]; };
   // Position à l'écran (pixels CSS) d'un point du monde ; w < 0 : derrière la caméra
   FoilRenderer.prototype.project = function (p) {
     var m = this.vp, o = this.lastOrigin || [0, 0, 0], x = p[0] - o[0], y = p[1], z = p[2] - o[2];
@@ -1225,7 +1235,8 @@
     if (this.camYaw === null) this.camYaw = yawT;
     var dy = Math.atan2(Math.sin(yawT - this.camYaw), Math.cos(yawT - this.camYaw));
     this.camYaw += dy * (1 - Math.exp(-dt / 0.45));
-    var cy = this.camYaw, cf = [Math.sin(cy), 0, -Math.cos(cy)], cr = [Math.cos(cy), 0, Math.sin(cy)];
+    // (camOrb[0] : le joueur a tourné la caméra autour du rider ; tout le cadrage tourne avec elle)
+    var cy = this.camYaw + this.camOrb[0], cf = [Math.sin(cy), 0, -Math.cos(cy)], cr = [Math.cos(cy), 0, Math.sin(cy)];
     this.sigVis += clamp(tel.sigma - this.sigVis, -4 * dt, 4 * dt);
     var eyeT, tgtT, base = [O[0], Math.max(O[1], seaY + 0.1), O[2]];
     if (this.camMode === 1) {          // latérale, côté au vent : on voit bien la hauteur de vol et le rider
@@ -1239,6 +1250,17 @@
     } else {                           // poursuite
       eyeT = add(add(base, scl(cf, -7.0)), add(scl(cr, -2.0 * this.sigVis), [0, 2.7, 0]));
       tgtT = add(base, add(scl(cf, 2.8), [0, 0.95, 0]));
+    }
+    // camOrb[1] : le joueur a monté ou descendu la caméra ; elle tourne autour du buste du rider, sans passer sous
+    // l'horizon ni à la verticale. Le point visé tourne du même angle : le rider garde sa place à l'écran.
+    var pivC = add(base, [0, 0.8, 0]), vC = sub(eyeT, pivC), hC = Math.sqrt(vC[0] * vC[0] + vC[2] * vC[2]) || 1e-6, elC = Math.atan2(vC[1], hC);
+    this.camEl0 = elC;
+    if (this.camOrb[1]) {
+      var rC = len(vC), el2 = clamp(elC + this.camOrb[1], Math.min(elC, 0.03), Math.max(elC, 1.4)), dC = el2 - elC,
+          uC = [vC[0] / hC, 0, vC[2] / hC], vT = sub(tgtT, pivC), aT = vT[0] * uC[0] + vT[2] * uC[2], bT = vT[1],
+          aT2 = aT * Math.cos(dC) - bT * Math.sin(dC), bT2 = aT * Math.sin(dC) + bT * Math.cos(dC);
+      eyeT = [pivC[0] + uC[0] * rC * Math.cos(el2), pivC[1] + rC * Math.sin(el2), pivC[2] + uC[2] * rC * Math.cos(el2)];
+      tgtT = [tgtT[0] + (aT2 - aT) * uC[0], pivC[1] + bT2, tgtT[2] + (aT2 - aT) * uC[2]];
     }
     // la caméra est mémorisée relativement à l'origine de rendu : recalage quand l'origine change
     var sh = this.lastOrigin ? [this.lastOrigin[0] - origin[0], 0, this.lastOrigin[2] - origin[2]] : [0, 0, 0];

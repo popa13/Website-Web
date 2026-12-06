@@ -17,7 +17,7 @@
     <header>
       <div>
         <h1 id="menuTitle">Wing Foil Simulation</h1>
-        <p class="sub" id="menuSub">Version 4.5</p>
+        <p class="sub" id="menuSub">Version 4.6</p>
       </div>
       <div class="headBtns">
         <button id="btnFull" class="ghost" type="button">Plein écran</button>
@@ -119,7 +119,7 @@
         <div class="row" data-row>
           <span class="lab">Manette</span>
           <div class="segs">
-            <button class="nav seg" data-set="manette" data-val="stick" type="button">Poids au stick droit</button>
+            <button class="nav seg" data-set="manette" data-val="stick" type="button">Planche au stick gauche</button>
             <button class="nav seg" data-set="manette" data-val="corps" type="button">Pieds aux gâchettes</button>
             <button class="nav seg" data-set="manette" data-val="gachettes" type="button">LT monte · RT descend</button>
             <button class="nav seg" data-set="manette" data-val="classique" type="button">Classique</button>
@@ -184,10 +184,11 @@
             <h3>Manette Xbox</h3>
             <table id="padTable">
               <tr><td><kbd>A</kbd></td><td>remonter / se lever / à genoux</td></tr>
-              <tr><td>Stick droit ↑ ↓</td><td>poids vers l'avant / vers l'arrière</td></tr>
+              <tr><td>Stick gauche ↑ ↓</td><td>poids vers l'avant / vers l'arrière</td></tr>
+              <tr><td>Stick gauche ← →</td><td>tourner (la carre)</td></tr>
               <tr><td><kbd>LT</kbd> <kbd>RT</kbd></td><td>main gauche / main droite</td></tr>
               <tr><td><kbd>LB</kbd> <kbd>RB</kbd></td><td>fléchir les jambes</td></tr>
-              <tr><td>Stick gauche ← →</td><td>tourner (la carre)</td></tr>
+              <tr><td>Stick droit</td><td>la caméra</td></tr>
             </table>
           </div>
         </div>
@@ -204,9 +205,9 @@
           <p class="ptinfo brut" id="ptBrut"></p>
           <div class="row" data-row>
             <button id="btnPadSetup" class="nav ghost small" type="button" title="Si les barres LT et RT ne suivent pas tes doigts ci-dessus : montre les gâchettes au jeu, il retient les entrées qui bougent">Régler LT et RT</button>
-            <button id="btnPadStick" class="nav ghost small" type="button" title="Le stick droit porte ton poids (vers le haut : descendre ; vers le bas : monter). Si son point ne suit pas ton pouce ci-dessus : montre-le au jeu en deux gestes">Régler le stick droit</button>
+            <button id="btnPadStick" class="nav ghost small" type="button" title="Le stick droit tourne la caméra. Si son point ne suit pas ton pouce ci-dessus : montre-le au jeu en deux gestes">Régler le stick droit</button>
             <button id="btnPadAuto" class="nav ghost small" type="button" hidden>Oublier ce réglage</button>
-            <button id="btnPadDiag" class="nav ghost small" type="button" title="Un souci avec la manette ? Ce bouton copie ce que le navigateur en donne, ce que le jeu en lit et la dernière minute de navigation : colle ce texte dans ton message">Copier le diagnostic</button>
+            <button id="btnPadDiag" class="nav ghost small" type="button" title="Un souci avec la manette ? Ce bouton copie ce que le navigateur en donne, ce que le jeu en lit et la dernière minute de navigation : colle ce texte dans ton message. Raccourci : la touche I, à tout moment">Copier le diagnostic (touche I)</button>
           </div>
           <textarea id="ptDiag" class="ptdiag" readonly hidden rows="7" aria-label="Diagnostic de la manette"></textarea>
         </div>
