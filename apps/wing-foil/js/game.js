@@ -6,7 +6,7 @@
   'use strict';
   var P = window.FoilPhysics, DEG = P.DEG, KN = P.KN;
   var KEY = 'foilgame.v2.reglages', KEY_V1 = 'foilgame.v1.reglages';
-  var DEF = { assist: 'realiste', physics: 'standard', spot: 'baie', wind: 18, gust: 1, sea: 1, gear: 'freeride', custom: null, stance: 1, start: 'knees', sound: 1, coach: 1, help: 1, gfx: 'auto', manette: 'stick', vm: 46 };
+  var DEF = { assist: 'realiste', physics: 'standard', spot: 'baie', wind: 18, gust: 1, sea: 1, gear: 'freeride', custom: null, stance: 1, start: 'knees', sound: 1, coach: 1, help: 1, gfx: 'auto', manette: 'stick', vm: 46, carte: 'tout' };
   var GUST = [[0, 0], [0.12, 4], [0.24, 8]];
   // état de la mer : clapot (amplitude), houle (hauteur creux-crête en m, période en s)
   var SEA = [
@@ -32,6 +32,8 @@
     haut: 'Détaillés : rendu complet à la résolution de l\'écran, quoi qu\'il arrive.',
     bas: 'Légers : eau et ciel simplifiés, résolution réduite. Pour un ordinateur sans carte graphique.'
   };
+  // la carte (js/hud.js) : tout le plan d'eau, les abords du rider, ou masquée. La touche T et le bouton Back la font défiler.
+  var CARTE = { tout: 'Carte : tout le plan d\'eau', pres: 'Carte : autour de toi', non: 'Carte masquée' }, CARTE_SUITE = { tout: 'pres', pres: 'non', non: 'tout' };
   // disposition de la manette (js/input.js)
   var PAD = {
     stick: 'Le stick gauche est la planche. Vers le haut, ton poids passe sur le pied avant et le foil descend ; vers le bas, sur le pied arrière et le foil monte ; relâché, la planche vole à plat. ' +
@@ -51,7 +53,7 @@
   // Les mains (et, en 4.4, les pieds) : le tableau est écrit pour le départ choisi (position regular ou goofy, talons au vent).
   function padKeys() {
     var commun = [['Stick gauche ← →', 'tourner (la carre)'], ['Stick droit', 'la caméra, autour de toi (clic : la recentrer)'], ['<kbd>X</kbd> <kbd>Y</kbd>', 'changer de mains / de pieds'], ['<kbd>B</kbd>', 'repartir'],
-                  ['Croix → ←', 'changer de vue / aide'], ['Croix ↑ ↓', 'vent ±1 nœud'], ['<kbd>Start</kbd>', 'pause et réglages']];
+                  ['Croix → ←', 'changer de vue / aide'], ['<kbd>Back</kbd>', 'la carte : entière / de près / masquée'], ['Croix ↑ ↓', 'vent ±1 nœud'], ['<kbd>Start</kbd>', 'pause et réglages']];
     if (S.manette === 'stick') {
       var rS = S.stance > 0;
       return [['<kbd>A</kbd>', 'remonter / se lever / à genoux'],
@@ -65,7 +67,7 @@
     if (S.manette === 'classique')
       return [['<kbd>A</kbd>', 'remonter / se lever / à genoux'], ['Stick gauche', 'ton poids (pieds, carre)'], ['Gâchette droite', 'border ; à-coups = pomper'], ['Gâchette gauche', 'fléchir (pomper la planche)'],
               ['Stick droit', 'position de la wing'], ['<kbd>X</kbd>', 'changer de mains'], ['<kbd>Y</kbd>', 'changer de pieds'], ['<kbd>B</kbd>', 'repartir'], ['<kbd>RB</kbd> <kbd>LB</kbd>', 'caméra / aide'],
-              ['Croix ↑ ↓', 'vent ±1 nœud'], ['<kbd>Start</kbd>', 'pause et réglages']];
+              ['<kbd>Back</kbd>', 'la carte : entière / de près / masquée'], ['Croix ↑ ↓', 'vent ±1 nœud'], ['<kbd>Start</kbd>', 'pause et réglages']];
     if (S.manette === 'gachettes')
       return [['<kbd>A</kbd>', 'remonter / se lever / à genoux'], ['<kbd>LT</kbd>', 'pied arrière : monter'], ['<kbd>RT</kbd>', 'pied avant : descendre'],
               ['<kbd>RB</kbd>', 'main arrière : la wing tire'], ['<kbd>LB</kbd>', 'main avant : elle se vide'], ['<kbd>LB</kbd> + <kbd>RB</kbd>', 'les deux mains : mi-puissance'],
@@ -136,7 +138,7 @@
     if (!o || o.vm !== DEF.vm) s.manette = DEF.manette;
     s.vm = DEF.vm;
     var q = new URLSearchParams(location.search);
-    ['assist', 'physics', 'gear', 'start', 'spot', 'gfx', 'manette'].forEach(function (n) { if (q.get(n)) s[n] = q.get(n); });
+    ['assist', 'physics', 'gear', 'start', 'spot', 'gfx', 'manette', 'carte'].forEach(function (n) { if (q.get(n)) s[n] = q.get(n); });
     if (q.get('pad')) s.manette = q.get('pad');                                     // ancien nom du paramètre
     if (q.get('spot') && SPOTS[q.get('spot')]) { var sp = SPOTS[q.get('spot')]; s.wind = sp.wind; s.gust = sp.gust; s.sea = sp.sea; }
     ['wind', 'gust', 'sea', 'stance', 'sound', 'coach', 'help'].forEach(function (n) { if (q.get(n) !== null) s[n] = parseFloat(q.get(n)); });
@@ -146,6 +148,7 @@
     if (!PHYS[s.physics]) s.physics = 'standard';
     if (!GFX[s.gfx]) s.gfx = 'auto';
     if (!PAD[s.manette]) s.manette = 'stick';
+    if (!CARTE[s.carte]) s.carte = 'tout';
     if (!P.GEAR[s.gear] && s.gear !== 'custom') s.gear = 'freeride';
     if (!SPOTS[s.spot]) s.spot = 'baie';
     if (!START[s.start]) s.start = 'knees';
@@ -193,7 +196,9 @@
   var H = 1 / 480, resetT = 0;
 
   // upwind : distance gagnée au vent depuis le départ (m ; négative : perdue sous le vent), mesurée dans l'axe du vent moyen
-  function newStats() { return { flight: 0, bestFlight: 0, vmax: 0, dist: 0, tacks: 0, jibes: 0, touch: 0, crashes: 0, time: 0, upwind: 0, O0: null }; }
+  // trajet : le chemin parcouru depuis le départ, pour la carte (js/hud.js) ; il repart de zéro avec les statistiques
+  var Carte = window.FoilHUD.carte, carteG = { mode: 'tout', marques: null, trajet: null, dist: 0, defi: null };
+  function newStats() { return { flight: 0, bestFlight: 0, vmax: 0, dist: 0, tacks: 0, jibes: 0, touch: 0, crashes: 0, time: 0, upwind: 0, O0: null, trajet: Carte.trajet() }; }
   stats = newStats();
 
   function applyEnv() {
@@ -378,7 +383,7 @@
     $('btnStory').hidden = state === 'pause';
     $('menuTitle').textContent = state === 'pause' ? 'Pause' : 'Wing Foil Simulation';
     $('menuSub').textContent = state === 'pause' ? 'Vent, rafales, mer, pilotage et physique s\'appliquent tout de suite ; le plan d\'eau, le matériel et le départ au prochain « Repartir du début ».'
-                                                 : 'Version 4.6 : la planche au stick gauche, la caméra au stick droit';
+                                                 : 'Version 4.8 : une carte, avec ton trajet et les repères du plan d\'eau (touche T, bouton Back)';
     // lignes navigables à la manette / aux flèches ; le focus reste sur le même élément quand des lignes apparaissent
     var cur = rows[focus[0]] && rows[focus[0]][focus[1]], j;
     rows = [];
@@ -524,6 +529,7 @@
       if (perdu >= 0) ptPerdu = 4;
       ptPerdu = Math.max(0, ptPerdu - dt);
       PT.brut.textContent = 'Valeurs brutes — axes : ' + input.raw.axes.map(f2).join('  ') + ' · boutons enfoncés : ' + (bb.length ? bb.join(', ') : 'aucun') +
+                            (p.rsBoutons ? ' (dans ce navigateur, les boutons 6 et 7 sont le stick droit)' : '') +
                             (ptPerdu > 0 ? '. Un axe bouge sans être lu : si c\'est le stick droit ou une gâchette, règle-le ci-dessous.' : '');
       PT.brut.classList.toggle('alerte', ptPerdu > 0);
     } else {
@@ -544,7 +550,7 @@
   $('btnPadCancel').addEventListener('click', function () { input.reglageFin(); });
   // Le diagnostic : affiché dans une zone de texte (sélectionnée, pour le copier à la main si besoin) et mis dans le presse-papiers
   function diagnostic() {
-    var L = ['Wing Foil Simulation, version 4.6 — diagnostic de la manette',
+    var L = ['Wing Foil Simulation, version 4.8 — diagnostic de la manette',
              'Réglages : manette « ' + S.manette + ' », pilotage ' + S.assist + ', physique ' + S.physics + ', position ' + (S.stance > 0 ? 'regular' : 'goofy') + ', départ ' + S.start +
              ', ' + S.spot + ' ' + S.wind + ' nœuds, matériel ' + S.gear,
              input.diagnostic()];
@@ -895,13 +901,15 @@
     else {
       if (pr.pause && !story) pause();
       else if (pr.diag && !story) { pause(); $('btnPadDiag').click(); }      // touche I : pause, et le diagnostic de la manette est copié
-      // La caméra : quatre vues (croix →, Back, touche C), et le stick droit la fait tourner autour du rider. Stick vers la
+      // La caméra : quatre vues (croix →, touche C), et le stick droit la fait tourner autour du rider. Stick vers la
       // droite : elle regarde plus à droite ; vers le haut : elle regarde plus haut (elle descend) ; vers le bas : elle
       // monte. Elle reste où on la laisse ; un clic du stick, ou un changement de vue, la recentre.
       if (pr.camera) { renderer.camMode = (renderer.camMode + 1) % 4; renderer.recentrer(); hud.toast(['Caméra : poursuite', 'Caméra : latérale', 'Caméra : haute', 'Caméra : de face'][renderer.camMode], 'info', 1.2); }
       if (pr.camReset) { renderer.recentrer(); hud.toast('Caméra recentrée', 'info', 1.0); }
       if (o.camX || o.camY) renderer.orbite(o.camX, o.camY, dt);
       if (pr.help) { S.help = S.help ? 0 : 1; save(); }
+      // la carte (touche T, bouton Back) : tout le plan d'eau, puis les abords du rider, puis masquée
+      if (pr.carte) { S.carte = CARTE_SUITE[S.carte] || 'tout'; save(); hud.toast(CARTE[S.carte] + (S.carte === 'non' ? ' (' + (input.device === 'gamepad' ? 'Back' : 'T') + ' : la revoir)' : ''), 'info', 1.4); }
       if (pr.mute) { setSound(!S.sound); hud.toast(S.sound ? 'Son activé' : 'Son coupé', 'info', 1.2); }
       if ((pr.windUp || pr.windDown) && !story) {                    // dans l'histoire, c'est le défi qui fixe le vent
         if (pr.windDown) S.wind = Math.max(8, S.wind - 1);
@@ -943,6 +951,7 @@
       if (t.O) {
         if (!stats.O0) stats.O0 = [t.O[0], t.O[2]];
         stats.upwind = (t.O[0] - stats.O0[0]) * Math.sin(sim.env.windDir) - (t.O[2] - stats.O0[1]) * Math.cos(sim.env.windDir);
+        Carte.point(stats.trajet, t.O[0], t.O[2], !!t.flying);
       }
       if (t.flying) { stats.flight += dt; if (stats.flight > stats.bestFlight) stats.bestFlight = stats.flight; if (t.speedKn > stats.vmax) stats.vmax = t.speedKn; }
       else stats.flight = 0;
@@ -975,7 +984,8 @@
     updateAudio(dt);
     renderer.draw(sim, view); snap = false;
     if (story) recit.apres(dt);
-    hud.draw(sim, { state: hudState, stats: stats, ctl: ctl, device: input.device, showHelp: !!S.help, persist: persist, rollPersist: sim.assist.rollTrimK === 0,
+    carteG.mode = S.carte; carteG.marques = curSpot.marks; carteG.trajet = stats.trajet; carteG.dist = stats.dist; carteG.defi = story ? recit.carte() : null;
+    hud.draw(sim, { state: hudState, stats: stats, ctl: ctl, device: input.device, showHelp: !!S.help, persist: persist, rollPersist: sim.assist.rollTrimK === 0, carte: carteG,
                     assistLabel: ASSIST[S.assist][0] + (S.physics === 'avance' ? ' · physique avancée' : ''), crashText: crashText, fullStart: sim.fullStart,
                     place: story ? 'Anse-au-Vent · ' + histoire.titre : curSpot.label + ' · ' + SEA[S.sea].label, coachTop: story ? recit.hautConseil() : 0,
                     story: story, noReset: story && histoire.defi, pad: S.manette, cote: coteW,

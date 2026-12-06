@@ -51,6 +51,7 @@
  *       monter le foil (pied arrière), RT le fait descendre (pied avant) ; RB est la main arrière, LB la main avant.
  *   'classique' : stick gauche = pieds et carre, gâchette droite = border, gâchette gauche = fléchir, stick droit =
  *       position de la wing.
+ * Dans toutes les dispositions : pressed.carte (touche T, bouton Back) fait défiler la carte (js/hud.js).
  * Pour les écrans de l'histoire (js/recit.js) : pressed.tabPrev / tabNext (Q / E, LB / RB) changent d'onglet,
  *   pressed.stickUp / stickDown / stickLeft / stickRight : le stick gauche utilisé comme une croix.
  *
@@ -71,21 +72,29 @@
   var GAME_KEYS = {
     KeyW: 1, KeyS: 1, KeyA: 1, KeyD: 1, KeyQ: 1, KeyE: 1, KeyF: 1, KeyG: 1, KeyR: 1, KeyC: 1, KeyH: 1, KeyP: 1, KeyM: 1,
     KeyX: 1, KeyZ: 1, Space: 1, ShiftLeft: 1, ShiftRight: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1,
-    Escape: 1, Enter: 1, KeyV: 1, Backspace: 1, KeyI: 1
+    Escape: 1, Enter: 1, KeyV: 1, Backspace: 1, KeyI: 1, KeyT: 1
   };
 
   // ------------------------------------------------------------------
   // Où lire les sticks, les gâchettes et les boutons
   // ------------------------------------------------------------------
-  // Sous Linux, une manette Xbox arrive au jeu de quatre façons :
-  //  « standard »   Chrome, Chromium, Firefox récent : 4 axes, gâchettes = boutons 6 et 7, analogiques.
+  // Sous Linux, une manette Xbox arrive au jeu de cinq façons :
+  //  « standard »   Chrome, Chromium, Firefox récent avec une manette filaire : 4 axes, gâchettes = boutons 6 et 7,
+  //                 analogiques.
   //  « evdev-xpad » Firefox depuis la version 123, manette filaire ou sur sa clé (pilote xpad) : la disposition est
   //                 annoncée « standard », mais les gâchettes sont deux axes en plus (4 = LT, 5 = RT), au repos à −1,
   //                 et les boutons 6 et 7 restent muets. Lu comme une manette standard, LT et RT ne font rien.
-  //  « evdev-hid »  le même Firefox, manette en Bluetooth sans pilote dédié : le stick droit arrive sur les axes 4 et 5,
-  //                 les gâchettes sur les axes 6 (RT) et 7 (LT) ; les axes 2 et 3 n'existent pas et restent à 0.
-  //                 (Ces deux lectures « evdev » sont déduites du code de Firefox et de rapports de bogues, pas d'essais
-  //                 sur une vraie manette : l'essai du menu dit laquelle est retenue, et le réglage à la main prime.)
+  //                 (Un Firefox récent donne ces gâchettes par les boutons 6 et 7 : on lit le bouton tant que l'axe
+  //                 n'a rien envoyé.)
+  //  « evdev-hid »  le même Firefox, manette en Bluetooth avec le pilote du noyau : le stick droit arrive sur les axes
+  //                 4 et 5, les gâchettes sur les axes 6 (RT) et 7 (LT) ; les axes 2 et 3 n'existent pas et restent à 0.
+  //  « evdev-hid-b » la même manette dans un Firefox récent : il prend les axes Z et RZ du noyau pour des gâchettes,
+  //                 quelle que soit la manette ; or cette manette y a son stick droit. Il le donne donc par les boutons
+  //                 6 (gauche-droite) et 7 (haut-bas), de 0 à 1 avec le centre à 0,5, et les axes 4 et 5 restent muets.
+  //                 Constaté par Pierre-Olivier (le stick droit sans effet dans Firefox, bon dans Chrome) et expliqué
+  //                 par le code de Firefox ; lecture ajoutée en version 4.7.
+  //                 (Les lectures « evdev » sont déduites du code de Firefox, pas d'essais sur une vraie manette :
+  //                 l'essai du menu dit laquelle est retenue, et le réglage à la main prime.)
   //  « brut »       lecture brute (ancien Firefox, manette que Chrome ne reconnaît pas) :
   //                 axes [LX, LY, LT, RX, RY, RT, croixX, croixY], boutons [A, B, X, Y, LB, RB, Back, Start, …].
   // Une source de gâchette est { a: axe, b: bouton } : l'axe s'il a déjà parlé, sinon le bouton.
@@ -95,13 +104,16 @@
     'standard': 'standard (gâchettes : boutons 6 et 7)',
     'evdev-xpad': 'Firefox (gâchettes sur les axes 4 et 5)',
     'evdev-hid': 'Firefox en Bluetooth (stick droit sur les axes 4 et 5, gâchettes sur les axes 6 et 7)',
+    'evdev-hid-b': 'Firefox en Bluetooth (stick droit donné par les boutons 6 et 7, gâchettes sur les axes 6 et 7)',
     'brut': 'brute (gâchettes sur les axes 2 et 5)',
     'appris': 'réglée à la main'
   };
   function profilDe(gp, st) {
     var n = gp.axes.length, std = gp.mapping === 'standard';
     if (!std && n >= 6) return { nom: 'brut', lx: 0, ly: 1, rx: 3, ry: 4, lt: { a: 2 }, rt: { a: 5 }, btn: BTN_BRUT, croix: n >= 8 ? [6, 7] : null };
-    if (n >= 8 && !st.droit23) return { nom: 'evdev-hid', lx: 0, ly: 1, rx: 4, ry: 5, lt: { a: 7, b: 6 }, rt: { a: 6, b: 7 }, btn: BTN_STD };
+    if (n >= 8 && !st.droit23 && st.hidb) return { nom: 'evdev-hid-b', lx: 0, ly: 1, rxb: 6, ryb: 7, lt: { a: 7 }, rt: { a: 6 }, btn: BTN_STD };
+    // (pas de repli sur les boutons 6 et 7 pour ces gâchettes : tant qu'on ne sait pas s'ils sont un stick, on ne les lit pas)
+    if (n >= 8 && !st.droit23) return { nom: 'evdev-hid', lx: 0, ly: 1, rx: 4, ry: 5, lt: { a: 7 }, rt: { a: 6 }, btn: BTN_STD };
     if (n >= 6) return { nom: 'evdev-xpad', lx: 0, ly: 1, rx: 2, ry: 3, lt: { a: 4, b: 6 }, rt: { a: 5, b: 7 }, btn: BTN_STD };
     return { nom: 'standard', lx: 0, ly: 1, rx: 2, ry: 3, lt: { b: 6 }, rt: { b: 7 }, btn: BTN_STD };
   }
@@ -173,7 +185,7 @@
     this.gpIndex = -1;
     this.gpName = '';
     this.gpMapping = '';
-    this.gpProfil = '';                 // lecture en cours : 'standard', 'evdev-xpad', 'evdev-hid', 'brut' ou 'appris'
+    this.gpProfil = '';                 // lecture en cours : 'standard', 'evdev-xpad', 'evdev-hid', 'evdev-hid-b', 'brut' ou 'appris'
     this.gpPrev = [];
     this.stickPrev = [0, 0];            // stick gauche lu comme une croix : dernier cran (x, y)
     this.gpDenied = false;              // manette refusée au jeu (cadre sans autorisation)
@@ -250,35 +262,65 @@
     this.raw.buttons = []; for (i = 0; i < b.length; i++) this.raw.buttons.push(Math.round(bv(i) * 100) / 100);
     var cle = gp.index + '|' + this.gpName;
     var st = this.etats[cle];
-    if (!st) { st = this.etats[cle] = { vu: {}, conv: {}, z: {}, droit23: false, vivant23: false, hid: false, t45: 0, t67: 0, sorti45: false, parle4: false, parle5: false, c45: 0, analog: { lt: false, rt: false }, sauts: { lt: 0, rt: 0 }, prec: { lt: 0, rt: 0 }, lisse: { lt: 0, rt: 0 } }; this.vus = { g: false, d: false }; }
-    // Huit axes et une disposition « standard » (Firefox sous Linux : les axes que la manette a en plus des deux sticks
-    // sont ajoutés à la suite, dans l'ordre du noyau, et un axe qui n'a encore rien envoyé vaut 0). Le stick droit est
-    // sur les axes 4 et 5 si les axes 2 et 3 n'existent pas ; s'ils existent, il y est, et les axes 4 et 5 sont les
-    // gâchettes. Ce qui tranche, par ordre de force :
-    //  - les axes 2 ou 3 ont bougé : ils existent, c'est le stick droit, quoi qu'on ait cru jusque-là (un axe absent
-    //    reste à 0 pour toujours) ;
-    //  - les axes 6 et 7 reposent ensemble à −1 un quart de seconde : deux gâchettes au repos (lecture « evdev-hid ») ;
+    if (!st) { st = this.etats[cle] = { vu: {}, conv: {}, z: {}, droit23: false, vivant23: false, vivant45: false, hid: false, hidb: false, gachB: false, parleB6: false, parleB7: false, prem6: 0, prem7: 0, tMi: 0, tNul: 0, difPrec: null, suitN: 0, suitV: 0, t45: 0, t67: 0, sorti45: false, parle4: false, parle5: false, c45: 0, analog: { lt: false, rt: false }, sauts: { lt: 0, rt: 0 }, prec: { lt: 0, rt: 0 }, lisse: { lt: 0, rt: 0 } }; this.vus = { g: false, d: false }; }
+    // Huit axes et une disposition « standard » : Firefox sous Linux (les axes que la manette a en plus des deux sticks
+    // sont ajoutés à la suite, dans l'ordre du noyau, et un axe qui n'a encore rien envoyé vaut 0). Deux familles :
+    //  - la manette a les axes RX et RY : son stick droit est sur les axes 2 et 3, ses gâchettes sur les axes 4 et 5 ou,
+    //    dans un Firefox récent, sur les boutons 6 et 7, analogiques (au repos à 0) ;
+    //  - elle ne les a pas (manette Xbox en Bluetooth avec le pilote du noyau : stick droit sur Z et RZ, gâchettes sur
+    //    GAS et BRAKE) : ses gâchettes sont sur les axes 6 (RT) et 7 (LT), son stick droit sur les axes 4 et 5 ou, dans
+    //    un Firefox récent, sur les boutons 6 et 7 (voir « evdev-hid-b » plus haut), les axes 4 et 5 restant muets.
+    // Ce qui tranche, par ordre de force :
+    //  - les axes 2 ou 3 ont bougé : ils existent, c'est le stick droit (un axe absent reste à 0 pour toujours) ;
+    //  - les boutons 6 et 7, dont l'un au moins a parlé, reposent ensemble à 0 une demi-seconde (un stick ne tient pas
+    //    dans un coin, et quand on le pousse ses deux axes parlent), ou l'axe 7 suit leur différence pendant qu'elle
+    //    varie (un axe « RT − LT ») : deux gâchettes, première famille, pour de bon ;
+    //  - axes 2 à 5 muets, et : la toute première valeur de chacun des boutons 6 et 7 est proche de 0,5 (un stick
+    //    quitte son centre ; une gâchette part de 0) ; ou ils sont ensemble à mi-course (entre 0,44 et 0,56) un dixième
+    //    de seconde (un stick au repos : deux doigts ne tiennent pas deux gâchettes si près de leur milieu) ; ou ils
+    //    s'animent alors que les gâchettes sont déjà reconnues sur les axes 6 et 7 : le stick droit est sur ces boutons ;
+    //  - les axes 6 et 7 reposent ensemble à −1 un quart de seconde : deux gâchettes au repos, seconde famille ;
     //  - tant que rien n'est décidé : un axe 6 ou 7 à une valeur intermédiaire (une gâchette qu'on enfonce), ou les axes
     //    4 et 5 qui, ayant tous deux parlé et s'étant écartés, reviennent se poser ensemble près de zéro (un stick
-    //    revient au centre), donnent « evdev-hid » ; les axes 4 et 5 ensemble à −1 une seconde entière (deux gâchettes
-    //    au repos ; un stick ne tient pas dans un coin si longtemps) donnent « evdev-xpad ».
+    //    revient au centre), donnent la seconde famille ; les axes 4 et 5 ensemble à −1 une seconde entière (deux
+    //    gâchettes au repos ; un stick ne tient pas dans un coin si longtemps) donnent la première.
     // Version 4.6 : une gâchette tenue à mi-course pendant que l'autre n'avait encore rien envoyé (elle vaut 0) passait
     // pour « un stick revenu au centre » et verrouillait la mauvaise lecture ; et aucune décision ne se corrigeait.
+    // Version 4.7 : le stick droit donné par les boutons 6 et 7 n'était pas lu du tout.
     if ((ax[2] || 0) !== 0 || (ax[3] || 0) !== 0) st.vivant23 = true;      // (noté pour toute manette : le diagnostic le dit)
     if (ax.length >= 8) {
-      var dts = dt || 0.016, a4 = ax[4] || 0, a5 = ax[5] || 0, a6 = ax[6] || 0, a7 = ax[7] || 0;
+      var dts = dt || 0.016, a4 = ax[4] || 0, a5 = ax[5] || 0, a6 = ax[6] || 0, a7 = ax[7] || 0, b6 = bv(6) || 0, b7 = bv(7) || 0;
+      if (a4 !== 0 || a5 !== 0) st.vivant45 = true;
+      if (b6 !== 0 && !st.parleB6) { st.parleB6 = true; st.prem6 = b6; }
+      if (b7 !== 0 && !st.parleB7) { st.parleB7 = true; st.prem7 = b7; }
       st.t45 = (a4 <= -0.98 && a5 <= -0.98) ? st.t45 + dts : 0;
       st.t67 = (a6 <= -0.98 && a7 <= -0.98) ? st.t67 + dts : 0;
       if (a4 !== 0) st.parle4 = true;
       if (a5 !== 0) st.parle5 = true;
       if (Math.abs(a4) > 0.5 || Math.abs(a5) > 0.5) st.sorti45 = true;
       st.c45 = (st.sorti45 && st.parle4 && st.parle5 && Math.abs(a4) < 0.25 && Math.abs(a5) < 0.25) ? st.c45 + dts : 0;
-      var fin6 = Math.abs(a6) > 0.04 && Math.abs(a6) < 0.96, fin7 = Math.abs(a7) > 0.04 && Math.abs(a7) < 0.96;
-      if (st.vivant23) { st.droit23 = true; st.hid = false; }
-      else if (st.t67 > 0.25) { st.hid = true; st.droit23 = false; }
-      else if (!st.droit23 && !st.hid) {
-        if (fin6 || fin7 || st.c45 > 0.4) st.hid = true;
-        else if (st.t45 > 1.0) st.droit23 = true;
+      // les boutons 6 et 7 : deux gâchettes (elles reposent à 0) ou un stick (il repose à mi-course) ?
+      var unB = st.parleB6 || st.parleB7, deuxB = st.parleB6 && st.parleB7, muets = !st.vivant23 && !st.vivant45,
+          suit7 = unB && Math.abs(a7 - (b7 - b6)) < 0.06;
+      st.tMi = (muets && deuxB && b6 > 0.44 && b6 < 0.56 && b7 > 0.44 && b7 < 0.56) ? st.tMi + dts : 0;
+      st.tNul = (unB && b6 < 0.02 && b7 < 0.02) ? st.tNul + dts : 0;
+      // (l'axe 7 suit la différence des deux boutons : il faut qu'il la suive pendant qu'elle varie, sur trois images au
+      // moins et sans saut, pour que ce ne soit pas une coïncidence entre une gâchette tenue et un stick poussé)
+      var dif = b7 - b6, pasD = st.difPrec === null ? 0 : Math.abs(dif - st.difPrec);
+      if (!suit7) { st.suitN = 0; st.suitV = 0; }
+      else if (pasD > 0.004 && pasD < 0.34) { st.suitN++; st.suitV += pasD; }
+      st.difPrec = dif;
+      if ((st.suitN >= 3 && st.suitV > 0.3) || st.tNul > (deuxB ? 0.5 : 0.3)) st.gachB = true;
+      var fin6 = Math.abs(a6) > 0.04 && Math.abs(a6) < 0.96, fin7 = Math.abs(a7) > 0.04 && Math.abs(a7) < 0.96 && !suit7;
+      if (st.vivant23 || st.gachB) { st.droit23 = true; st.hid = false; st.hidb = false; }
+      else {
+        if (st.vivant45) st.hidb = false;
+        else if (st.tMi > 0.1 || (st.hid && unB) || (deuxB && st.prem6 > 0.3 && st.prem6 < 0.7 && st.prem7 > 0.3 && st.prem7 < 0.7)) st.hidb = true;
+        if (st.t67 > 0.25 || st.hidb) { st.hid = true; st.droit23 = false; }
+        else if (!st.droit23 && !st.hid) {
+          if (fin6 || fin7 || st.c45 > 0.4) st.hid = true;
+          else if (st.t45 > 1.0) st.droit23 = true;
+        }
       }
     }
     var p = profilDe(gp, st), appris = this.liens[this.gpName];
@@ -289,8 +331,16 @@
       return n;
     }
     n.lx = ax[p.lx] || 0; n.ly = ax[p.ly] || 0;
-    if (appris && appris.rx) n.rx = (ax[appris.rx.a] || 0) * appris.rx.s; else n.rx = ax[p.rx] || 0;
-    if (appris && appris.ry) n.ry = (ax[appris.ry.a] || 0) * appris.ry.s; else n.ry = ax[p.ry] || 0;
+    // (le stick droit donné par deux boutons : 0 à 1, le centre à 0,5 ; un bouton qui n'a encore rien envoyé vaut 0,
+    // ce qui se lirait « à fond à gauche » : on attend sa première valeur. Un réglage à la main, qui ne connaît que
+    // des axes, ne s'applique pas à cette lecture.)
+    var parB = p.rxb !== undefined;
+    if (parB) { n.rx = st.parleB6 ? clamp(2 * bv(p.rxb) - 1, -1, 1) : 0; n.ry = st.parleB7 ? clamp(2 * bv(p.ryb) - 1, -1, 1) : 0; }
+    else {
+      if (appris && appris.rx) n.rx = (ax[appris.rx.a] || 0) * appris.rx.s; else n.rx = ax[p.rx] || 0;
+      if (appris && appris.ry) n.ry = (ax[appris.ry.a] || 0) * appris.ry.s; else n.ry = ax[p.ry] || 0;
+    }
+    n.rsBoutons = parB;                                    // (l'essai du menu le dit : ces deux boutons paraissent « enfoncés »)
     // huit axes, rien de décidé encore, et les axes 4 et 5 ensemble à −1 : des gâchettes au repos, presque sûrement.
     // Le temps d'en être sûr (un quart de seconde), on ne les lit pas comme un stick droit poussé dans un coin.
     var enAttente = p.nom === 'evdev-hid' && !st.hid && st.t45 > 0 && !(appris && appris.rx) && !(appris && appris.ry);
@@ -319,7 +369,8 @@
     if (croix) { var dx = ax[croix[0]] || 0, dy = ax[croix[1]] || 0; n.btn.up = dy < -0.5; n.btn.down = dy > 0.5; n.btn.left = dx < -0.5; n.btn.right = dx > 0.5; }
     else if (B.up !== undefined) { n.btn.up = bp(B.up); n.btn.down = bp(B.down); n.btn.left = bp(B.left); n.btn.right = bp(B.right); }
     // les axes que cette lecture utilise : l'essai du menu signale un axe qui bouge sans être lu
-    var lus = [p.lx, p.ly, appris && appris.rx ? appris.rx.a : p.rx, appris && appris.ry ? appris.ry.a : p.ry], srcL = (appris && appris.lt) || p.lt, srcR = (appris && appris.rt) || p.rt;
+    var lus = [p.lx, p.ly], srcL = (appris && appris.lt) || p.lt, srcR = (appris && appris.rt) || p.rt;
+    if (!parB) lus.push(appris && appris.rx ? appris.rx.a : p.rx, appris && appris.ry ? appris.ry.a : p.ry);
     if (srcL.a !== undefined) lus.push(srcL.a); if (srcR.a !== undefined) lus.push(srcR.a);
     if (croix) lus.push(croix[0], croix[1]);
     n.axesLus = lus;
@@ -360,6 +411,17 @@
   FoilInput.prototype.reglagePas = function (gp, dt) {
     var R = this.reg, ax = gp.axes, b = gp.buttons, nA = ax.length, cur = [], i, v, E = R.etapes, e = E[R.i];
     if (R.fini || R.erreur) return;
+    // Firefox récent, manette en Bluetooth : le stick droit arrive par les boutons 6 et 7, à mi-course au repos. Ils ne
+    // comptent ni comme des boutons enfoncés, ni comme des gâchettes à retenir ; et il n'y a pas de stick droit à montrer.
+    var stR = this.etats[gp.index + '|' + (gp.id || 'Manette')], stickB = !!(stR && stR.hidb && !stR.droit23);
+    if (stickB && e.genre === 'stick') {
+      if (R.liens.lt === undefined && R.liens.rt === undefined) { R.erreur = 'Ici, le stick droit arrive par les boutons 6 et 7 et le jeu le lit de lui-même : il n\'y a rien à régler.'; return; }
+      var nomB = gp.id || 'Manette', ancB = this.liens[nomB] || {}, qB;
+      for (qB in ancB) if (R.liens[qB] === undefined && qB !== 'rx' && qB !== 'ry') R.liens[qB] = ancB[qB];
+      R.fini = true; this.liens[nomB] = R.liens; this.sauverLiens(); this.etats = {};
+      return;
+    }
+    if (stickB) { R.pris[nA + 6] = true; R.pris[nA + 7] = true; }
     for (i = 0; i < nA; i++) cur.push(ax[i] || 0);
     for (i = 0; i < b.length; i++) cur.push(b[i] ? (typeof b[i] === 'object' ? b[i].value : b[i]) : 0);
     var bouge = 0;
@@ -369,7 +431,7 @@
     if (R.cand !== null) { v = cur[R.cand]; R.tenue = Math.abs(v - R.vPrec) < 0.02 ? R.tenue + dt : 0; R.vPrec = v; }
     if (R.phase === 'calme') {
       var tenu = false;
-      for (i = nA; i < cur.length; i++) if (cur[i] > 0.3) tenu = true;
+      for (i = nA; i < cur.length; i++) if (cur[i] > 0.3 && !R.pris[i]) tenu = true;
       if (!tenu && R.stable > 0.4) { R.base = cur.slice(); R.phase = 'appui'; R.t = 0; R.cand = null; }
       else if (R.t > 10) R.erreur = 'Un bouton reste enfoncé ou un stick bouge sans arrêt : le réglage est abandonné.';
       return;
@@ -441,6 +503,7 @@
     if (e.KeyP || e.Escape) pr.pause = true;
     if (e.KeyM) pr.mute = true;
     if (e.KeyI) pr.diag = true;
+    if (e.KeyT) pr.carte = true;                           // la carte : tout le plan d'eau, de près, masquée
     if (e.Enter || e.Space) pr.accept = true;
     if (e.Enter) pr.action = true;
     if (e.ArrowUp) pr.menuUp = true; if (e.ArrowDown) pr.menuDown = true;
@@ -537,7 +600,7 @@
       if (pr.gp_b) { pr.reset = true; pr.back = true; }
       if (pr.gp_a) { pr.accept = true; pr.action = true; }
       if (pr.gp_start) pr.pause = true;
-      if (pr.gp_back) pr.camera = true;
+      if (pr.gp_back) pr.carte = true;                     // (jusqu'à la version 4.7, Back changeait de vue, comme la croix →)
       if (pr.gp_rs && !classique) pr.camReset = true;
       if (pr.gp_lb) pr.tabPrev = true;
       if (pr.gp_rb) pr.tabNext = true;
@@ -609,7 +672,8 @@
     var st = this.etats[this.gpIndex + '|' + this.gpName], vus = [], q;
     if (st) {
       for (q in st.vu) vus.push(q);
-      L.push('  indices : axes 2 et 3 ' + (st.vivant23 ? 'ont bougé' : (st.droit23 ? 'tenus pour le stick droit (pas encore vus bouger)' : 'jamais sortis de zéro')) + ' · gâchettes sur les axes 6 et 7 ' + (st.hid ? 'oui' : 'non') +
+      L.push('  indices : axes 2 et 3 ' + (st.vivant23 ? 'ont bougé' : (st.droit23 ? 'tenus pour le stick droit (pas encore vus bouger)' : 'jamais sortis de zéro')) + ' · axes 4 et 5 ' + (st.vivant45 ? 'ont bougé' : 'jamais sortis de zéro') + ' · gâchettes sur les axes 6 et 7 ' + (st.hid ? 'oui' : 'non') +
+             ' · boutons 6 et 7 ' + (st.gachB ? 'deux gâchettes (elles reposent à 0)' : (st.hidb ? 'le stick droit (il repose à mi-course)' : ((st.parleB6 || st.parleB7) ? 'vus, pas encore tranchés' : 'jamais vus'))) +
              ' · gâchettes dosables : LT ' + (st.analog.lt ? 'oui' : 'non') + ', RT ' + (st.analog.rt ? 'oui' : 'non') + ' · axes de gâchette vus bouger : ' + (vus.length ? vus.join(', ') : 'aucun'));
     }
     if (this.gpName && this.liens[this.gpName]) L.push('Réglage à la main : ' + JSON.stringify(this.liens[this.gpName]));

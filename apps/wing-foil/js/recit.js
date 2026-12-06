@@ -1,6 +1,7 @@
 /*
  * FoilRecit — « Une saison à Anse-au-Vent » à l'écran : le hameau à pied, les dialogues, la boutique,
  * la carte du port, les défis sur l'eau et leurs résultats.
+ * (Sur l'eau, la carte — trajet, repères, marques du défi — est celle du jeu : js/hud.js ; carte() lui donne les marques.)
  * ------------------------------------------------------------------
  * Les règles sont dans js/histoire.js, le plan du hameau et la marche dans js/village.js. Ce fichier ne fait
  * que l'affichage (dans #histoire, par-dessus le rendu) et les commandes. js/game.js lui passe la main :
@@ -65,7 +66,7 @@
     var pl = V.plan(ile, jetee), ox = ile.x, oz = ile.z;
     var partie, mesures = {}, etat = 'ferme', ecran = null, k = 1;
     var m = null, cam = { cap: 0, recul: 4.8, haut: 2.5, manuel: 9 }, pnj = {}, ronds = [], proche = null, lieuT = 0, dtImage = 0.016;
-    var ep = null, defi = null, attente = 0, poseVue = false, miniT = 0, mini = null, fonduT = 0, apresFondu = null, hautConseil = 0, appareil = '';
+    var ep = null, defi = null, attente = 0, poseVue = false, miniT = 0, carteDefi = null, fonduT = 0, apresFondu = null, hautConseil = 0, appareil = '';
     var file = [], mesure = null;                          // mesures de la boutique en attente
 
     // ---------- sauvegarde ----------
@@ -151,6 +152,7 @@
     var planV = null;
     function entrerVillage(ou) {
       etat = 'village'; ecran = null; zEcran.innerHTML = ''; zCourse.hidden = true; zMonde.hidden = false; racine.hidden = false;
+      carteDefi = null;
       renderer.setMarks([]);
       api.garer();
       if (ou || !m) { m = V.nouveauMarcheur(pl, ou || pl.depart); cam.cap = m.cap; cam.vu = undefined; }
@@ -407,7 +409,7 @@
             l('Mi-puissance', S.manette === 'stick' ? 'LT + RT à fond, ou la main arrière à moitié' : 'LB + RB', '') + l('Tourner : carre au vent', 'Stick gauche ← →', 'A / D') +
             l('Pomper wing et planche', 'LB + RB + LT + RT : tout serrer', 'Espace + Maj')) +
         (S.manette === 'classique' ? l('Placer la wing', 'Stick droit', 'Flèches') : l('Placer la wing', 'elle suit tes mains', 'Flèches') + l('Tourner la caméra', 'Stick droit (clic : recentrer)', '')) +
-        l('Changer de mains, de pieds', 'X, Y', 'F, G') + l('Se lever, se mettre à genoux', 'A', 'Entrée') +
+        l('Changer de mains, de pieds', 'X, Y', 'F, G') + l('Se lever, se mettre à genoux', 'A', 'Entrée') + l('La carte : entière, de près, masquée', 'Back', 'T') +
         (S.manette === 'classique' ? l('Tout lâcher', 'Relâcher la gâchette', 'X') : '') + l('Pause, rentrer au port', 'Start', 'Échap') + '</table></div></div>' +
         '<div class="dim" style="font-size:11px;margin-top:8px;">' + (S.manette === 'corps' ? 'Le pied avant et la main arrière changent de côté avec les pieds et les mains : l’écran dit qui est qui. ' : '') +
         (S.manette === 'stick' ? 'La main arrière change de côté à chaque changement de mains : l’écran dit qui est qui. ' : '') +
@@ -547,41 +549,22 @@
           (defi ? '<span>' + pastilles(defi) + ' <span class="dim">' + unite + '</span></span><span class="dim" id="hLigne"></span>'
                 : '<span class="dim">Vent de nord-ouest, 18 nœuds, clapot</span><span class="dim">' + tk('Start', 'Échap') + 'Rentrer au port</span>') +
           '</div><div class="bar" id="hBarre" style="margin-top:5px;" hidden><i style="width:0;background:#ffc14d"></i></div></div>' +
-          '<div class="lbl" id="hLbl" hidden><span></span><i></i></div>' +
-          (defi && (defi.passages.length || defi.cible) ? '<div class="chip" id="hMini" style="right:12px;top:226px;padding:5px;"></div>' : '');
+          '<div class="lbl" id="hLbl" hidden><span></span><i></i></div>';
         zCourse.innerHTML = h;
-        mini = null; miniT = 0; if ($('hMini')) construireMini();
+        // les marques du défi pour la carte du jeu (js/hud.js) ; elle se cadre sur elles quand le défi a un parcours ou une cible
+        carteDefi = defi ? { passages: defi.passages, marques: defi.marques, cible: defi.cible || null, rayon: defi.rayon || 0, axe: defi.axe || null, depart: defi.depart,
+                             cadre: !!(defi.passages.length || defi.cible), i: 0, fini: false } : null;
+        miniT = 0;
         if (defi) api.message(defi.type === 'parcours' || defi.type === 'alignement' ? 'Le chrono part à la première porte' : 'C’est parti !', 3);
       });
     }
     function evenement(e) { if (e.type === 'touchdown') poseVue = true; }
-    // petite carte du défi : les marques, la trace du joueur, le vent ; le nord en haut
-    function construireMini() {
-      var pts = [], e = 1, x0, z0, W = 152, Hh = 124, s, d = defi;
-      d.passages.forEach(function (p) { pts.push(p.a); if (p.genre !== 'virage') pts.push(p.b); });
-      if (d.cible) pts.push(d.cible);
-      pts.push([d.depart.x, d.depart.z]);
-      var xa = 1e9, xb = -1e9, za = 1e9, zb = -1e9;
-      pts.forEach(function (p) { xa = Math.min(xa, p[0]); xb = Math.max(xb, p[0]); za = Math.min(za, p[1]); zb = Math.max(zb, p[1]); });
-      e = Math.min((W - 34) / Math.max(40, xb - xa), (Hh - 34) / Math.max(40, zb - za)); x0 = (xa + xb) / 2 - W / 2 / e; z0 = (za + zb) / 2 - Hh / 2 / e;
-      function X(x) { return ((x - x0) * e).toFixed(1); } function Z(z) { return ((z - z0) * e).toFixed(1); }
-      s = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" style="display:block"><defs><clipPath id="hpm"><rect width="' + W + '" height="' + Hh + '" rx="9"/></clipPath></defs><g clip-path="url(#hpm)"><rect width="' + W + '" height="' + Hh + '" fill="rgba(20,70,104,0.55)"/>';
-      var c = '', i, a, r;                                  // le contour de la pointe du phare
-      for (i = 0; i <= 48; i++) { a = i * 7.5 * DEG; r = V.islandR(ile.r, ile.seed, a); c += (i ? ' L ' : 'M ') + X(ile.x + r * Math.cos(a)) + ' ' + Z(ile.z + r * Math.sin(a)); }
-      s += '<path d="' + c + ' Z" fill="#4f8455" stroke="rgba(255,255,255,0.5)" stroke-width="0.7"/><circle cx="' + X(ile.x) + '" cy="' + Z(ile.z) + '" r="1.7" fill="#fff"/>';
-      if (jetee) s += '<path d="M ' + X(jetee.x) + ' ' + Z(jetee.z) + ' L ' + X(jetee.x + Math.sin(jetee.dir * DEG) * jetee.len) + ' ' + Z(jetee.z - Math.cos(jetee.dir * DEG) * jetee.len) + '" stroke="#c9a877" stroke-width="1.6"/>';
-      if (d.axe) s += '<path d="M ' + X(d.axe[0][0]) + ' ' + Z(d.axe[0][1]) + ' L ' + X(d.axe[1][0]) + ' ' + Z(d.axe[1][1]) + '" stroke="rgba(255,255,255,0.7)" stroke-width="1" stroke-dasharray="3 3"/>';
-      s += '<path id="hTrace" d="" fill="none" stroke="#27c9c9" stroke-width="1.5" stroke-linejoin="round"/>';
-      d.passages.forEach(function (p) {
-        if (p.genre === 'virage') s += '<circle cx="' + X(p.a[0]) + '" cy="' + Z(p.a[1]) + '" r="5.4" fill="#fa6b10" stroke="#fff" stroke-width="0.8"/><text x="' + X(p.a[0]) + '" y="' + (parseFloat(Z(p.a[1])) + 2.8).toFixed(1) + '" text-anchor="middle" font-size="7.5" font-weight="800" fill="#fff">' + p.nom.replace(/\D/g, '') + '</text>';
-        else s += '<path d="M ' + X(p.a[0]) + ' ' + Z(p.a[1]) + ' L ' + X(p.b[0]) + ' ' + Z(p.b[1]) + '" stroke="#ffc14d" stroke-width="2.4" stroke-linecap="round"/>';
-      });
-      if (d.cible) s += '<circle cx="' + X(d.cible[0]) + '" cy="' + Z(d.cible[1]) + '" r="' + Math.max(3, d.rayon * e).toFixed(1) + '" fill="rgba(255,193,77,0.25)" stroke="#ffc14d" stroke-width="1.4"/><circle cx="' + X(d.cible[0]) + '" cy="' + Z(d.cible[1]) + '" r="1.5" fill="#ffc14d"/>';
-      // flèche du vent : il vient du nord-ouest et souffle vers le sud-est
-      s += '<g transform="translate(16 18) rotate(' + (H.VENT + 180) + ')"><path d="M 0 8 L 0 -8 M -3.5 -3.5 L 0 -9 L 3.5 -3.5" stroke="#ffd98a" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><text x="29" y="15" font-size="7.5" fill="#ffd98a" font-weight="700">vent</text>';
-      s += '<path id="hMoi2" d="M 0 -7 L 4.5 4.5 L 0 2 L -4.5 4.5 Z" fill="#fff" stroke="#062431" stroke-width="0.8"/></g></svg>';
-      $('hMini').innerHTML = s;
-      mini = { X: function (x) { return (x - x0) * e; }, Z: function (z) { return (z - z0) * e; } };
+    // La carte d'un défi (ses marques, la trace du joueur, le vent) est celle du jeu, dessinée par js/hud.js : jusqu'à la
+    // version 4.7, les défis avaient ici leur propre petite carte. On lui donne les marques, et la prochaine à passer.
+    function carte() {
+      if (!carteDefi || etat === 'village') return null;
+      carteDefi.i = ep ? ep.i : 0; carteDefi.fini = !!ep && (ep.etat === 'fini' || ep.etat === 'rate');
+      return carteDefi;
     }
     // une image de navigation (le jeu vient de faire avancer la simulation)
     function enCourse(dt, pr) {
@@ -633,11 +616,7 @@
       if (sous.textContent !== s2) sous.textContent = s2;
       if (ligne.dataset.l !== l) { ligne.dataset.l = l; ligne.innerHTML = l; }
       miniT -= dt;
-      if (miniT <= 0) {
-        miniT = 0.5; hautConseil = 0;
-        if (mini) { var tr = ''; ep.trace.forEach(function (q, j) { tr += (j ? ' L ' : 'M ') + mini.X(q[0]).toFixed(1) + ' ' + mini.Z(q[1]).toFixed(1); }); $('hTrace').setAttribute('d', tr); }
-      }
-      if (mini) $('hMoi2').setAttribute('transform', 'translate(' + mini.X(O[0]).toFixed(1) + ' ' + mini.Z(O[2]).toFixed(1) + ') rotate(' + (t.heading / DEG).toFixed(0) + ')');
+      if (miniT <= 0) { miniT = 0.5; hautConseil = 0; }     // la place du conseil du coach, sous le bandeau, est revue deux fois par seconde
     }
     // étiquette sur la prochaine marque (ou au bord de l'écran, du côté où elle se trouve) ; après le rendu
     function majEtiquette() {
@@ -719,7 +698,7 @@
 
     return { ouvrir: ouvrir, image: image, enCourse: enCourse, evenement: evenement, apres: apres, pause: pause, gens: gens, hautConseil: function () { return zCourse.hidden ? 0 : hautConseil; },
              etat: function () { return etat; }, partie: function () { return partie; }, ecran: function () { return ecran; }, marcheur: function () { return m; }, camera: function () { return cam; }, plan: pl, epreuve: function () { return ep; },
-             defi: function () { return defi; }, mesures: function () { return mesures; }, allerVoir: allerVoir, parler: parler, lancerDefi: lancerDefi, sauver: sauver, enregistre: function () { partie = lire(); } };
+             defi: function () { return defi; }, carte: carte, mesures: function () { return mesures; }, allerVoir: allerVoir, parler: parler, lancerDefi: lancerDefi, sauver: sauver, enregistre: function () { partie = lire(); } };
   }
   window.FoilRecit = { creer: creer };
 })();

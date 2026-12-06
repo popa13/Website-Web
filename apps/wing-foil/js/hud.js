@@ -1,7 +1,8 @@
 /*
  * FoilHUD — instruments en surimpression (canvas 2D)
  * Vitesse, hauteur de vol sur le mât, appuis des pieds, gîte, wing (bordé, traction),
- * rose des vents (vent réel / apparent, allure), posture (dans l'eau, à genoux, debout), conseils du coach, messages.
+ * rose des vents (vent réel / apparent, allure), carte (le trajet parcouru, les repères du plan d'eau, les marques
+ * d'un défi), posture (dans l'eau, à genoux, debout), conseils du coach, messages.
  */
 (function (root) {
   'use strict';
@@ -15,11 +16,82 @@
     good: '#4fd68a', warn: '#ffc14d', bad: '#ff5d5d', blue: '#55b7ff', teal: '#27c9c9', water: 'rgba(40,150,210,0.55)'
   };
 
+  // ------------------------------------------------------------------
+  // La carte : le trajet et le cadrage. Ces fonctions ne dessinent rien : tests/carte.js les essaie sous Node.
+  // Repères du jeu : x = est, z = sud, en mètres ; la carte a le nord en haut.
+  // ------------------------------------------------------------------
+  // Le trajet est une liste à plat [x, z, e, x, z, e, …]. e dit comment le rider est arrivé au point : 0 sur l'eau,
+  // 1 en vol, 2 pour le premier point d'un trait (le départ, ou après un déplacement du rider : on ne relie pas).
+  // Un point tous les TRAJET_PAS mètres (12 km tiennent ainsi dans TRAJET_MAX points). Au-delà, le trajet perd un point
+  // sur deux et le pas double (6 m jusqu'à 24 km, 12 m ensuite…) : tout le trajet reste sur la carte, à la même finesse
+  // d'un bout à l'autre.
+  var TRAJET_PAS = 3, TRAJET_SAUT = 60, TRAJET_MAX = 4000;
+  function trajetNeuf() { return { p: [], pas: TRAJET_PAS, xa: 0, xb: 0, za: 0, zb: 0 }; }
+  function trajetAlleger(T) {
+    var p = T.p, n = p.length / 3, q = [], i;
+    for (i = 0; i < n; i++) {
+      // gardés : un point sur deux, le dernier, les débuts de trait et le point qui les précède
+      if (i % 2 === 0 || i === n - 1 || p[3 * i + 2] === 2 || p[3 * i + 5] === 2) q.push(p[3 * i], p[3 * i + 1], p[3 * i + 2]);
+    }
+    T.p = q; T.pas *= 2;
+  }
+  // ajoute la position du rider au trajet si elle s'est assez éloignée du dernier point ; renvoie true si un point est ajouté
+  function trajetPoint(T, x, z, vol) {
+    var p = T.p, n = p.length, e = vol ? 1 : 0, dx, dz, d2;
+    if (!n) { p.push(x, z, 2); T.xa = T.xb = x; T.za = T.zb = z; return true; }
+    dx = x - p[n - 3]; dz = z - p[n - 2]; d2 = dx * dx + dz * dz;
+    if (d2 < T.pas * T.pas) return false;
+    if (d2 > TRAJET_SAUT * TRAJET_SAUT) e = 2;
+    p.push(x, z, e);
+    if (x < T.xa) T.xa = x; if (x > T.xb) T.xb = x; if (z < T.za) T.za = z; if (z > T.zb) T.zb = z;
+    if (p.length > 3 * TRAJET_MAX) trajetAlleger(T);
+    return true;
+  }
+  // Cadrage : le centre (x, z) et l'échelle e (pixels par mètre) d'une carte de mw × mh pixels, marges comprises
+  // (marge sur les quatre bords ; margeBas, si elle est donnée, remplace celle du bas, où loge la barre d'échelle).
+  //   C.mode 'pres' : le rider au centre, 320 m dans la largeur.
+  //   C.mode 'tout' : tout tient dans le cadre — les marques du défi s'il en a (C.defi.cadre), sinon les repères du
+  //   plan d'eau (C.marques) ; et, toujours, le trajet et le rider (O = [x, y, z]).
+  function cadrage(C, O, mw, mh, marge, margeBas) {
+    if (C.mode === 'pres') return { x: O[0], z: O[2], e: mw / 320 };
+    var xa = O[0], xb = O[0], za = O[2], zb = O[2], T = C.trajet, D = C.defi, M = C.marques || [], i, q, vx, vz;
+    function inc(x, z, r) { if (x - r < xa) xa = x - r; if (x + r > xb) xb = x + r; if (z - r < za) za = z - r; if (z + r > zb) zb = z + r; }
+    if (T && T.p.length) { inc(T.xa, T.za, 0); inc(T.xb, T.zb, 0); }
+    if (D && D.cadre) {
+      for (i = 0; i < D.passages.length; i++) { q = D.passages[i]; inc(q.a[0], q.a[1], 0); if (q.genre !== 'virage') inc(q.b[0], q.b[1], 0); }
+      if (D.cible) inc(D.cible[0], D.cible[1], D.rayon || 0);
+      if (D.depart) inc(D.depart.x, D.depart.z, 0);
+    } else {
+      for (i = 0; i < M.length; i++) {
+        q = M[i];
+        if (q.t === 'island') inc(q.x, q.z, q.r * 1.35);        // le rivage va jusqu'à 1,26 fois le rayon, les hauts-fonds 7 % plus loin
+        else if (q.t === 'reef' || q.t === 'pier') {
+          vx = Math.sin(q.dir * DEG); vz = -Math.cos(q.dir * DEG);
+          if (q.t === 'reef') { inc(q.x - vx * q.len / 2, q.z - vz * q.len / 2, 9); inc(q.x + vx * q.len / 2, q.z + vz * q.len / 2, 9); }
+          else { inc(q.x, q.z, 4); inc(q.x + vx * q.len, q.z + vz * q.len, 4); }
+        } else inc(q.x, q.z, q.t === 'boat' ? q.len / 2 : 2);
+      }
+    }
+    var lx = Math.max(xb - xa, 200), lz = Math.max(zb - za, 200 * mh / mw);     // jamais plus serré que 200 m de large
+    var mb = margeBas === undefined ? marge : margeBas, e = Math.min((mw - 2 * marge) / lx, (mh - marge - mb) / lz);
+    return { x: (xa + xb) / 2, z: (za + zb) / 2 + (mb - marge) / (2 * e), e: e };
+  }
+  // la longueur ronde (en mètres) dont la barre d'échelle tient dans un tiers de la carte
+  function echelleCarte(e, mw) {
+    var L = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000], r = L[0], i;
+    for (i = 0; i < L.length; i++) if (L[i] * e <= mw * 0.34) r = L[i];
+    return r;
+  }
+  var MARQUE = { orange: '#fa6b10', jaune: '#ffd21a', rouge: '#e6392f', vert: '#3fbf6f', blanc: '#f4f4f0', bleu: '#3d7fe0', red: '#e6392f', green: '#3fbf6f', yellow: '#ffd21a' };
+  var TERRE = { sand: '#e2d3a2', green: '#4f8455', rock: '#7f8a92' };
+
   function FoilHUD(canvas) {
     this.c = canvas; this.g = canvas.getContext('2d');
     this.toasts = []; this.coachText = ''; this.coachShown = ''; this.coachA = 0;
     this.s = 1; this.w = 1; this.h = 1;
+    this.cv = null;                                         // cadrage de la carte en cours (il glisse vers sa cible)
   }
+  FoilHUD.carte = { trajet: trajetNeuf, point: trajetPoint, cadrage: cadrage, echelle: echelleCarte, PAS: TRAJET_PAS, SAUT: TRAJET_SAUT, MAX: TRAJET_MAX };
 
   FoilHUD.prototype.resize = function () {
     var c = this.c, dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -51,6 +123,146 @@
     g.font = (weight || '600') + ' ' + Math.round(size * this.s) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     g.textAlign = align || 'left'; g.textBaseline = 'alphabetic';
     g.fillStyle = color || COL.txt; g.fillText(t, x, y);
+  };
+
+  // ---------- la carte (à droite, entre la rose des vents et la wing) : le plan d'eau vu de dessus, le nord en haut.
+  // G.carte = { mode : 'tout' | 'pres' | 'non', marques : les repères du plan d'eau (js/spots.js), trajet, dist (m),
+  //             defi : null, ou les marques d'un défi de l'histoire { passages, i (le prochain), fini, cible, rayon,
+  //             axe, marques, depart, cadre } }.  haut, bas : la place libre, en pixels.
+  FoilHUD.prototype.carte = function (sim, G, dt, haut, bas) {
+    var C = G.carte, tel = sim.tel, O = tel.O;
+    if (!C || C.mode === 'non' || !O) { this.cv = null; return; }
+    var g = this.g, s = this.s, self = this, m = 16 * s, wP = 212 * s, mw = wP - 16 * s, mh = Math.min(160 * s, bas - haut - 66 * s);
+    if (mh < 84 * s) return;                               // fenêtre trop basse : pas la place
+    var hP = mh + 50 * s, px = this.w - m - wP, py = haut + 10 * s, x0 = px + 8 * s, y0 = py + 26 * s, i, q, n, L, vx, vz;
+    // le cadrage glisse vers sa cible (le trajet s'allonge, on change de zoom) ; au début d'une navigation, il s'y pose
+    var but = cadrage(C, O, mw, mh, 16 * s, 28 * s), v = this.cv;      // marges : une bouée de parcours fait 7 pixels de rayon ; en bas, la barre d'échelle
+    if (!v || v.de !== C.trajet) v = this.cv = { x: but.x, z: but.z, e: but.e, de: C.trajet };
+    else { var k1 = 1 - Math.exp(-dt / 0.15), k2 = 1 - Math.exp(-dt / 0.3); v.x += (but.x - v.x) * k1; v.z += (but.z - v.z) * k1; v.e *= Math.pow(but.e / v.e, k2); }
+    var e = v.e, cx = x0 + mw / 2, cy = y0 + mh / 2;
+    function X(x) { return cx + (x - v.x) * e; }
+    function Y(z) { return cy + (z - v.z) * e; }
+    function disque(x, y, r, col, bord, lw) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = col; g.fill(); if (bord) { g.strokeStyle = bord; g.lineWidth = lw; g.stroke(); } }
+
+    this.panel(px, py, wP, hP);
+    // en-tête : le titre, le vent (la flèche va où il souffle ; la carte a le nord en haut), le rappel de la touche
+    this.text('CARTE', px + 12 * s, py + 18 * s, 11.5, COL.dim, 'left', '700');
+    var vxh = px + 12 * s + g.measureText('CARTE').width + 17 * s;
+    g.save(); g.translate(vxh, py + 14 * s); g.rotate(sim.env.windDir + Math.PI);
+    g.strokeStyle = '#ffd98a'; g.lineWidth = 1.6 * s; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(0, 6.5 * s); g.lineTo(0, -6.5 * s); g.moveTo(-3.2 * s, -2.4 * s); g.lineTo(0, -7.4 * s); g.lineTo(3.2 * s, -2.4 * s); g.stroke(); g.restore();
+    this.text('vent', vxh + 11 * s, py + 18 * s, 10.5, '#ffd98a', 'left', '700');
+    this.text((G.device === 'gamepad' ? 'Back' : 'T') + (C.mode === 'pres' ? ' : masquer' : ' : de près'), px + wP - 12 * s, py + 18 * s, 10.5, COL.dim, 'right', '600');
+    g.save(); this.rr(x0, y0, mw, mh, 7 * s); g.clip();
+    g.fillStyle = 'rgba(20,70,104,0.62)'; g.fillRect(x0, y0, mw, mh);
+
+    // ----- la terre : îles (et leurs hauts-fonds, où le foil touche), récif, jetée
+    var M = C.marques || [], isl = root.FoilVillage && root.FoilVillage.islandR;
+    function contour(mk, k) {                               // le rivage d'une île (k = 1) ; k = 1,07 : là où le foil touche le fond
+      var j, a, r; g.beginPath();
+      for (j = 0; j < 40; j++) {
+        a = j * Math.PI / 20; r = (isl ? isl(mk.r, mk.seed || 0, a) : mk.r) * k;
+        if (j) g.lineTo(X(mk.x + r * Math.cos(a)), Y(mk.z + r * Math.sin(a))); else g.moveTo(X(mk.x + r * Math.cos(a)), Y(mk.z + r * Math.sin(a)));
+      }
+      g.closePath();
+    }
+    for (i = 0; i < M.length; i++) {
+      q = M[i];
+      if (q.t === 'island') {
+        contour(q, 1.07); g.fillStyle = 'rgba(160,222,228,0.36)'; g.fill();
+        contour(q, 1); g.fillStyle = TERRE[q.kind] || TERRE.green; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 0.7 * s; g.stroke();
+        if (q.lighthouse || q.tower) disque(X(q.x), Y(q.z), (q.lighthouse ? 2.8 : 2.2) * s, '#f4f4f0', q.lighthouse ? '#c8443c' : '#4d5660', 1.2 * s);
+      } else if (q.t === 'reef' || q.t === 'pier') {
+        vx = Math.sin(q.dir * DEG); vz = -Math.cos(q.dir * DEG); L = q.t === 'reef' ? [-q.len / 2, q.len / 2] : [0, q.len];
+        g.beginPath(); g.moveTo(X(q.x + vx * L[0]), Y(q.z + vz * L[0])); g.lineTo(X(q.x + vx * L[1]), Y(q.z + vz * L[1])); g.lineCap = 'butt';
+        if (q.t === 'reef') { g.strokeStyle = 'rgba(232,205,160,0.9)'; g.lineWidth = Math.max(18 * e, 2.6 * s); g.setLineDash([2.5 * s, 2 * s]); }
+        else { g.strokeStyle = '#c9a877'; g.lineWidth = Math.max(8.4 * e, 2 * s); }
+        g.stroke(); g.setLineDash([]);
+      }
+    }
+    // ----- défi de l'histoire : la route à tenir, la cible
+    var D = C.defi;
+    if (D && D.axe) {
+      g.beginPath(); g.moveTo(X(D.axe[0][0]), Y(D.axe[0][1])); g.lineTo(X(D.axe[1][0]), Y(D.axe[1][1]));
+      g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 1 * s; g.setLineDash([3 * s, 3 * s]); g.stroke(); g.setLineDash([]);
+    }
+    if (D && D.cible) {
+      disque(X(D.cible[0]), Y(D.cible[1]), Math.max(3 * s, (D.rayon || 0) * e), 'rgba(255,193,77,0.25)', '#ffc14d', 1.4 * s);
+      disque(X(D.cible[0]), Y(D.cible[1]), 1.6 * s, '#ffc14d');
+    }
+
+    // ----- le trajet : un tracé pour l'eau, un pour le vol, puis le dernier bout jusqu'au rider
+    var T = C.trajet, p = T ? T.p : [], f, ouvert, dxr, dzr, relie = false;
+    n = p.length;
+    if (n) { dxr = O[0] - p[n - 3]; dzr = O[2] - p[n - 2]; relie = dxr * dxr + dzr * dzr < TRAJET_SAUT * TRAJET_SAUT; }
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 1.7 * s;
+    for (f = 0; f < 2; f++) {
+      g.beginPath(); ouvert = false;
+      for (i = 3; i < n; i += 3) {
+        if (p[i + 2] !== f) { ouvert = false; continue; }
+        if (!ouvert) { g.moveTo(X(p[i - 3]), Y(p[i - 2])); ouvert = true; }
+        g.lineTo(X(p[i]), Y(p[i + 1]));
+      }
+      if (relie && (tel.flying ? 1 : 0) === f) { if (!ouvert) g.moveTo(X(p[n - 3]), Y(p[n - 2])); g.lineTo(X(O[0]), Y(O[2])); }
+      g.strokeStyle = f ? COL.teal : 'rgba(255,255,255,0.88)'; g.stroke();
+    }
+
+    // ----- ce qui flotte : bateaux au mouillage, balises ; les bouées et les portes d'un défi
+    for (i = 0; i < M.length; i++) {
+      q = M[i];
+      if (q.t === 'boat') {
+        L = Math.max(q.len * e, 7 * s);
+        g.save(); g.translate(X(q.x), Y(q.z)); g.rotate((q.dir || 0) * DEG);
+        g.beginPath(); g.moveTo(0, -L / 2); g.quadraticCurveTo(L * 0.27, -L * 0.1, L * 0.18, L / 2); g.lineTo(-L * 0.18, L / 2); g.quadraticCurveTo(-L * 0.27, -L * 0.1, 0, -L / 2); g.closePath();
+        g.fillStyle = q.col ? 'rgb(' + Math.round(255 * q.col[0]) + ',' + Math.round(255 * q.col[1]) + ',' + Math.round(255 * q.col[2]) + ')' : '#f2f2ee'; g.fill();
+        g.strokeStyle = '#0b2233'; g.lineWidth = 0.8 * s; g.stroke(); g.restore();
+      } else if (q.t === 'beacon') disque(X(q.x), Y(q.z), 2.7 * s, MARQUE[q.col] || MARQUE.jaune, '#0b2233', 0.8 * s);
+    }
+    if (D) {
+      for (i = 0; i < (D.marques || []).length; i++) { q = D.marques[i]; if (q.t === 'bouee') disque(X(q.x), Y(q.z), 2 * s, MARQUE[q.col] || MARQUE.jaune, '#0b2233', 0.6 * s); }
+      for (i = 0; i < D.passages.length; i++) {
+        q = D.passages[i];
+        var prochain = i === D.i && !D.fini;                // la prochaine marque à passer est cerclée de blanc
+        if (q.genre === 'virage') {
+          disque(X(q.a[0]), Y(q.a[1]), 6.6 * s, MARQUE.orange, '#fff', (prochain ? 2.2 : 0.9) * s);
+          this.text(q.nom.replace(/\D/g, ''), X(q.a[0]), Y(q.a[1]) + 3.3 * s, 9.5, '#fff', 'center', '800');
+        } else {
+          g.lineCap = 'round';
+          if (prochain) { g.beginPath(); g.moveTo(X(q.a[0]), Y(q.a[1])); g.lineTo(X(q.b[0]), Y(q.b[1])); g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 5.4 * s; g.stroke(); }
+          g.beginPath(); g.moveTo(X(q.a[0]), Y(q.a[1])); g.lineTo(X(q.b[0]), Y(q.b[1])); g.strokeStyle = '#ffc14d'; g.lineWidth = 2.8 * s; g.stroke();
+        }
+      }
+    }
+    // ----- le départ (un rond vide) et le rider (une flèche dans son cap)
+    if (n) { g.beginPath(); g.arc(X(p[0]), Y(p[1]), 3 * s, 0, 7); g.strokeStyle = '#fff'; g.lineWidth = 1.3 * s; g.stroke(); }
+    g.save(); g.translate(X(O[0]), Y(O[2])); g.rotate(tel.heading || 0);
+    g.beginPath(); g.moveTo(0, -7.5 * s); g.lineTo(4.8 * s, 5 * s); g.lineTo(0, 2.2 * s); g.lineTo(-4.8 * s, 5 * s); g.closePath();
+    g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#062431'; g.lineWidth = 0.9 * s; g.lineJoin = 'miter'; g.stroke(); g.restore();
+
+    // ----- le nord et l'échelle, chacun sur un fond sombre pour rester lisible sur une île. Le cadrage « tout le plan
+    // d'eau » leur laisse la marge du haut et la bande du bas : ce qui cadre la carte ne passe pas dessous.
+    var Lm = echelleCarte(e, mw), lb = Lm * e, bx = x0 + 9 * s, by = y0 + mh - 9 * s, lt = Lm >= 1000 ? (Lm / 1000) + ' km' : Lm + ' m', sombre = 'rgba(8,20,32,0.46)';
+    g.font = '600 ' + Math.round(9.5 * s) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    g.fillStyle = sombre;
+    this.rr(x0 + mw - 29 * s, y0 + 2 * s, 26 * s, 12.5 * s, 5 * s); g.fill();            // le nord tient dans la marge du haut
+    this.rr(bx - 5 * s, by - 10 * s, lb + g.measureText(lt).width + 15 * s, 16 * s, 5 * s); g.fill();
+    var nx = x0 + mw - 22 * s, blanc = 'rgba(255,255,255,0.85)';
+    g.beginPath(); g.moveTo(nx, y0 + 4.6 * s); g.lineTo(nx - 3.2 * s, y0 + 11.6 * s); g.lineTo(nx + 3.2 * s, y0 + 11.6 * s); g.closePath(); g.fillStyle = blanc; g.fill();
+    this.text('N', nx + 11 * s, y0 + 11.8 * s, 9.5, blanc, 'center', '800');
+    g.strokeStyle = blanc; g.lineWidth = 1.2 * s; g.lineCap = 'butt'; g.lineJoin = 'miter';
+    g.beginPath(); g.moveTo(bx, by - 3.5 * s); g.lineTo(bx, by); g.lineTo(bx + lb, by); g.lineTo(bx + lb, by - 3.5 * s); g.stroke();
+    this.text(lt, bx + lb + 5 * s, by + 1 * s, 9.5, blanc, 'left', '600');
+    g.restore();
+    this.rr(x0, y0, mw, mh, 7 * s); g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 1 * s; g.stroke();
+
+    // ----- sous la carte : la légende du trajet, et la distance parcourue
+    var ly = y0 + mh + 15.5 * s, lx = px + 12 * s, d = C.dist || 0;
+    function trait(col, nom) {
+      g.strokeStyle = col; g.lineWidth = 2 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(lx, ly - 3.6 * s); g.lineTo(lx + 11 * s, ly - 3.6 * s); g.stroke();
+      self.text(nom, lx + 15 * s, ly, 10.5, COL.dim, 'left', '600'); lx += 15 * s + g.measureText(nom).width + 9 * s;
+    }
+    trait(COL.teal, 'en vol'); trait('rgba(255,255,255,0.88)', 'sur l\'eau');
+    this.text(d >= 1000 ? fr(d / 1000, 2) + ' km' : Math.round(d) + ' m', px + wP - 12 * s, ly, 11.5, COL.txt, 'right', '700');
   };
 
   FoilHUD.prototype.draw = function (sim, G, dt) {
@@ -266,6 +478,9 @@
     if (upw !== 0) { g.fillStyle = ucol; g.beginPath(); g.moveTo(ux - 14 * s, uy - 4.5 * s + ud * 5 * s); g.lineTo(ux - 19 * s, uy - 4.5 * s - ud * 4 * s); g.lineTo(ux - 9 * s, uy - 4.5 * s - ud * 4 * s); g.closePath(); g.fill(); }
     this.text(utxt, ux, uy, 12.5, ucol, 'left', '700');
 
+    // ---------- carte (à droite, entre la rose des vents et la wing)
+    this.carte(sim, G, dt, m + 2 * R + 108 * s, wy2);
+
     // ---------- coach (haut centre)
     if (this.coachText !== this.coachShown) { this.coachA -= dt * 5; if (this.coachA <= 0) { this.coachShown = this.coachText; this.coachA = 0; } }
     else if (this.coachShown) this.coachA = Math.min(1, this.coachA + dt * 4);
@@ -341,7 +556,7 @@
         ['LT + RT', 'les deux mains à fond : mi-puissance · aucune : tu la tiens à peine'],
         ['LB ou RB', 'fléchir les jambes · tout serrer, tout relâcher, en rythme : pomper'],
         ['Stick droit', 'la caméra, autour de toi · clic : la recentrer'],
-        G.noReset ? ['X · Y', 'changer de mains · changer de pieds'] : ['X · Y · B', 'changer de mains · changer de pieds · repartir'],
+        G.noReset ? ['X · Y · Back', 'changer de mains · changer de pieds · la carte'] : ['X · Y · B · Back', 'changer de mains · de pieds · repartir · la carte'],
         ['Croix → ← · Start', 'changer de vue · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
       ] : (pad && G.pad !== 'classique') ? [
         ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
@@ -350,7 +565,7 @@
         ['LB + RB', 'les deux mains : mi-puissance · aucune : tu la tiens à peine'],
         ['Stick gauche', G.rollPersist ? '← → tourner : carre du côté du vent pour tenir ton cap' : '← → tourner (carre à gauche / à droite)'],
         ['Pomper', 'LB + RB + LT + RT : tout serrer, tout relâcher, en rythme'],
-        G.noReset ? ['X · Y', 'changer de mains · changer de pieds'] : ['X · Y · B', 'changer de mains · changer de pieds · repartir'],
+        G.noReset ? ['X · Y · Back', 'changer de mains · changer de pieds · la carte'] : ['X · Y · B · Back', 'changer de mains · de pieds · repartir · la carte'],
         ['Croix → ← · Start', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
       ] : pad ? [
         ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
@@ -358,7 +573,7 @@
         ['Gâchette droite', 'border (puissance) · à-coups = pomper la wing'],
         ['Gâchette gauche', 'fléchir les jambes · relâcher = pousser (pomper)'],
         ['Stick droit', 'wing : vers le nez / la queue · plus basse / plus haute'],
-        G.noReset ? ['X · Y', 'changer de mains · changer de pieds'] : ['X · Y · B', 'changer de mains · changer de pieds · repartir'],
+        G.noReset ? ['X · Y · Back', 'changer de mains · changer de pieds · la carte'] : ['X · Y · B · Back', 'changer de mains · de pieds · repartir · la carte'],
         ['RB · LB · Start', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
       ] : [
         ['Entrée', 'remonter sur la planche · se lever · se remettre à genoux'],
@@ -368,7 +583,7 @@
         ['Espace · Maj', 'pomper la wing · fléchir les jambes (relâcher = pousser)'],
         ['Flèches', '↑ ↓ wing vers le nez / la queue · ← → plus basse / plus haute'],
         G.noReset ? ['F · G', 'changer de mains · changer de pieds'] : ['F · G · R', 'changer de mains · changer de pieds · repartir'],
-        ['C · H · Échap', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
+        ['C · T · H · Échap', 'caméra · la carte · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
       ];
       var lh = 18 * s, hw2 = Math.min(560 * s, W - 2 * (m + 340 * s)), hh2 = lines.length * lh + 20 * s, hx = W / 2 - hw2 / 2, hy = H - m - hh2;
       if (hw2 > 380 * s) {

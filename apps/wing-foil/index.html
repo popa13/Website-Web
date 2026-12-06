@@ -17,7 +17,7 @@
     <header>
       <div>
         <h1 id="menuTitle">Wing Foil Simulation</h1>
-        <p class="sub" id="menuSub">Version 4.6</p>
+        <p class="sub" id="menuSub">Version 4.8</p>
       </div>
       <div class="headBtns">
         <button id="btnFull" class="ghost" type="button">Plein écran</button>
@@ -139,6 +139,14 @@
           </div>
         </div>
         <div class="row" data-row>
+          <span class="lab">Carte</span>
+          <div class="segs">
+            <button class="nav seg" data-set="carte" data-val="tout" type="button">Tout le plan d'eau</button>
+            <button class="nav seg" data-set="carte" data-val="pres" type="button">Autour de toi</button>
+            <button class="nav seg" data-set="carte" data-val="non" type="button">Masquée</button>
+          </div>
+        </div>
+        <div class="row" data-row>
           <span class="lab">Graphismes</span>
           <div class="segs">
             <button class="nav seg" data-set="gfx" data-val="auto" type="button">Auto</button>
@@ -177,7 +185,7 @@
               <tr><td><kbd>F</kbd> <kbd>G</kbd></td><td>changer de mains / de pieds</td></tr>
               <tr><td><kbd>X</kbd> <kbd>Z</kbd></td><td>tout lâcher / recentrer l'assiette et la carre</td></tr>
               <tr><td><kbd>R</kbd> <kbd>C</kbd> <kbd>H</kbd></td><td>repartir / caméra / aide</td></tr>
-              <tr><td><kbd>V</kbd> <kbd>M</kbd></td><td>vent +1 nœud / son</td></tr>
+              <tr><td><kbd>V</kbd> <kbd>M</kbd> <kbd>T</kbd></td><td>vent +1 nœud / son / la carte</td></tr>
             </table>
           </div>
           <div>
