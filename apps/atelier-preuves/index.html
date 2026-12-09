@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atelier des preuves — UQTR</title>
-<meta name="description" content="Atelier des preuves : démontrer pas à pas les résultats des chapitres 3 et 4 du cours MPU1054 (séries numériques, séries de fonctions, séries de puissances, séries de Taylor) et leurs exercices théoriques. On identifie d’abord les hypothèses et le but ; chaque idée est ensuite mise à l’épreuve par un moteur.">
+<meta name="description" content="Atelier des preuves : démontrer pas à pas les résultats des chapitres 1 à 4 du cours MPU1054 (intégrale de Riemann, suites de fonctions, séries numériques, séries de fonctions et de puissances, séries de Taylor) et leurs exercices théoriques. On identifie d’abord les hypothèses et le but ; chaque idée est ensuite mise à l’épreuve par un moteur.">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="style.css">
 <script>
@@ -37,7 +37,7 @@
   <img src="logo-uqtr.png" alt="UQTR" class="logo">
   <div class="titre">
     <h1>Atelier des preuves</h1>
-    <p class="sous-titre">Démontrer pas à pas les résultats des chapitres 3 et 4 : les hypothèses, le but, puis chaque idée mise à l’épreuve.</p>
+    <p class="sous-titre">Démontrer pas à pas les résultats des chapitres 1 à 4 : les hypothèses, le but, puis chaque idée mise à l’épreuve.</p>
   </div>
   <nav class="actions">
     <button id="btn-aide" class="btn" type="button" title="Aide (touche ?)">?&nbsp;Aide</button>
@@ -57,7 +57,7 @@
 <dialog id="aide">
   <div class="aide-corps">
     <h2>Atelier des preuves</h2>
-    <p>Chaque niveau (<span id="nombre-niveaux">plusieurs</span> en tout) reprend une démonstration des notes de cours des chapitres 3 et 4, des séries numériques aux séries de Taylor, ou un exercice théorique&nbsp;; son énoncé porte le numéro du résultat dans les notes (par exemple, Théorème&nbsp;3.2), pour le retrouver facilement. À gauche, l’énoncé et la démonstration, qui s’écrit à mesure que vous avancez ; à droite, l’étape en cours. À chaque idée, le moteur répond oui ou non, et il explique pourquoi.</p>
+    <p>Chaque niveau (<span id="nombre-niveaux">plusieurs</span> en tout) reprend une démonstration des notes de cours des chapitres 1 à 4, de l’intégrale de Riemann aux séries de Taylor, ou un exercice théorique&nbsp;; son énoncé porte le numéro du résultat dans les notes (par exemple, Théorème&nbsp;3.2), pour le retrouver facilement. À gauche, l’énoncé et la démonstration, qui s’écrit à mesure que vous avancez ; à droite, l’étape en cours. À chaque idée, le moteur répond oui ou non, et il explique pourquoi.</p>
     <h3>D’abord les hypothèses et le but</h3>
     <p>Chaque niveau commence comme une démonstration au propre&nbsp;: cochez toutes les hypothèses de l’énoncé, puis choisissez ce qu’il faut démontrer. Les hypothèses sont ce que l’énoncé suppose («&nbsp;soit…&nbsp;», «&nbsp;si…&nbsp;») ; un énoncé en plusieurs parties peut en avoir pour chaque partie («&nbsp;en (a)&nbsp;: …&nbsp;»), et un énoncé qui vaut pour tout <i>x</i> peut n’en avoir aucune. Le but est ce que l’énoncé affirme ensuite («&nbsp;alors…&nbsp;»), quantificateurs compris. Des pièges se glissent parmi les hypothèses&nbsp;: la conclusion elle-même, une hypothèse plus forte que celle de l’énoncé, un résultat du cours. Les hypothèses et le but s’inscrivent en tête de la démonstration.</p>
     <p>Un énoncé «&nbsp;si et seulement si&nbsp;» se démontre souvent un sens à la fois, et chaque sens a ses hypothèses&nbsp;: pour le sens (⇒), on suppose en plus le côté gauche de l’équivalence et on démontre le côté droit&nbsp;; pour le sens (⇐), c’est l’inverse. On identifie alors les hypothèses et le but au début de chaque sens. Quand la démonstration procède par une chaîne d’équivalences, elle établit les deux sens d’un coup&nbsp;: aucun côté n’est supposé.</p>
@@ -67,6 +67,8 @@
       <li><b>Écrire une expression :</b> le moteur la teste sur des centaines de cas tirés au hasard et montre le premier cas qui échoue, le contre-exemple. L’aperçu montre l’expression telle que le moteur la lit.</li>
       <li><b>Remettre une démonstration en ordre :</b> cliquez ou touchez les lignes dans l’ordre ; le moteur vérifie que chaque ligne s’appuie sur ce qui précède et repère les lignes pièges.</li>
     </ul>
+    <h3>Imprimer, et coller dans le cahier</h3>
+    <p>Une preuve terminée s’imprime de deux façons. <b>Imprimer la preuve</b> donne une page complète&nbsp;: l’énoncé, les hypothèses, le but et la démonstration. <b>Pour le cahier</b> donne la démonstration seule, comme dans les notes («&nbsp;Démonstration.&nbsp;», les hypothèses, le but, puis le texte), dans un cadre en pointillé à découper et à coller dans l’espace prévu des notes de cours&nbsp;; la date et le bilan de la partie sont indiqués sous le cadre. Dans la boîte d’impression, réglez l’échelle si l’espace du cahier est plus petit, ou choisissez «&nbsp;Enregistrer au format PDF&nbsp;».</p>
     <h3>Points</h3>
     <p>Une étape réussie du premier coup rapporte 10 XP, 5 XP après une erreur, 0 XP si la solution a été affichée (le bouton apparaît après deux erreurs). Une preuve terminée rapporte 20 XP, plus 10 XP sans erreur ni indice : c’est alors trois étoiles. Pour chaque niveau, seul le meilleur score compte. Rangs : <span id="texte-rangs">Novice, Apprenti·e, Analyste, Démonstrateur·rice et Virtuose des ε</span>. La progression reste dans ce navigateur : rien n’est envoyé ailleurs.</p>
     <h3>Écrire une expression</h3>
@@ -74,7 +76,7 @@
     <h3>Clavier</h3>
     <ul>
       <li><kbd>1</kbd> à <kbd>6</kbd> (ou <kbd>A</kbd> à <kbd>F</kbd>) : cocher une hypothèse ou choisir une idée · <kbd>Entrée</kbd> : valider les hypothèses cochées, tester l’expression, puis continuer · <kbd>I</kbd> : indice · <kbd>P</kbd> : le parcours · <kbd>?</kbd> : cette aide</li>
-      <li>Dans le parcours, <kbd>1</kbd> et <kbd>2</kbd> choisissent le chapitre.</li>
+      <li>Dans le parcours, <kbd>1</kbd> à <kbd>4</kbd> choisissent le chapitre.</li>
     </ul>
     <p class="indice">Les tests numériques confirment une affirmation sur de nombreux cas ; ils ne démontrent rien. La justification passe par les idées choisies et par l’ordre des lignes, comme dans les notes.</p>
     <div class="rangee droite"><button id="btn-fermer-aide" class="btn primaire" type="button">Fermer</button></div>
@@ -83,6 +85,17 @@
 
 <script src="vendor/katex/katex.min.js"></script>
 <script src="moteur.js"></script>
+<script src="niveaux-1-1.js"></script>
+<script src="niveaux-1-2.js"></script>
+<script src="niveaux-1-3.js"></script>
+<script src="niveaux-1-4.js"></script>
+<script src="niveaux-1-5.js"></script>
+<script src="niveaux-1-6.js"></script>
+<script src="niveaux-1-7.js"></script>
+<script src="niveaux-2-1.js"></script>
+<script src="niveaux-2-2.js"></script>
+<script src="niveaux-2-3.js"></script>
+<script src="niveaux-2-4.js"></script>
 <script src="niveaux-3-1.js"></script>
 <script src="niveaux-3-2.js"></script>
 <script src="niveaux-3-3.js"></script>

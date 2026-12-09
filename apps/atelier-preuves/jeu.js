@@ -1,5 +1,5 @@
 /* Atelier des preuves — l'interface, dans la charte des applications du cours MPU1054.
-   Parcours : un onglet par chapitre (3 et 4) et, dans chacun, les niveaux groupés par section.
+   Parcours : un onglet par chapitre (1 à 4) et, dans chacun, les niveaux groupés par section.
    Niveau : la démonstration à gauche (énoncé avec le numéro du résultat dans les notes, hypothèses
    et but, lignes déjà établies), l'étape en cours et la progression dans le panneau de droite.
    Chaque niveau commence par deux étapes : cocher les hypothèses de l'énoncé, puis choisir ce
@@ -59,6 +59,32 @@
 
   // ------------------------------------------------------------------ petits outils
   const CHAPITRES = [
+    { id: '1', nom: 'L’intégrale de Riemann', formule: '\\int_a^b f', sections: [
+      { id: '1.1', nom: 'Rappel : sommes de Riemann',
+        intro: 'Une fonction Riemann-intégrable est bornée, et les exercices théoriques T1 et T2.' },
+      { id: '1.2', nom: 'Sommes de Darboux et intégrabilité',
+        intro: 'Les lemmes sur les sommes de Darboux et les raffinements, la fonction de Dirichlet, le critère d’intégrabilité et ses corollaires, l’intégrale de $x$, les exercices théoriques T1 à T4, puis le supplément (lemme des marques, théorème de Darboux, équivalence avec Riemann).' },
+      { id: '1.3', nom: 'Exemples de fonctions intégrables',
+        intro: 'L’intégrale de $x^2$, les fonctions en escalier, continues et monotones, la fonction de Thomae, et les exercices théoriques T1 à T4.' },
+      { id: '1.4', nom: 'Propriétés de l’intégrale',
+        intro: 'La linéarité, la modification en un nombre fini de points, la positivité et la monotonie, les fonctions continues positives d’intégrale nulle, l’additivité, la relation de Chasles, la majoration de l’intégrale, les fonctions continues par morceaux, et les exercices théoriques T1 à T9.' },
+      { id: '1.5', nom: 'Théorèmes fondamentaux du calcul',
+        intro: 'Les deux formes du théorème fondamental, l’intégrale indéfinie, les bornes variables, le théorème de la moyenne, et les exercices théoriques T1 à T3.' },
+      { id: '1.6', nom: 'Changement de variables et intégration par parties',
+        intro: 'Le théorème de composition et son corollaire, le changement de variables, l’intégration par parties, et les exercices théoriques T1 à T6.' },
+      { id: '1.7', nom: 'Logarithme, exponentielle et arc sinus',
+        intro: 'Le logarithme, l’exponentielle, la notation $e^x$ et les puissances réelles, les exercices théoriques T1 à T5, puis trois démonstrations de l’annexe (arc sinus, arc cosinus et sinus).' },
+    ] },
+    { id: '2', nom: 'Suites de fonctions', formule: 'f_n \\cvu f', sections: [
+      { id: '2.1', nom: 'Convergence simple et convergence uniforme',
+        intro: 'La convergence uniforme et la convergence simple, la norme uniforme, le critère de Cauchy uniforme, des exemples des notes, et les exercices théoriques T1 et T2.' },
+      { id: '2.2', nom: 'Interversion de la limite et de la continuité',
+        intro: 'La continuité de la limite uniforme et le critère de non-convergence uniforme, et les exercices théoriques T1 à T3.' },
+      { id: '2.3', nom: 'Interversion de la limite et de la dérivée',
+        intro: 'Le théorème d’interversion de la limite et de la dérivée, la série du logarithme, et les exercices théoriques T1 à T3.' },
+      { id: '2.4', nom: 'Interversion de la limite et de l’intégrale',
+        intro: 'Le théorème d’interversion de la limite et de l’intégrale, un exemple, l’existence d’une fonction égale à sa dérivée, et les exercices théoriques T1 et T2.' },
+    ] },
     { id: '3', nom: 'Séries numériques', formule: '\\sum x_n', sections: [
       { id: '3.1', nom: 'Introduction aux séries numériques',
         intro: 'Le test du terme général, les séries à termes positifs, les tests de comparaison, et les exercices théoriques T1 à T5.' },
@@ -86,7 +112,7 @@
   // Où trouver le résultat dans les notes : son numéro (« Théorème 3.2 », champ numero), l'exercice
   // (avec le résultat qu'il démontre, s'il est numéroté), ou, pour un exemple, le résultat qui le
   // précède (champ apres).
-  const leLa = (num) => (/^Proposition/.test(num) ? 'la ' : 'le ') + num;
+  const leLa = (num) => (/^(Proposition|Définition)/.test(num) ? 'la ' : 'le ') + num;
   function reference(n) {
     if (estExercice(n)) return n.source;
     if (n.source === 'Exemple') return 'Exemple des notes';
@@ -629,8 +655,63 @@
       '<p class="indice">' + (r.parfait ? 'Sans erreur ni indice : le bonus de 10 XP est compris.' : 'Rejouez sans erreur ni indice pour obtenir les trois étoiles et le bonus de 10 XP.') + '</p>' +
       '<div class="outils">' + (suivant ? '<a class="btn primaire" id="continuer" href="#' + suivant.id + '">Niveau suivant</a>' : '<a class="btn primaire" id="continuer" href="#">Parcours</a>') +
       '<button type="button" class="btn" id="rejouer">Rejouer</button>' +
-      (PEUT_IMPRIMER ? '<button type="button" class="btn" id="imprimer" title="L’énoncé et la démonstration, pour le cahier de notes">Imprimer la preuve</button>' : '') +
+      (PEUT_IMPRIMER ? '<button type="button" class="btn" id="imprimer" title="L’énoncé, les hypothèses, le but et la démonstration, sur une page">Imprimer la preuve</button>' +
+        '<button type="button" class="btn" id="cahier" title="La démonstration seule, dans un cadre à découper, à coller dans l’espace prévu des notes de cours">Pour le cahier</button>' : '') +
       (suivant ? '<a class="btn" href="#">Parcours</a>' : '') + '</div></div>';
+  }
+
+  // ------------------------------------------------------------------ impression pour le cahier
+  // La démonstration seule, comme dans les notes : « Démonstration. », les hypothèses et le but
+  // (ceux de chaque sens pour une équivalence), puis les lignes en paragraphes, dans un cadre en
+  // pointillé à découper et à coller dans l'espace réservé du cahier (comme les preuves à trous).
+  // Sous le cadre : le résultat, la date et le bilan de la partie.
+  // Des ciseaux dessinés (le caractère ✂ manque dans bien des polices d'impression).
+  const CISEAUX = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round">' +
+    '<circle cx="5" cy="6.5" r="3"/><circle cx="5" cy="17.5" r="3"/><path d="M7.6 8.1 21 18.5M7.6 15.9 21 5.5"/></svg>';
+  const minusculeInitiale = (t) => String(t).replace(/^([A-ZÀ-Ý])(?=[a-zà-ÿ ])/, (c) => c.toLowerCase());
+  function htmlCahier(P) {
+    const niv = P.niv, E = P.etats;
+    const tete = (c) => {
+      const h = c.hyp.length ? c.hyp.map(rendre).join('&nbsp;; ') + '.' : 'aucune.';
+      return (c.sens ? '<b>' + rendre(SENS[c.sens]) + '</b> ' : '') + '<u>Hypothèses&nbsp;:</u> ' + h + ' <u>But&nbsp;:</u> ' + rendre(minusculeInitiale(c.but));
+    };
+    let html = '', premier = true;
+    const ouvrir = (contenu) => { html += '<p>' + (premier ? '<b>Démonstration.</b> ' : '') + contenu + '</p>'; premier = false; };
+    // La première ligne d'un sens commence souvent par « (⇒) » : la tête du sens le dit déjà.
+    const SANS_SENS = /^\(\$\\(?:Ra|Rightarrow|Leftarrow)\$\)\s*/;
+    P.phases.forEach((c, p) => {
+      ouvrir(tete(c));
+      let premiere = !!c.sens;
+      P.lignes.forEach((l) => {
+        if (P.etapes[l.k].phase !== p) return;
+        ouvrir(rendre(premiere ? l.t.replace(SANS_SENS, '').replace(/^./, (x) => x.toUpperCase()) : l.t));
+        premiere = false;
+      });
+    });
+    if (!P.phases.length) P.lignes.forEach((l) => ouvrir(rendre(l.t)));
+    const erreurs = E.reduce((s, x) => s + x.erreurs, 0), solution = E.some((x) => x.solution), indices = E.some((x) => x.indice);
+    const bilan = solution ? 'solution consultée à au moins une étape' : erreurs ? pluriel(erreurs, 'erreur') + (indices ? ', avec indice' : '') : indices ? 'sans erreur, avec indice' : 'sans erreur ni indice';
+    const date = new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
+    return '<div class="decoupe"><span class="ciseaux" aria-hidden="true">' + CISEAUX + '</span>' + html + '</div>' +
+      '<p class="legende">' + rendre(titreEnonce(niv)) + ' · Atelier des preuves, MPU1054 · ' + esc(date) + ' · ' + esc(bilan) + '</p>';
+  }
+  // Le mode d'impression est choisi par le bouton (« page » ou « cahier ») et vaut jusqu'à la fin de
+  // l'impression ; une impression lancée autrement (Ctrl+P) imprime la page. L'impression peut être
+  // bloquante (la boîte d'impression arrête le script) ou non : la classe reste jusqu'à afterprint.
+  let modeImpression = null;
+  const racine = document.documentElement;
+  window.addEventListener('beforeprint', () => racine.classList.toggle('mode-cahier', modeImpression === 'cahier'));
+  window.addEventListener('afterprint', () => { modeImpression = null; racine.classList.remove('mode-cahier'); });
+  function imprimer(mode) {
+    modeImpression = mode;
+    racine.classList.toggle('mode-cahier', mode === 'cahier');
+    try { window.print(); } catch (_) { /* impression refusée */ }
+  }
+  function imprimerCahier(P) {
+    let c = $('cahier-impression');
+    if (!c) { c = document.createElement('div'); c.id = 'cahier-impression'; c.className = 'cahier'; document.body.appendChild(c); }
+    c.innerHTML = htmlCahier(P);
+    imprimer('cahier');
   }
 
   // ------------------------------------------------------------------ lien, plein écran, aide
@@ -699,7 +780,8 @@
         parties[P.niv.id] = nouvellePartie(P.niv);
         afficherNiveau(P.niv);
         return $('carte-etape').focus();
-      case 'imprimer': try { window.print(); } catch (_) { /* impression refusée */ } return;
+      case 'imprimer': return imprimer('page');
+      case 'cahier': return imprimerCahier(P);
     }
   });
   aide.addEventListener('click', (e) => { if (e.target === aide) aide.close(); });
@@ -722,7 +804,7 @@
     const k = e.key, P = partieCourante();
     if (k === '?') { e.preventDefault(); return ouvrirAide(); }
     if (!P) {
-      const j = '12'.indexOf(k);
+      const j = '1234'.indexOf(k);
       if (k.length === 1 && j >= 0 && CHAPITRES[j]) { chapitre = CHAPITRES[j].id; afficherParcours(); montrerCourant(); }
       return;
     }

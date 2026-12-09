@@ -368,6 +368,14 @@
     '\\bR': '\\mathbb{R}', '\\bN': '\\mathbb{N}', '\\ra': '\\to', '\\rra': '\\to', '\\Ra': '\\Rightarrow',
     '\\eps': '\\varepsilon', '\\nra': '\\not\\to', '\\oa': '\\{', '\\fa': '\\}', '\\oc': '[', '\\fc': ']',
     '\\cvu': '\\rightrightarrows',
+    // chapitres 1 et 2 (integrale-commands.tex, suites-commands.tex) ; \\normu sans argument optionnel :
+    // pour un autre ensemble que A, écrire \\lVert f \\rVert_{[0, 1]}.
+    '\\op': '(', '\\fp': ')', '\\bQ': '\\mathbb{Q}', '\\bZ': '\\mathbb{Z}',
+    '\\cP': '\\mathcal{P}', '\\cQ': '\\mathcal{Q}', '\\cR': '\\mathcal{R}',
+    '\\pP': '\\dot{\\mathcal{P}}', '\\pQ': '\\dot{\\mathcal{Q}}', '\\pas': '\\lVert #1 \\rVert',
+    '\\SR': 'S\\!\\left(#1 ; #2\\right)', '\\SDi': 'L\\!\\left(#1 ; #2\\right)', '\\SDs': 'U\\!\\left(#1 ; #2\\right)',
+    '\\Rab': '\\mathcal{R}[a, b]', '\\Rint': '\\mathcal{R}[#1]', '\\Dx': '(x_{#1} - x_{#1 - 1})',
+    '\\normu': '\\lVert #1 \\rVert_A',
   };
   function math(texte, bloc) {
     if (!G.katex) return '<code>' + echapper(texte) + '</code>';
@@ -376,16 +384,27 @@
   // Texte rédigé (de confiance, il vient des niveaux) : $...$ et $$...$$ -> KaTeX, le reste tel quel.
   function rendre(txt) {
     // Hors des formules : espaces insécables du français (avant : ; ? ! », après «).
-    // La ponctuation collée à une formule (« $x$. ») reste sur la même ligne qu'elle.
-    const re = /(?:\$\$([\s\S]+?)\$\$|\$([^$]+?)\$)([.,;:)]*)/g;
+    // La ponctuation collée à une formule (« $x$. », et « $x$ : » avec son espace insécable) reste sur la
+    // même ligne qu'elle.
+    const re = /(?:\$\$([\s\S]+?)\$\$|\$([^$]+?)\$)((?: [:;?!])?[.,;:)]*)/g;
     const texte = (t) => t.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
     let sortie = '', i = 0, m;
     const s = String(txt);
+    // La ponctuation collée à une formule entre dans sa dernière « base » KaTeX (insécable), et une
+    // parenthèse ouvrante collée, dans sa première : une longue formule peut encore se couper après
+    // ses relations, mais ni le point ni la parenthèse ne restent seuls en bout de ligne.
+    const debut = '<span class="katex-html" aria-hidden="true"><span class="base">', fin = '</span></span></span>';
     while ((m = re.exec(s))) {
-      sortie += texte(s.slice(i, m.index));
+      let avant = s.slice(i, m.index);
       const [, bloc, ligne, ponct] = m;
-      if (bloc !== undefined) sortie += math(bloc, true) + ponct;
-      else sortie += ponct ? '<span class="colle">' + math(ligne, false) + ponct + '</span>' : math(ligne, false);
+      if (bloc !== undefined) { sortie += texte(avant) + math(bloc, true) + texte(ponct); i = re.lastIndex; continue; }
+      let h = math(ligne, false);
+      const ouvre = /\($/.test(avant) && h.includes(debut);
+      if (ouvre) { avant = avant.slice(0, -1); h = h.replace(debut, debut + '<span class="ponct">(</span>'); }
+      sortie += texte(avant);
+      if (!ponct) sortie += h;
+      else if (h.endsWith(fin) && h.includes(debut)) sortie += h.slice(0, -fin.length) + '<span class="ponct">' + texte(ponct) + '</span>' + fin;
+      else sortie += '<span class="colle">' + h + texte(ponct) + '</span>';
       i = re.lastIndex;
     }
     return sortie + texte(s.slice(i));

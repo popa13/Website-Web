@@ -50,6 +50,8 @@ button, input { font-family: inherit; }
 a { color: var(--vert-fonce); }
 .katex { font-size: 1.08em; }
 .colle { white-space: nowrap; }
+/* Ponctuation collée à une formule, logée dans KaTeX (taille 1.21em) : on revient à la police du texte. */
+.katex .ponct { font-family: var(--police); font-size: calc(1em / 1.21); font-style: normal; font-weight: normal; }
 .visuellement-cache {
   position: absolute !important;
   width: 1px; height: 1px;
@@ -684,6 +686,23 @@ kbd {
   .preuve li, .enonce, .demontre, .cadre-preuve { break-inside: avoid; }
   .preuve li.fantome, .bloc.fantome { display: none; }
   .preuve li.ajout, .bloc.ajout, .demontre, .cqfd { animation: none; }
+}
+
+/* « Pour le cahier » : la démonstration seule, en paragraphes comme dans les notes, dans un cadre
+   en pointillé à découper (police Latin Modern Sans des notes, servie localement). Rien d'autre
+   n'est imprimé ; le cadre ne se coupe pas d'une page à l'autre. */
+@font-face { font-family: "LM Sans 10"; src: url("vendor/fonts/lmsans10-regular.woff") format("woff"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "LM Sans 10"; src: url("vendor/fonts/lmsans10-bold.woff") format("woff"); font-weight: 700; font-style: normal; }
+.cahier { display: none; }
+@media print {
+  html.mode-cahier body > *:not(.cahier) { display: none !important; }
+  html.mode-cahier .cahier { --police: "LM Sans 10", "Latin Modern Sans", sans-serif; display: block; color: #000; font-family: var(--police); font-size: 11pt; line-height: 1.45; }
+  .cahier .decoupe { position: relative; max-width: 165mm; padding: 5mm 6mm 3mm; border: .6pt dashed #444; break-inside: avoid; }
+  .cahier .ciseaux { position: absolute; top: -7px; left: 5mm; padding: 0 1.2mm; background: #fff; line-height: 0; }
+  .cahier .ciseaux svg { display: block; }
+  .cahier p { margin: 0 0 2.4mm; text-align: justify; hyphens: auto; }
+  .cahier u { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: .5pt; }
+  .cahier .legende { max-width: 165mm; margin: 2mm 0 0; font-size: 8.5pt; color: #444; text-align: left; }
 }
 
 /* =============================================================================
