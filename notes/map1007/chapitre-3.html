@@ -151,6 +151,10 @@ hr.sep { align-self: stretch; border: 0; border-top: 1.5px solid #cfd4d1; margin
   font-size: 1.06em; line-height: 1.22; display: flex; justify-content: space-between; align-items: center; gap: .6em;
 }
 .bloc > .bloc-titre b { font-weight: 600; }
+/* étiquette à droite du bandeau (comme \avecSiteweb dans Beamer) */
+.bloc > .bloc-titre > .au-titre { flex: none; display: inline-flex; align-items: center; gap: .35em; font-weight: 400; }
+.bloc > .bloc-titre > .au-titre .etiquette { vertical-align: 0; font-size: .53em; }
+.bloc > .bloc-titre > .au-titre .etiquette.voir { box-shadow: none; }
 .corps > .bloc:first-child { margin-top: 0; }
 
 /* étiquettes « Site web » et « Voir le graphe » */
@@ -274,12 +278,30 @@ body.tout-voir [data-etapes].derniere { visibility: visible !important; }
 .w .w-info b { font-weight: 600; }
 .w .w-info .li { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .w .w-info .pastille { display: inline-block; vertical-align: middle; width: 22px; height: 5px; border-radius: 3px; margin: 0 7px 3px 0; }
+/* une ligne de contrôles de plus, et des formules tapées au clavier (chemin au choix, section 3.2) */
+.w .w-saut { flex-basis: 100%; height: 0; margin: -3px 0; }
+.w .w-formule { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.w .w-champ { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.w input[type="text"] {
+  font: inherit; font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: .84em;
+  width: 10.4em; padding: 3px 8px 4px; border: 1.5px solid #9AA8A0; border-radius: 6px; background: #fff; color: #111;
+  -webkit-user-select: text; user-select: text; touch-action: auto; cursor: text;
+}
+.w input[type="text"]:focus { border-color: var(--vert); }
+.w input[type="text"].erreur { border-color: var(--rouge); background: #FDF3F1; }
+.w .w-formule.inactif input[type="text"]:not(:focus) { background: #F4F6F5; color: #68736D; border-color: #C5CEC9; }
+.w .w-formule.inactif .w-champ > span, .w .w-formule.inactif .w-note { color: #68736D; }
+.w .w-formule.inactif button { color: #55605A; border-color: #B4C0B9; }
+.w button:disabled { opacity: .5; cursor: default; border-color: #9AA8A0; background: #fff; }
+.w input[type="range"]:disabled { --c: #9AA8A0; cursor: default; }
+.w .w-note { color: var(--gris); white-space: nowrap; }
+.w .w-info .li.avis { color: #A32A1E; font-weight: 600; white-space: normal; max-width: 16.5em; }
 .w[data-axe="0"] input[type="range"] { --c: var(--tx); }
 .w[data-axe="1"] input[type="range"] { --c: var(--ty); }
 .w[data-axe="2"] input[type="range"] { --c: var(--tz); }
 /* agrandie : la composante couvre la diapositive (bouton ⤢ ou étiquette « Voir le graphe ») */
 .w.grand {
-  position: absolute !important; left: 34px; top: 46px; width: 1132px !important; height: 808px !important; z-index: 20;
+  position: absolute !important; left: 34px; top: 46px; width: 1132px !important; height: calc(808px - var(--leve, 0px)) !important; z-index: 20;
   box-shadow: 0 0 0 2px var(--vert), 0 18px 60px rgba(0, 0, 0, .35); padding: 10px 12px 8px; font-size: 22px;
 }
 .w.grand > .w-barre { padding-top: 8px; gap: 8px 14px; }
@@ -923,12 +945,19 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
 </section>
 
 <section class="diapo">
+  <!-- En plus du cadre Beamer (18 décembre 2026) : à droite du bandeau, l'étiquette « Voir des chemins » apparaît
+       avec la dernière phrase de la définition (étape 4) et ouvre, par-dessus la diapositive, le graphe de la
+       fonction f du tableau 3.3 (sa limite à l'origine est 1) avec quatre chemins vers l'origine, au choix :
+       l'axe des x, l'axe des y, une parabole et un chemin dont on tape les formules (au départ, une spirale). -->
   <div class="bloc" data-t="Définition" data-num="1">
+    <span class="au-titre" data-des="4" data-seul><button type="button" class="etiquette voir" data-ouvre="w-chemins">Voir des chemins</button></span>
     \pause Soit $f$ une fonction de deux variables dont le domaine $D$ possède des points arbitrairement proches de $(a, b)$. \pause On dit que la <u>limite</u> de $f(x, y)$ lorsque $(x, y)$ tend vers $(a, b)$ est $L$ et on écrit
     \[ \lim_{(x, y) \to (a, b)} f(x, y) = L \]
     \pause
     si, pour toute courbe $C$ du plan, $f(x, y)$ approche la valeur $L$ lorsque le point $(x, y)$ approche le point $(a, b)$ en suivant la trajectoire $C$.
   </div>
+  <!-- la figure (cachée tant qu'on ne l'ouvre pas) n'est ni le premier ni le dernier élément : les marges de la diapositive restent celles du cadre Beamer -->
+  <div class="w volante" id="w-chemins" data-w="chemins" data-f="f33"></div>
   \pause
   <p>D'autres notations sont aussi utilisées pour noter la limite dans la définition précédente :
     \[ \lim_{\substack{x \to a \\ y \to b}} f(x, y) = L \quad \text{ou} \quad f(x, y) \to L \ \text{ lorsque } \ (x, y) \to (a, b) . \]
@@ -1627,6 +1656,13 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       $$('.bloc', d.corps).forEach(function (b) {
         const t = b.dataset;
         const titre = creer('div', 'bloc-titre nz', '<span><b>' + (t.t || '') + (t.num ? ' ' + t.num : '') + '</b>' + (t.nom ? ' (' + t.nom + ')' : '') + '</span>');
+        // ce qu'un bloc met à droite de son bandeau (<span class="au-titre" data-des="n">…</span>) : une étiquette,
+        // comme \avecSiteweb dans Beamer ; data-des la fait apparaître à l'étape n, comme \onslide<n->
+        const plus = b.querySelector(':scope > .au-titre');
+        if (plus) {
+          titre.appendChild(plus);
+          if (plus.dataset.des) plus.dataset.n = Math.max(0, (parseInt(plus.dataset.des, 10) || 1) - 1);
+        }
         b.insertBefore(titre, b.firstChild);
       });
       // solutions : une enveloppe, pour la mise en page
@@ -1968,6 +2004,13 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       st.left = (vw - L * S) / 2 + 'px'; st.top = (vh - H * S) / 2 + 'px';
       d.el.style.transform = 'scale(' + S + ')';
     });
+    // La barre d'outils garde sa taille quand la diapositive rapetisse : sur un écran bas (1366 × 768,
+    // 1280 × 720, un projecteur 1024 × 768), elle couvrirait le bas des commandes d'une figure agrandie.
+    // --leve : de combien (en pixels de la diapositive) remonter le bas de la figure agrandie pour que
+    // ses commandes restent 4 px au-dessus de la barre d'outils ; 0 sur un grand écran, où tout tient.
+    const hOutils = outils ? outils.offsetHeight + (parseFloat(getComputedStyle(outils).bottom) || 0) : 0;
+    const couvert = Math.max(0, ((vh + H * S) / 2 - (vh - hOutils)) / S);          // bas de la diapositive sous la barre d'outils
+    document.documentElement.style.setProperty('--leve', Math.max(0, couvert - 52).toFixed(1) + 'px');
     const d = Deck.diapos[Deck.i];
     if (d && d.wPret) d.w.forEach(function (w) { w.maj(); });
   }
@@ -2233,10 +2276,15 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     window.addEventListener('afterprint', apresImpression);
     document.addEventListener('pointermove', reveiller);
     document.addEventListener('pointerdown', reveiller);
-    // après un clic sur un curseur ou un bouton, le clavier revient aux diapositives
+    // après un clic sur un curseur ou un bouton, le clavier revient aux diapositives ; un champ de texte
+    // (formule tapée dans une figure) le garde tant que le clic a commencé dans ce champ
+    let appuiSur = null;
+    document.addEventListener('pointerdown', function (e) { appuiSur = e.target; }, true);
     document.addEventListener('pointerup', function () {
       const a = document.activeElement;
-      if (a && a !== document.body && a.closest && a.closest('.w, .outils') && a.tagName !== 'SELECT') a.blur();
+      if (!a || a === document.body || !a.closest || !a.closest('.w, .outils') || a.tagName === 'SELECT') return;
+      if (a.tagName === 'INPUT' && a.type === 'text' && appuiSur === a) return;
+      a.blur();
     });
     $('#scene').addEventListener('click', function (e) {
       if (document.body.classList.contains('sommaire')) {
@@ -3767,6 +3815,7 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       tex: 'f(x, y) = \\dfrac{\\sin(x^2 + y^2)}{x^2 + y^2}', nom: 'f',
       f: function (x, y) { const q = x * x + y * y; return q < 1e-14 ? 1 : sin(q) / q; },
       R: sqrt(PI), etire: [1, 1, 1.55], zc: .45, rayon: 2.35, chemins: ['axeX', 'axeY', 'droite'], m: 1, axes: { x: [0, 2.75], y: [0, 2.6], z: [0, 1.5] },
+      centieme: true,
       surf: function (st, f) { return G3.surface({ r: function (t, p) { return [p * cos(t), p * sin(t), f(p * cos(t), p * sin(t))]; }, u: [0, 2 * PI], v: [0, sqrt(PI)], n: [64, 24], maille: [16, 4], pal: 'vert', etire: st }); },
     },
     // tableau 3.4 : g(x, y) = (x² − y²)/(x² + y²)
@@ -3785,13 +3834,26 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     },
   };
   const CHEMINS = {
-    axeX: { coul: C.cx, nom: 'axe des <i>x</i>', dir: function () { return [1, 0]; }, ecrit: function (nom, s) { return '<i>' + nom + '</i>\u2009(' + fr(s, 2) + ' ; 0)'; } },
-    axeY: { coul: C.cy, nom: 'axe des <i>y</i>', dir: function () { return [0, 1]; }, ecrit: function (nom, s) { return '<i>' + nom + '</i>\u2009(0 ; ' + fr(s, 2) + ')'; } },
-    droite: {
-      coul: C.cd, nom: 'droite <i>y</i> = <i>mx</i>', dir: function (m) { const l = Math.hypot(1, m); return [1 / l, m / l]; },
-      ecrit: function (nom, s, m) { const l = Math.hypot(1, m); return '<i>' + nom + '</i>\u2009(' + fr(s / l, 2) + ' ; ' + fr(m * s / l, 2) + ')'; },
-    },
+    axeX: { coul: C.cx, nom: 'axe des <i>x</i>', dir: function () { return [1, 0]; } },
+    axeY: { coul: C.cy, nom: 'axe des <i>y</i>', dir: function () { return [0, 1]; } },
+    droite: { coul: C.cd, nom: 'droite <i>y</i> = <i>mx</i>', dir: function (m) { const l = Math.hypot(1, m); return [1 / l, m / l]; } },
   };
+  // Ce qu'on écrit d'un point (x, y) d'un chemin : { texte: « (1,62 ; 0) », z: la valeur à écrire }.
+  // Les coordonnées sont arrondies au centième ; une coordonnée nulle s'écrit « 0 », et « 0,00 » est une
+  // coordonnée arrondie à zéro. Pour une fonction marquée « centieme » (elle varie peu d'un centième à
+  // l'autre), la valeur est celle de la fonction AU POINT ARRONDI : qui refait le calcul avec les
+  // coordonnées affichées trouve la valeur affichée (avec le point exact, la troisième décimale ne
+  // suivrait pas). Pour les autres, c'est la valeur au point exact : le long d'une droite passant par
+  // l'origine, elles sont constantes, ce que l'arrondi des coordonnées cacherait. Le point dessiné est
+  // toujours le point exact.
+  function ecrirePoint(def, x, y) {
+    for (let nd = 2; ; nd++) {
+      const m = Math.pow(10, nd), xr = Math.round(x * m) / m, yr = Math.round(y * m) / m;
+      if (xr === 0 && yr === 0 && nd < 8 && (x !== 0 || y !== 0)) continue;       // plus de décimales plutôt que « (0,00 ; 0,00) »
+      const c = function (u, exact) { return exact === 0 ? '0' : fr(u, nd); };
+      return { texte: '(' + c(xr, x) + ' ; ' + c(yr, y) + ')', z: def.centieme ? def.f(xr, yr) : def.f(x, y) };
+    }
+  }
 
   Deck.composantes.limite = function (el) {
     const def = LIMITES[el.dataset.f];
@@ -3800,17 +3862,17 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     const sc = v.scene = new G3.Scene({ az: 68, el: 30, etire: st, centre: [0, 0, def.zc], rayon: def.rayon, dx: .06 });
     const surface = def.surf(st, def.f);
     const axes = G3.axes(Object.assign({ cache: 'pointille' }, def.axes));
-    const etat = { s: def.R * .9, m: def.m, actifs: {} };
+    const etat = { s: Math.round(def.R * 90) / 100, m: def.m, actifs: {} };       // au centième, comme le curseur
     ['axeX', 'axeY', 'droite'].forEach(function (c) { etat.actifs[c] = def.chemins.indexOf(c) >= 0; });
     const S0 = def.R * .92;
     const sortie = creer('output');
-    const glisse = curseur(.01, S0, .005, etat.s, function (val) { v.arreter(); etat.s = val; lire(); v.demander(); }, 'Distance à l’origine');
+    const glisse = curseur(.01, S0, .01, etat.s, function (val) { v.arreter(); etat.s = val; lire(); v.demander(); }, 'Distance à l’origine');
     const bJouer = bouton(IC.jouer + '&nbsp;Vers (0, 0)', 'Faire tendre le point (x, y) vers l’origine le long de chaque chemin', function () {
       if (v.anim) { v.arreter(); return; }
       bJouer.innerHTML = IC.pause + '&nbsp;Vers (0, 0)';
       v.animer(4600, function (q) {
         const e = 1 - (1 - q) * (1 - q);
-        etat.s = S0 * Math.pow(.008 / S0, e);
+        etat.s = S0 * Math.pow(.01 / S0, e);          // jusqu'au bout du curseur
         glisse.value = etat.s; lire();
       });
     });
@@ -3835,8 +3897,8 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       let h = '';
       ['axeX', 'axeY', 'droite'].forEach(function (c) {
         if (!etat.actifs[c]) return;
-        const d = CHEMINS[c].dir(etat.m), val = def.f(etat.s * d[0], etat.s * d[1]);
-        h += '<div class="li"><span class="pastille" style="background:' + CHEMINS[c].coul + '"></span>' + CHEMINS[c].ecrit(def.nom, etat.s, etat.m) + ' = <b>' + fr(val, 3) +
+        const d = CHEMINS[c].dir(etat.m), E = ecrirePoint(def, etat.s * d[0], etat.s * d[1]);
+        h += '<div class="li"><span class="pastille" style="background:' + CHEMINS[c].coul + '"></span><i>' + def.nom + '</i>\u2009' + E.texte + ' = <b>' + fr(E.z, 3) +
           '</b>&nbsp; → &nbsp;<b style="color:' + CHEMINS[c].coul + '">' + fr(limiteLeLong(c), 3).replace(/,?0+$/, '') + '</b></div>';
       });
       const vals = ['axeX', 'axeY', 'droite'].filter(function (c) { return etat.actifs[c]; }).map(limiteLeLong);
@@ -3871,6 +3933,358 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     };
     lire();
     return v.interface({ agrandie: function (oui) { if (!oui) v.quitter(); } });
+  };
+
+  // ==================================================================== formules tapées au clavier
+  // Analyse d'une expression en t, sans eval : nombres (virgule ou point), t, pi (π), e, + − × ÷ ^,
+  // parenthèses, produit sous-entendu (« 2t », « t cos(10t) »), fonctions d'une variable (sin, cos, tan,
+  // exp, ln, log, racine ou sqrt, abs, arcsin, arccos, arctan). Rend { f } (t ↦ nombre) ou { erreur }
+  // (quelques mots à montrer tels quels).
+  const FONCTIONS = {
+    sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, ln: Math.log, log: Math.log10,
+    racine: Math.sqrt, sqrt: Math.sqrt, abs: Math.abs,
+    arcsin: Math.asin, arccos: Math.acos, arctan: Math.atan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+  };
+  const CONSTANTES = { pi: PI, 'π': PI, e: Math.E };
+  const NOMS = Object.keys(FONCTIONS).concat(Object.keys(CONSTANTES), ['t']).sort(function (a, b) { return b.length - a.length; });
+  // « tcos » → ['t', 'cos'] : une suite de noms connus écrits sans espace ; null si l'on n'y arrive pas
+  function decouperNom(s) {
+    if (!s) return [];
+    for (let i = 0; i < NOMS.length; i++) {
+      if (s.lastIndexOf(NOMS[i], 0) !== 0) continue;
+      const reste = decouperNom(s.slice(NOMS[i].length));
+      if (reste) return [NOMS[i]].concat(reste);
+    }
+    return null;
+  }
+  function analyser(texte) {
+    const src = String(texte == null ? '' : texte).toLowerCase()
+      .replace(/[−–—]/g, '-').replace(/[×·⋅∙]/g, '*').replace(/÷/g, '/').replace(/\*\*/g, '^')
+      .replace(/²/g, '^2').replace(/³/g, '^3').replace(/√/g, 'racine');
+    const jetons = [];
+    for (let i = 0; i < src.length;) {
+      const c = src[i], suite = src.slice(i);
+      if (/\s/.test(c)) { i++; continue; }
+      let m = /^(\d+(?:[.,]\d+)?|[.,]\d+)/.exec(suite);
+      if (m) { jetons.push({ t: 'nb', v: parseFloat(m[1].replace(',', '.')) }); i += m[1].length; continue; }
+      m = /^[a-zπ]+/.exec(suite);
+      if (m) {
+        const noms = decouperNom(m[0]);
+        if (!noms) return { erreur: 'nom inconnu : « ' + m[0] + ' »' + (m[0].length === 1 ? ' (la variable est t)' : '') };
+        noms.forEach(function (n) { jetons.push({ t: 'nom', v: n }); });
+        i += m[0].length; continue;
+      }
+      if (c === '|') return { erreur: 'pour une valeur absolue, écrire abs(…)' };
+      if ('+-*/^()'.indexOf(c) < 0) return { erreur: 'caractère inattendu : « ' + c + ' »' };
+      jetons.push({ t: c }); i++;
+    }
+    if (!jetons.length) return { erreur: 'formule vide' };
+    let p = 0;
+    const vu = function (t) { return p < jetons.length && jetons[p].t === t; };
+    const echec = function (msg) { const e = new Error(msg); e.formule = true; throw e; };
+    const fermer = function () { if (!vu(')')) echec('il manque une parenthèse fermante'); p++; };
+    function somme() {
+      let g = produit();
+      while (vu('+') || vu('-')) {
+        const moins = jetons[p++].t === '-', a = g, b = produit();
+        g = moins ? function (t) { return a(t) - b(t); } : function (t) { return a(t) + b(t); };
+      }
+      return g;
+    }
+    function produit() {
+      let g = signe();
+      for (;;) {
+        let diviser = false, b;
+        if (vu('*') || vu('/')) { diviser = jetons[p++].t === '/'; b = signe(); }
+        else if (vu('nb') || vu('nom') || vu('(')) b = puissance();        // produit sous-entendu : 2t, t cos(t), 2(t + 1)
+        else break;
+        const a = g;
+        g = diviser ? function (t) { return a(t) / b(t); } : function (t) { return a(t) * b(t); };
+      }
+      return g;
+    }
+    function signe() {
+      if (vu('-')) { p++; const a = signe(); return function (t) { return -a(t); }; }
+      if (vu('+')) { p++; return signe(); }
+      return puissance();
+    }
+    function puissance() {
+      const a = primaire();
+      if (!vu('^')) return a;
+      p++;
+      const b = signe();                                                     // 2^3^2 = 2^(3^2) ; e^-t
+      return function (t) { return Math.pow(a(t), b(t)); };
+    }
+    function primaire() {
+      const j = jetons[p++];
+      if (!j) echec('formule incomplète');
+      if (j.t === 'nb') { const v = j.v; return function () { return v; }; }
+      if (j.t === '(') { const a = somme(); fermer(); return a; }
+      if (j.t === 'nom') {
+        if (j.v === 't') return function (t) { return t; };
+        if (Object.prototype.hasOwnProperty.call(CONSTANTES, j.v)) { const v = CONSTANTES[j.v]; return function () { return v; }; }
+        const fn = FONCTIONS[j.v];
+        if (!vu('(')) echec('mettre des parenthèses : ' + j.v + '(…)');
+        p++;
+        const a = somme();
+        fermer();
+        return function (t) { return fn(a(t)); };
+      }
+      echec(j.t === ')' ? (p === 1 || jetons[p - 2].t === '(' ? 'parenthèses vides' : 'formule incomplète avant « ) »') : 'signe « ' + j.t + ' » mal placé');
+    }
+    try {
+      const f = somme();
+      if (p < jetons.length) echec(jetons[p].t === ')' ? 'parenthèse fermante en trop' : 'formule illisible');
+      return { f: f };
+    } catch (e) {
+      if (e.formule) return { erreur: e.message };
+      throw e;
+    }
+  }
+  Deck.analyser = analyser;
+
+  // ==================================================================== chemins vers l'origine (définition de la limite)
+  // La fonction a une limite à l'origine. On y fait tendre le point (x, y) le long de quatre chemins, au
+  // choix : l'axe des x, l'axe des y, une parabole et un chemin dont on tape les formules x(t) et y(t), t
+  // tendant vers 0 par valeurs positives (au départ : une spirale). Chaque chemin est tracé de l'origine
+  // jusqu'à sa première sortie du disque où la surface est dessinée ; le curseur mène les points d'un
+  // bout à l'autre de leur chemin, tous en même temps.
+  const SPIRALE = ['t cos(10t)', 't sin(10t)'];
+  const TRAJETS = [
+    { id: 'axeX', coul: C.cx, nom: 'axe des <i>x</i>', r: function (t) { return [t, 0]; }, n: 40 },
+    { id: 'axeY', coul: C.cy, nom: 'axe des <i>y</i>', r: function (t) { return [0, t]; }, n: 40 },
+    { id: 'parabole', coul: C.cd, nom: 'parabole <i>y</i> = <i>x</i><sup>2</sup>', r: function (t) { return [t, t * t]; }, n: 80 },
+    { id: 'libre', coul: C.y, nom: 'chemin au choix', n: 640 },
+  ];
+  // Jusqu'où tracer le chemin r(t) = (x(t), y(t)), et à quelle allure le parcourir.
+  // Rend { T, p } : le chemin est dans le disque de rayon R pour 0 < t ≤ T (T ≤ tMax), et le curseur q, de
+  // 1 à qMin, mène au paramètre t = T q^p, avec p choisi pour qu'au bout du curseur le point soit à la
+  // distance qMin·R de l'origine, ou un peu moins : p est voisin de 1 pour un chemin qui arrive à l'origine
+  // comme t (droite, parabole, spirale), plus petit s'il y arrive plus vite (t²), plus grand s'il y arrive
+  // plus lentement (racine cubique de t).
+  // Rend { erreur } si le chemin n'est pas défini près de t = 0, s'il n'y est pas assez près de l'origine
+  // (aucun calcul ne dit s'il « tend » vers l'origine : on regarde t entre 1e-12 et 1e-10) ou s'il ne
+  // s'en éloigne pas assez pour être tracé.
+  function porteeChemin(r, R, tMax, qMin) {
+    const dist = function (t) { const q = r(t); return Math.hypot(q[0], q[1]); };
+    const dedans = function (t) { const d = dist(t); return isFinite(d) && d <= R; };
+    let pire = 0;
+    for (let k = 0; k <= 12; k++) {
+      const d = dist(1e-12 * Math.pow(100, k / 12));
+      if (!isFinite(d)) return { erreur: 'indefini' };
+      pire = Math.max(pire, d);
+    }
+    if (pire > .02) return { erreur: 'ailleurs' };
+    // les instants examinés, en croissant : serrés près de 0 (un chemin comme 1000000 t est déjà sorti du
+    // disque à t = 0,00001), puis de plus en plus espacés jusqu'à tMax
+    const N = 1500, t1 = tMax / (N * N);
+    let T = 0, sortie = 0;
+    for (let k = -60; k <= N && !sortie; k++) {
+      const t = k < 0 ? t1 * Math.pow(10, k / 8) : (k === 0 ? t1 : tMax * k * k / (N * N));
+      if (k === 0) continue;
+      if (dedans(t)) T = t; else sortie = t;
+    }
+    if (T <= 0) return { erreur: 'indefini' };
+    if (sortie) for (let i = 0; i < 30; i++) { const m = (T + sortie) / 2; if (dedans(m)) T = m; else sortie = m; }      // l'instant de la sortie, au plus juste
+    // jusqu'où le chemin s'éloigne de l'origine pour t ≤ T ; et p : à partir de quel instant T·10^(−j/8)
+    // reste-t-il à la distance qMin·R, ou moins ?
+    const cible = qMin * R, JMAX = 96;
+    let J = 0, haut = 0, loin = 0;
+    for (let j = JMAX; j >= 0; j--) {
+      const d = dist(T * Math.pow(10, -j / 8));
+      haut = isFinite(d) ? Math.max(haut, d) : Infinity;
+      if (isFinite(d)) loin = Math.max(loin, d);
+      if (!J && haut > cible) J = Math.min(JMAX, j + 1);
+    }
+    if (loin < .2) return { erreur: 'immobile' };
+    // entre deux de ces instants, celui où la distance vaut qMin·R, au plus juste (exp(−1/t) y passe très vite)
+    let tBout = T * Math.pow(10, -J / 8);
+    if (J > 0 && J < JMAX) {
+      let apres = T * Math.pow(10, -(J - 1) / 8);
+      for (let i = 0; i < 40; i++) { const m = Math.sqrt(tBout * apres); if (dist(m) <= cible) tBout = m; else apres = m; }
+    }
+    return { T: T, p: Math.log(T / tBout) / -Math.log(qMin) };
+  }
+  // La limite de f le long du chemin, estimée sur six décades de t sous le bout du curseur ; null si les
+  // valeurs ne se stabilisent pas (pas de limite le long de ce chemin).
+  function limiteLeLong(f, r, tBout) {
+    const vals = [];
+    for (let k = 0; k <= 24; k++) {
+      const q = r(tBout * Math.pow(10, -k / 4)), z = f(q[0], q[1]);
+      if (isFinite(z)) vals.push(z);                 // non défini : le chemin est, numériquement, à l'origine même
+    }
+    if (vals.length < 6) return null;
+    const fin = vals.slice(Math.floor(vals.length * 2 / 3));
+    return Math.max.apply(null, fin) - Math.min.apply(null, fin) <= 1e-4 ? fin[fin.length - 1] : null;
+  }
+  const AVIS_CHEMIN = {
+    indefini: 'Ce chemin n’est pas défini près de <i>t</i> = 0.',
+    ailleurs: 'Ce chemin ne s’approche pas assez de (0, 0) quand <i>t</i> tend vers 0.',
+    immobile: 'Ce chemin ne s’éloigne pas assez de (0, 0) pour 0 < <i>t</i> ≤ 10.',
+  };
+
+  Deck.composantes.chemins = function (el) {
+    const def = LIMITES[el.dataset.f || 'f33'];
+    const v = new Vue(el, { alt: 'Graphe de ' + def.nom + ' et chemins vers l’origine, dont un chemin au choix' });
+    const st = def.etire;
+    const sc = v.scene = new G3.Scene({ az: 62, el: 36, etire: st, centre: [0, 0, def.zc], rayon: def.rayon, dx: .06 });
+    const surface = def.surf(st, def.f);
+    const axes = G3.axes(Object.assign({ cache: 'pointille' }, def.axes));
+    const RD = def.R * .985, T_MAX = 10, Q_MIN = .006, Q0 = .93;      // au bout du curseur : à 0,01 de l'origine
+    const etat = { q: Q0, actifs: { axeX: true, axeY: false, parabole: false, libre: false }, formules: SPIRALE.slice() };
+    // un chemin prêt à tracer : { T, p, r, plan, graphe, limite }, ou { erreur } s'il n'y a rien à tracer
+    const traces = {};
+    const preparer = function (c) {
+      const r = c.r, por = porteeChemin(r, RD, T_MAX, Q_MIN);
+      if (por.erreur) return { erreur: por.erreur };
+      const T = por.T, p = por.p, n = c.n, plan = [], graphe = [];
+      let dansPlan = true;
+      for (let i = 0; i <= n; i++) {
+        const t = T * Math.pow(1 - (i / n) * (1 - Q_MIN * .5), p), q = r(t), z = def.f(q[0], q[1]);
+        if (!isFinite(z)) { graphe.push(NaN, NaN, NaN); continue; }
+        graphe.push(q[0], q[1], z);
+        // dans le plan, le trait s'arrête un peu avant l'origine : les pointes de flèche ne s'y empilent pas
+        if (dansPlan && Math.hypot(q[0], q[1]) < .085 && plan.length >= 6) dansPlan = false;
+        if (dansPlan) plan.push(q[0], q[1], 0);
+      }
+      return { T: T, p: p, r: r, plan: new Float64Array(plan), graphe: new Float64Array(graphe), limite: limiteLeLong(def.f, r, T * Math.pow(Q_MIN, p)) };
+    };
+    TRAJETS.forEach(function (c) { if (c.r) traces[c.id] = preparer(c); });
+
+    // ---- le chemin au choix
+    // Ce qui empêche de le tracer (formule illisible, chemin qui n'arrive pas à l'origine) est dit dans le
+    // panneau d'information, à la place de ses valeurs : la barre ne change pas de hauteur pendant qu'on tape.
+    const champs = [];
+    let avis = '';
+    const lireFormules = function () {
+      const res = champs.map(function (ch) { return analyser(ch.value); });
+      const fautif = res[0].erreur ? 0 : (res[1].erreur ? 1 : -1);
+      let tr;
+      if (fautif >= 0) { tr = { erreur: 'formule' }; avis = '<i>' + 'xy'[fautif] + '</i>(<i>t</i>) : ' + res[fautif].erreur + '.'; }
+      else {
+        const fx = res[0].f, fy = res[1].f;
+        tr = preparer({ r: function (t) { return [fx(t), fy(t)]; }, n: TRAJETS[3].n });
+        avis = tr.erreur ? AVIS_CHEMIN[tr.erreur] : '';
+      }
+      traces.libre = tr;
+      champs.forEach(function (ch, i) {
+        const mal = fautif >= 0 ? !!res[i].erreur : !!tr.erreur;
+        ch.classList.toggle('erreur', mal); ch.setAttribute('aria-invalid', mal ? 'true' : 'false');
+      });
+    };
+
+    // ---- les contrôles
+    const actifsValides = function () { return TRAJETS.filter(function (c) { return etat.actifs[c.id] && traces[c.id] && !traces[c.id].erreur; }); };
+    const TEXTE_JOUER = '&nbsp;Vers (0, 0)';
+    const glisse = curseur(Q_MIN, 1, .001, etat.q, function (val) { v.arreter(); etat.q = val; lire(); v.demander(); }, 'Position des points sur leur chemin');
+    const bJouer = bouton(IC.jouer + TEXTE_JOUER, 'Faire tendre le point (x, y) vers l’origine le long de chaque chemin', function () {
+      if (v.anim) { v.arreter(); return; }
+      if (!actifsValides().length) return;
+      bJouer.innerHTML = IC.pause + TEXTE_JOUER;
+      const q0 = etat.q > .2 ? etat.q : 1;                 // presque arrivé : on repart du début du chemin
+      v.animer(2200 + 4800 * q0, function (a) {
+        etat.q = Math.max(Q_MIN, q0 * Math.pow(1 - a, 1.5));
+        glisse.value = etat.q; lire();
+      });
+    });
+    v.surArret = function () { bJouer.innerHTML = IC.jouer + TEXTE_JOUER; };
+    v.barre.append(bJouer, glisse);
+    const cases = {};
+    TRAJETS.forEach(function (c) {
+      cases[c.id] = coche('<span style="color:' + c.coul + ';font-weight:600">' + c.nom + '</span>', etat.actifs[c.id], function (b) {
+        etat.actifs[c.id] = b;
+        if (c.id === 'libre') activerChamps();
+        lire(); v.demander();
+      });
+    });
+    v.barre.append(cases.axeX, cases.axeY, cases.parabole, creer('span', 'w-saut'));
+    const ligne = creer('span', 'w-formule');
+    ligne.appendChild(cases.libre);
+    ['x', 'y'].forEach(function (nom, i) {
+      const ch = creer('input');
+      ch.type = 'text'; ch.value = etat.formules[i];
+      ch.spellcheck = false; ch.autocomplete = 'off';
+      ch.setAttribute('autocapitalize', 'off'); ch.setAttribute('autocorrect', 'off'); ch.setAttribute('inputmode', 'text');
+      ch.setAttribute('aria-label', nom + '(t), en fonction de t');
+      ch.title = 'Formule en t : + − * / ^, parenthèses, sin, cos, tan, exp, ln, racine, abs, pi, e. Exemples : t^2 ; t cos(10t) ; racine(t)';
+      ch.addEventListener('pointerdown', montrerLibre);                // cliquer dans un champ, ou y taper, c'est demander ce chemin
+      ch.addEventListener('input', function () { etat.formules[i] = ch.value; montrerLibre(); lireFormules(); lire(); v.demander(); });
+      ch.addEventListener('keydown', function (e) { if (e.key === 'Enter') ch.blur(); });
+      const lib = creer('label', 'w-champ');
+      lib.append(creer('span', '', '<i>' + nom + '</i>(<i>t</i>) ='), ch);
+      champs.push(ch);
+      ligne.appendChild(lib);
+    });
+    ligne.appendChild(creer('span', 'w-note', 'quand <i>t</i> → 0<sup>+</sup>'));
+    const bSpirale = bouton(IC.retour + '&nbsp;Spirale', 'Remettre la spirale', function () {
+      v.arreter();
+      etat.formules = SPIRALE.slice();
+      champs.forEach(function (ch, i) { ch.value = etat.formules[i]; });
+      montrerLibre();
+      lireFormules(); lire(); v.demander();
+    });
+    ligne.appendChild(bSpirale);
+    v.barre.append(ligne);
+    // Chemin non coché : la rangée est estompée, mais ses champs et son bouton répondent encore ; s'en
+    // servir coche le chemin (un champ « désactivé » ne dirait pas qu'il faut d'abord cocher la case).
+    function activerChamps() { ligne.classList.toggle('inactif', !etat.actifs.libre); }
+    function montrerLibre() {
+      if (etat.actifs.libre) return;
+      etat.actifs.libre = true;
+      cases.libre.boite.checked = true;
+      activerChamps(); lire(); v.demander();
+    }
+    v.titre.innerHTML = formule(def.tex);
+
+    const point = function (c) { const tr = traces[c.id], t = tr.T * Math.pow(etat.q, tr.p), q = tr.r(t); return [q[0], q[1], def.f(q[0], q[1]), t]; };
+    const ecrit = function (P) { return ecrirePoint(def, P[0], P[1]); };
+    const ecrireLimite = function (L) { return fr(L, 3).replace(/,?0+$/, ''); };
+    function lire() {
+      const liste = actifsValides();
+      let h = '';
+      liste.forEach(function (c) {
+        const E = ecrit(point(c)), L = traces[c.id].limite;
+        h += '<div class="li"><span class="pastille" style="background:' + c.coul + '"></span><i>' + def.nom + '</i>\u2009' + E.texte + ' = <b>' +
+          (isFinite(E.z) ? fr(E.z, 3) : '…') + '</b>&nbsp; → &nbsp;' +
+          (L === null ? '<b>pas de limite</b>' : '<b style="color:' + c.coul + '">' + ecrireLimite(L) + '</b>') + '</div>';
+      });
+      if (etat.actifs.libre && avis) h += '<div class="li avis"><span class="pastille" style="background:' + TRAJETS[3].coul + '"></span>' + avis + '</div>';
+      const limites = liste.map(function (c) { return traces[c.id].limite; });
+      const sans = limites.some(function (L) { return L === null; });
+      const memes = !sans && limites.every(function (L) { return Math.abs(L - limites[0]) < 5e-4; });
+      if (sans || !memes) h += '<div class="li" style="margin-top:4px"><b>La limite de <i>' + def.nom + '</i> en (0, 0) n’existe pas.</b></div>';
+      else if (liste.length >= 2) h += '<div class="li" style="margin-top:4px">Même limite le long de ces chemins.</div>';
+      v.info.hidden = !h;
+      v.info.innerHTML = h;
+      glisse.disabled = bJouer.disabled = !liste.length;
+    }
+    v.dessiner = function (ctx, w, h) {
+      const objets = [surface].concat(axes);
+      actifsValides().forEach(function (c) {
+        const tr = traces[c.id], coul = c.coul;
+        objets.push({ type: 'ligne', pts: tr.plan, coul, larg: 2.6, cache: 'pointille', fleche: true, alphaCache: c.id === 'libre' ? .5 : .7 });
+        objets.push({ type: 'ligne', pts: tr.graphe, coul, larg: 3.4, cache: 'pointille', halo: true });
+        const P = point(c);
+        objets.push({ type: 'point', p: [P[0], P[1], 0], coul, r: 4.5, cache: 'plein' });
+        if (isFinite(P[2])) {
+          objets.push({ type: 'ligne', pts: G3.plat([[P[0], P[1], 0], [P[0], P[1], P[2]]]), coul, larg: 1.4, cache: 'plein', tirets: [4, 4] });
+          objets.push({ type: 'point', p: [P[0], P[1], P[2]], coul, r: 7.5, cache: 'plein' });
+        }
+        if (tr.limite !== null) objets.push({ type: 'point', p: [0, 0, tr.limite], coul, r: 6, creux: true, cache: 'plein' });      // la valeur limite, au-dessus de l'origine
+      });
+      sc.objets = objets;
+      sc.rendre(ctx, w, h);
+    };
+    lireFormules();
+    activerChamps();
+    lire();
+    return v.interface({
+      agrandie: function (oui) { if (!oui) { v.quitter(); champs.forEach(function (ch) { ch.blur(); }); } },
+      etatChemins: function () {        // pour les essais
+        return { q: etat.q, actifs: Object.assign({}, etat.actifs), formules: etat.formules.slice(), traces: traces,
+          points: actifsValides().map(function (c) { return [c.id].concat(point(c)); }), ecrits: actifsValides().map(function (c) { return ecrit(point(c)); }) };
+      },
+    });
   };
 
   // ==================================================================== construction d'un cylindre
