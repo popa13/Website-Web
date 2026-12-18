@@ -12,12 +12,35 @@
 <canvas id="hud"></canvas>
 <div id="histoire" hidden></div>
 
-<div id="menu" class="overlay">
+<!-- L'écran d'accueil : l'illustration, le titre et les trois entrées du jeu (js/game.js, « écran d'accueil ») -->
+<div id="accueil">
+  <div class="acc-marque"><svg viewBox="0 0 54 34" aria-hidden="true"><path d="M0 27C16 23 20 -5 52 3 29 5 29 36 0 27M14 32C32 31 34 8 53 10 38 15 38 37 14 32"/></svg>mathopo</div>
+  <div class="acc-outils">
+    <button id="accSon" class="acc-rond" type="button" aria-label="Son" aria-pressed="true" title="Son (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plein" d="M3 9h4l5-4v14l-5-4H3z"/><path class="fort" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="muet" d="m16 9 6 6m0-6-6 6"/></svg></button>
+    <button id="accPlein" class="acc-rond" type="button" aria-label="Plein écran" title="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+  </div>
+  <div class="acc-bloc">
+    <div class="acc-logo" role="heading" aria-level="1"><span class="acc-titre">WING FOIL</span><span class="acc-sous">SIMULATION</span></div>
+    <nav class="acc-menu" aria-label="Menu principal">
+      <button id="accLibre" class="acc-choix actif" type="button" title="Sur l'eau tout de suite, avec les réglages en cours"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plein" d="M5 4v16l15-8z"/></svg>Navigation libre</button>
+      <button id="accHistoire" class="acc-choix" type="button" title="Une saison à Anse-au-Vent : le hameau à pied, la boutique d'Odile, les défis de la baie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16"/></svg>Mode histoire</button>
+      <button id="accReglages" class="acc-choix" type="button" title="Plan d'eau, vent, mer, matériel, pilotage, manette, affichage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Réglages</button>
+    </nav>
+  </div>
+  <div class="acc-pied">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Clavier<i></i>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 5 5v1a3 3 0 0 1-5.4 1.8L15.5 14h-7l-1.1 1.8A3 3 0 0 1 2 14v-1a5 5 0 0 1 5-5z"/><path d="M7 10.2v2.6M5.7 11.5h2.6M16.3 10.6h.01M18.2 12.4h.01"/></svg><span id="accManette">Manette</span>
+    <span class="acc-aide"><kbd>↑</kbd> <kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> ou <kbd>A</kbd> pour valider</span>
+  </div>
+  <div class="acc-version">Version 5.1</div>
+</div>
+
+<div id="menu" class="overlay" hidden>
   <div class="card">
     <header>
       <div>
         <h1 id="menuTitle">Wing Foil Simulation</h1>
-        <p class="sub" id="menuSub">Version 4.8</p>
+        <p class="sub" id="menuSub">Version 5.1</p>
       </div>
       <div class="headBtns">
         <button id="btnFull" class="ghost" type="button">Plein écran</button>
@@ -79,6 +102,7 @@
             <button class="nav seg" data-set="sea" data-val="1" type="button">Clapot</button>
             <button class="nav seg" data-set="sea" data-val="2" type="button">Petite houle</button>
             <button class="nav seg" data-set="sea" data-val="3" type="button">Houle</button>
+            <button class="nav seg" data-set="sea" data-val="4" type="button">Vagues</button>
           </div>
         </div>
         <p class="hint" id="seaHint"></p>
@@ -147,6 +171,13 @@
           </div>
         </div>
         <div class="row" data-row>
+          <span class="lab">Commandes</span>
+          <div class="segs">
+            <button class="nav seg" data-set="help" data-val="1" type="button" title="Le rappel des commandes, en bas de l'écran pendant la navigation">Affichées à l'écran</button>
+            <button class="nav seg" data-set="help" data-val="0" type="button" title="Sur l'eau : touche H, croix ← de la manette, ou un clic sur le bouton du rappel">Masquées</button>
+          </div>
+        </div>
+        <div class="row" data-row>
           <span class="lab">Graphismes</span>
           <div class="segs">
             <button class="nav seg" data-set="gfx" data-val="auto" type="button">Auto</button>
@@ -168,6 +199,7 @@
           <li>Trop de puissance ? Tiens <b>les deux mains</b> (mi-puissance), ou relâche la main arrière : la wing s'ouvre.</li>
           <li>Pas assez de vent ? <b>Pompe</b> la wing et la planche ensemble, en rythme : mains et jambes serrent, puis relâchent.</li>
           <li>Pour virer : de la vitesse, carre au vent, wing au-dessus de la tête, <b>change de mains</b> face au vent, puis <b>change de pieds</b>.</li>
+          <li>Pour surfer (mer « Vagues ») : descends une vague dans son sens, à sa vitesse, et tiens la wing <b>d'une main</b> : elle suit le vent, c'est la vague qui te porte.</li>
           <li>Tombé ? <b>Remonte</b> sur la planche, à genoux, et recommence.</li>
         </ol>
         <div class="keys">
@@ -184,6 +216,7 @@
               <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>wing plus basse / plus haute</td></tr>
               <tr><td><kbd>F</kbd> <kbd>G</kbd></td><td>changer de mains / de pieds</td></tr>
               <tr><td><kbd>X</kbd> <kbd>Z</kbd></td><td>tout lâcher / recentrer l'assiette et la carre</td></tr>
+              <tr><td><kbd>U</kbd></td><td>la wing dans une main, pour surfer (encore, ou <kbd>E</kbd> : la reprendre)</td></tr>
               <tr><td><kbd>R</kbd> <kbd>C</kbd> <kbd>H</kbd></td><td>repartir / caméra / aide</td></tr>
               <tr><td><kbd>V</kbd> <kbd>M</kbd> <kbd>T</kbd></td><td>vent +1 nœud / son / la carte</td></tr>
             </table>
@@ -227,6 +260,7 @@
         <button id="btnPlay" class="nav primary" type="button">Naviguer</button>
         <button id="btnRestart" class="nav ghost" type="button" hidden>Repartir du début</button>
         <button id="btnStory" class="nav story" type="button" title="Une saison à Anse-au-Vent : le hameau à pied, la boutique d'Odile, les défis de la baie">Mode histoire</button>
+        <button id="btnAccueil" class="nav ghost" type="button" title="Retour à l'écran d'accueil">Accueil</button>
       </div>
       <p class="pad"><span id="padInfo">Manette : appuie sur un bouton pour qu'elle soit détectée.</span>
         <span class="padmini" id="padMini" hidden>LT <i class="ptbar"><b id="pmLT"></b></i> RT <i class="ptbar"><b id="pmRT"></b></i> <i class="ptbtn" id="pmLB">LB</i><i class="ptbtn" id="pmRB">RB</i> sticks <i class="ptsq"><b id="pmL"></b></i><i class="ptsq" id="pmRsq"><b id="pmR"></b></i></span></p>

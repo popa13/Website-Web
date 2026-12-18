@@ -5,7 +5,7 @@
  * ------------------------------------------------------------------
  * Les règles sont dans js/histoire.js, le plan du hameau et la marche dans js/village.js. Ce fichier ne fait
  * que l'affichage (dans #histoire, par-dessus le rendu) et les commandes. js/game.js lui passe la main :
- *   recit.ouvrir()                 depuis le menu du jeu
+ *   recit.ouvrir()                 depuis l'écran d'accueil ou les réglages du jeu
  *   recit.image(dt, pr)            à chaque image quand le joueur est à terre ou devant un écran → vue pour le rendu
  *   recit.enCourse(dt, pr)         à chaque image pendant une navigation de l'histoire (après le pas de simulation)
  *   recit.evenement(e)             pour chaque événement de la simulation pendant une navigation
@@ -66,7 +66,7 @@
     var pl = V.plan(ile, jetee), ox = ile.x, oz = ile.z;
     var partie, mesures = {}, etat = 'ferme', ecran = null, k = 1;
     var m = null, cam = { cap: 0, recul: 4.8, haut: 2.5, manuel: 9 }, pnj = {}, ronds = [], proche = null, lieuT = 0, dtImage = 0.016;
-    var ep = null, defi = null, attente = 0, poseVue = false, miniT = 0, carteDefi = null, fonduT = 0, apresFondu = null, hautConseil = 0, appareil = '';
+    var ep = null, defi = null, attente = 0, poseVue = false, miniT = 0, carteDefi = null, fonduT = 0, apresFondu = null, hautConseil = 0, appareil = '', iMarques = 0;
     var file = [], mesure = null;                          // mesures de la boutique en attente
 
     // ---------- sauvegarde ----------
@@ -378,10 +378,10 @@
     }
     function ouvrirMenu() {
       var ch = [{ t: 'Reprendre', a: 'fin' }, { t: 'La carte du port', a: ouvrirCarte }, { t: 'Les commandes', a: function () { aide(ouvrirMenu); } },
-                { t: 'Retour au menu du jeu', a: function () { quitter(); } }, { t: 'Recommencer l’histoire…', a: confirmerEffacement }];
+                { t: 'Retour à l’accueil du jeu', a: function () { quitter(); } }, { t: 'Recommencer l’histoire…', a: confirmerEffacement }];
       montrer({ genre: 'menu', choix: ch }, '<div class="hc" style="left:50%;top:50%;transform:translate(-50%,-50%);width:340px;padding:16px 20px 14px;"><div class="t0">Une saison à Anse-au-Vent</div><div class="titre">Pause</div>' +
         '<div class="dim" style="font-size:11px;margin-top:4px;">Ta progression est enregistrée dans ce navigateur. Pilotage ' + ({ assiste: 'Assisté', realiste: 'Réaliste', expert: 'Expert' }[S.assist] || '') +
-        (S.physics === 'avance' ? ', physique avancée' : '') + ' : ils se règlent dans le menu du jeu.</div>' + choix(ch, 'liste') + '</div>');
+        (S.physics === 'avance' ? ', physique avancée' : '') + ' : ils se règlent dans « Réglages », à l’accueil du jeu.</div>' + choix(ch, 'liste') + '</div>');
     }
     function confirmerEffacement() {
       var ch = [{ t: 'Non, je garde ma partie', a: ouvrirMenu }, { t: 'Oui, tout effacer', a: function () { partie = H.nouvellePartie(); sauver(); api.equiper(H.kitSpec(partie.monte)); m = null; entrerVillage(); arrivee(); } }];
@@ -413,7 +413,7 @@
         (S.manette === 'classique' ? l('Tout lâcher', 'Relâcher la gâchette', 'X') : '') + l('Pause, rentrer au port', 'Start', 'Échap') + '</table></div></div>' +
         '<div class="dim" style="font-size:11px;margin-top:8px;">' + (S.manette === 'corps' ? 'Le pied avant et la main arrière changent de côté avec les pieds et les mains : l’écran dit qui est qui. ' : '') +
         (S.manette === 'stick' ? 'La main arrière change de côté à chaque changement de mains : l’écran dit qui est qui. ' : '') +
-        'En vol, sans carre du côté du vent, la wing t’emmène sous le vent. Le menu du jeu détaille toutes les commandes.</div>' +
+        'En vol, sans carre du côté du vent, la wing t’emmène sous le vent. « Réglages », à l’accueil du jeu, détaille toutes les commandes.</div>' +
         '<div style="text-align:right;margin-top:10px;">' + choix(ch) + '</div></div>';
       montrer({ genre: 'aide', choix: ch, horizontal: true, retour: retour }, h);
     }
@@ -539,7 +539,7 @@
       fondu(function () {
         defi = id ? H.DEFIS[id] : null; ep = defi ? new H.Epreuve(defi) : null; attente = 0; poseVue = false; hautConseil = 0;
         ecran = null; zEcran.innerHTML = ''; zMonde.hidden = true; zCourse.hidden = false; etat = 'course';
-        renderer.setMarks(defi ? defi.marques : [], H.VENT * DEG);
+        iMarques = 0; renderer.setMarks(defi ? H.marques(defi, 0) : [], H.VENT * DEG);
         api.lancer({ vent: defi ? defi.vent : 18, kit: H.kitSpec(partie.monte), depart: defi ? defi.depart : { x: 303, z: -263, cap: 225, genoux: true },
                      titre: defi ? defi.titre : 'Balade dans la baie', defi: !!defi });
         var unite = defi ? (defi.mesure === 'temps' ? '' : defi.unite + (defi.mesure === 'fautes' ? 's' : '')) : '';
@@ -555,7 +555,7 @@
         carteDefi = defi ? { passages: defi.passages, marques: defi.marques, cible: defi.cible || null, rayon: defi.rayon || 0, axe: defi.axe || null, depart: defi.depart,
                              cadre: !!(defi.passages.length || defi.cible), i: 0, fini: false } : null;
         miniT = 0;
-        if (defi) api.message(defi.type === 'parcours' || defi.type === 'alignement' ? 'Le chrono part à la première porte' : 'C’est parti !', 3);
+        if (defi) api.message(defi.tours ? 'Le chrono part à la ligne, entre les deux bouées bleues' : (defi.type === 'parcours' || defi.type === 'alignement' ? 'Le chrono part à la première porte' : 'C’est parti !'), 3.4);
       });
     }
     function evenement(e) { if (e.type === 'touchdown') poseVue = true; }
@@ -573,9 +573,14 @@
       if (attente > 0) { attente -= dt; if (attente <= 0) resultat(); return; }
       if (ep && O) {
         ev = ep.pas({ x: O[0], z: O[2], v: t.speed || 0, vol: !!t.flying, chute: !!sim.crashed, posture: t.posture, pose: poseVue }, dt); poseVue = false;
+        if (ep.i !== iMarques) { iMarques = ep.i; renderer.setMarks(H.marques(defi, ep.i), H.VENT * DEG); }      // le cercle de la bouée passée vire au vert, le suivant s'allume
         for (i = 0; i < ev.length; i++) {
-          if (ev[i].type === 'depart' && (defi.type === 'parcours' || defi.type === 'alignement')) api.message('Chrono lancé !', 1.6);
-          else if (ev[i].type === 'passage' && ep.etat === 'course' && ev[i].i > 0 && !ev[i].manque) api.message(ev[i].nom + (ev[i].nom.indexOf('Bouée') === 0 ? ' virée' : ' passée'), 1.6, 'good');
+          if (ev[i].type === 'depart' && (defi.type === 'parcours' || defi.type === 'alignement')) api.message('Chrono lancé !' + (apresPassage(0) ? ' ' + apresPassage(0) : ''), 2.2);
+          else if (ev[i].type === 'passage' && ep.etat === 'course' && ev[i].i > 0 && !ev[i].manque) api.message(ev[i].nom + (ev[i].nom.indexOf('Bouée') === 0 ? ' virée' : ' passée') + (apresPassage(ev[i].i) ? ' : ' + apresPassage(ev[i].i).toLowerCase() : ''), 2.6, 'good');
+          else if (ev[i].type === 'loin') api.message(ev[i].nom + ' : tu es passé à ' + ev[i].d + ' m. Entre dans son cercle', 3.4, 'bad');
+          else if (ev[i].type === 'sansdepart') api.message('Le chrono n’est pas parti : coupe d’abord la ligne de départ', 3.6, 'bad');
+          else if (ev[i].type === 'acote') api.message(nomLigne(ev[i].nom) + ' manquée : passe entre ses deux bouées', 3.4, 'bad');
+          else if (ev[i].type === 'envers') api.message(nomLigne(ev[i].nom) + ' : elle se prend dans l’autre sens', 3.4, 'bad');
           else if (ev[i].type === 'faute') { api.message({ touches: 'Bouée touchée : une faute', manques: 'Porte manquée : une faute', poses: 'Planche posée : une faute' }[ev[i].genre], 2, 'bad'); input.rumble(0.5, 0.5, 160); }
           else if (ev[i].type === 'fini') { attente = 0.7; api.message('Terminé !', 1.6, 'good'); }
           else if (ev[i].type === 'rate') attente = ev[i].raison === 'chute' ? 1.8 : 0.7;
@@ -583,6 +588,13 @@
       }
       if (defi) majCourse(dt);
     }
+    // ce qu'il faut viser après le passage numéro i d'un parcours à bouées (rien pour les autres défis)
+    function apresPassage(i) {
+      var q = defi && defi.passages[i + 1];
+      if (!q || !defi.tours) return '';
+      return q.genre === 'virage' ? 'Cap sur la ' + q.nom.toLowerCase() : 'À la ligne d’arrivée';
+    }
+    function nomLigne(nom) { return nom === 'Départ' ? 'Ligne de départ' : (nom === 'Arrivée' ? 'Ligne d’arrivée' : nom); }
     function majCourse(dt) {
       var t = sim.tel, O = t.O, d = defi, gros = $('hGros'), sous = $('hSous'), ligne = $('hLigne'), barre = $('hBarre'), txt = '', s2 = '', l = '', dd;
       if (!O || !gros) return;
@@ -592,7 +604,7 @@
       } else if (d.type === 'parcours' && d.mesure === 'temps') {
         txt = ep.t0 === null ? '0:00,0' : H.temps(ep.chrono); s2 = 'chrono';
         var nb = d.passages.filter(function (q) { return q.genre === 'virage'; }).length, fait = d.passages.slice(0, ep.i).filter(function (q) { return q.genre === 'virage'; }).length;
-        l = ep.t0 === null ? 'Coupe la ligne de départ' : (nb ? (fait >= nb ? 'Toutes les bouées virées : à la ligne !' : 'Bouée ' + (fait + 1) + ' sur ' + nb + ', à laisser à ' + d.cote) : 'L’arrivée est à 300 m au vent');
+        l = ep.t0 === null ? 'Coupe la ligne de départ, entre les deux bouées bleues' : (nb ? (fait >= nb ? 'Toutes les bouées virées : coupe la ligne !' : 'Bouée ' + (fait + 1) + ' sur ' + nb + ' : entre dans son cercle') : 'L’arrivée est à 300 m au vent');
       } else if (d.type === 'parcours' && d.mesure === 'vitesse') {
         txt = ep.etat === 'course' ? H.fr(ep.moy, 1) : '—'; s2 = 'nœuds de moyenne';
         dd = ep.etat === 'course' ? Math.max(0, d.longueur - ep.chrono * ep.moy * H.KN) : d.longueur;
@@ -627,7 +639,7 @@
       if (pas) c = pas.genre === 'virage' ? pas.a : [(pas.a[0] + pas.b[0]) / 2, (pas.a[1] + pas.b[1]) / 2]; else if (d.type === 'accostage') c = d.cible;
       if (!c || ep.etat === 'fini' || ep.etat === 'rate') { lbl.hidden = true; return; }
       dd = Math.sqrt((c[0] - O[0]) * (c[0] - O[0]) + (c[1] - O[2]) * (c[1] - O[2]));
-      var nom = (pas ? pas.nom.toUpperCase() + (pas.genre === 'virage' ? ' · à ' + pas.cote : '') : 'CIBLE') + ' · ' + (dd < 30 ? Math.round(dd) : Math.round(dd / 5) * 5) + ' m';
+      var nom = (pas ? pas.nom.toUpperCase() : 'CIBLE') + ' · ' + (dd < 30 ? Math.round(dd) : Math.round(dd / 5) * 5) + ' m';
       p = renderer.project([c[0], pas && pas.genre === 'virage' ? 4.6 : 5.4, c[1]]);
       var x = p.x / k, y = p.y / k, W = largeur(), cote = Math.sin(Math.atan2(c[0] - O[0], -(c[1] - O[2])) - t.heading), bord;
       lbl.hidden = false;

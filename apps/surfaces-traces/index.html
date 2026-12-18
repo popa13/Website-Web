@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surfaces et traces — UQTR</title>
-<meta name="description" content="Surfaces et traces : le graphe d'une fonction de deux variables ou une surface donnée par son équation, ses traces x = a, y = b et z = c, ses courbes de niveau et les limites le long de chemins (sections 3.1 à 3.3).">
+<meta name="description" content="Surfaces et traces : le graphe d'une fonction de deux variables ou une surface donnée par son équation, ses traces x = a, y = b et z = c, ses courbes de niveau, les limites le long de chemins et la construction d'un cylindre à partir de sa courbe de base (sections 3.1 à 3.3).">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="style.css">
 <script>
@@ -65,6 +65,10 @@
         <button class="onglet" role="tab" type="button" data-mode="limites" aria-selected="false" data-i18n-title="ongletLimites" title="Les limites le long de chemins vers un point (a, b) (touche 3)">
           <span class="onglet-nom" data-i18n="nomLimites"><span class="long">Limites et chemins</span><span class="court">Limites</span></span>
           <span class="onglet-formule"><span class="m long">(x, y) \to (a, b)</span><span class="m court">\lim</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="cylindre" aria-selected="false" data-i18n-title="ongletCylindre" title="Un cylindre : une courbe plane glisse le long de l’axe perpendiculaire à son plan (touche 4)">
+          <span class="onglet-nom" data-i18n="nomCylindre"><span class="long">Cylindres</span><span class="court">Cylindres</span></span>
+          <span class="onglet-formule onglet-texte" data-i18n="sousCylindre"><span class="long">une courbe qui glisse</span><span class="court">glisser</span></span>
         </button>
       </div>
       <!-- la disposition des vues : une vue en grand (colonne ou bandeau), grille, côte à côte, une seule -->
@@ -140,6 +144,18 @@
         <svg class="graphe2d" id="svg-niveaux" role="img" aria-label="Les courbes de niveau, dans le plan xy" data-i18n-aria="svgNiveaux"></svg>
         <div class="etiquettes" id="etiq2d-niveaux" aria-hidden="true"></div>
         <div class="boutons-vue" data-cadre="vn" role="group" aria-label="Cette vue" data-i18n-aria="boutonsVue">
+          <span class="autres-vues"></span>
+          <button type="button" class="btn-vue" data-action="grand" data-i18n-title="btnGrand" data-i18n-aria="btnGrand" title="Mettre cette vue en grand (touche G)" aria-label="Mettre cette vue en grand (touche G)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5 8 6M5.5 12.5h-4v-4M1.5 12.5 6 8"/></svg></button>
+          <button type="button" class="btn-vue" data-action="seule" data-i18n-title="btnSeule" title="N’afficher que cette vue (touche S)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="9" rx="1.2"/></svg><span class="libelle-vue" data-i18n="seule">Seule</span></button>
+          <button type="button" class="btn-vue" data-action="retour" data-i18n-title="btnRetour" title="Revenir à toutes les vues (touche S ou Échap)" hidden><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 6l3 3M2 6h6.5a3.5 3.5 0 0 1 0 7H6"/></svg><span class="libelle-vue" data-i18n="toutesVues">Toutes les vues</span></button>
+        </div>
+      </div>
+      <!-- cylindres : la courbe de base, dans son plan (celui des deux variables de l'équation) -->
+      <div class="vignette" id="vignette-cylindre">
+        <div class="vignette-tete" id="tete-cylindre"></div>
+        <svg class="graphe2d" id="svg-cylindre" role="img" aria-label="La courbe de base du cylindre, dans son plan" data-i18n-aria="svgCylindre"></svg>
+        <div class="etiquettes" id="etiq2d-cylindre" aria-hidden="true"></div>
+        <div class="boutons-vue" data-cadre="vc" role="group" aria-label="Cette vue" data-i18n-aria="boutonsVue">
           <span class="autres-vues"></span>
           <button type="button" class="btn-vue" data-action="grand" data-i18n-title="btnGrand" data-i18n-aria="btnGrand" title="Mettre cette vue en grand (touche G)" aria-label="Mettre cette vue en grand (touche G)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5 8 6M5.5 12.5h-4v-4M1.5 12.5 6 8"/></svg></button>
           <button type="button" class="btn-vue" data-action="seule" data-i18n-title="btnSeule" title="N’afficher que cette vue (touche S)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="9" rx="1.2"/></svg><span class="libelle-vue" data-i18n="seule">Seule</span></button>
@@ -238,6 +254,23 @@
           </span>
         </div>
       </div>
+      <!-- cylindres : la position de la courbe le long de l'axe de la variable absente ; elle laisse
+           la surface derrière elle (▶ : elle glisse d'un bout à l'autre ; ↺ : on recommence).
+           Case « Génératrices » cochée : le même curseur fait glisser une droite parallèle à l'axe
+           le long de la courbe (le libellé, les titres et les étiquettes suivent : majCommande) -->
+      <div class="colonne-plan colonne-cylindre" data-pour="cylindre" hidden>
+        <div class="rangee-plan rangee-cylindre">
+          <span class="bascule-plan sans-case" id="lettre-cylindre" title="La position de la courbe le long de l’axe (touches ← et →)"><span class="math-libelle" id="var-cylindre"><i>y</i> =</span></span>
+          <input type="range" id="curseur-cylindre" min="0" max="1000" step="1" value="500" aria-label="La position de la courbe">
+          <output id="val-cylindre" for="curseur-cylindre"></output>
+          <button type="button" class="btn petit balayer" id="balayer-cylindre" title="Faire glisser la courbe : elle construit le cylindre (Espace)">▶</button>
+          <button type="button" class="btn petit" id="effacer-cylindre" title="Recommencer : la courbe revient dans son plan, sans la surface (touche 0)" aria-label="Recommencer : la courbe revient dans son plan, sans la surface (touche 0)">↺</button>
+        </div>
+        <div class="rangee-famille">
+          <label class="bascule-famille" data-i18n-title="generatricesTitre" title="Faire glisser une droite parallèle à l’axe (une génératrice) le long de la courbe, au lieu de faire glisser la courbe ; la construction recommence (touche D)"><input type="checkbox" id="case-generatrices"><span data-i18n="generatrices">Génératrices</span></label>
+          <span class="indice-commande" id="indice-cylindre"></span>
+        </div>
+      </div>
       <!-- limites : la pente m des droites et le coefficient des paraboles -->
       <div class="rangee-plan" data-pour="limites" data-chemin="droite" hidden>
         <span class="bascule-plan chemin-droite"><span class="math-libelle"><i>m</i> =</span></span>
@@ -305,12 +338,13 @@
   <div class="aide-corps">
     <div data-i18n="aide">
     <h2>Surfaces et traces</h2>
-    <p>Le <b>graphe</b> d’une fonction de deux variables est une surface de l’espace. Pour l’esquisser, on coupe la surface par des plans parallèles aux plans de coordonnées : les courbes obtenues sont ses <b>traces</b> (ou sections). L’application trace la surface d’une équation en <span class="m">\(x\)</span>, <span class="m">\(y\)</span> et <span class="m">\(z\)</span>, ses traces et, pour une fonction <span class="m">\(f(x, y)\)</span>, ses courbes de niveau et ses valeurs le long de chemins vers un point.</p>
+    <p>Le <b>graphe</b> d’une fonction de deux variables est une surface de l’espace. Pour l’esquisser, on coupe la surface par des plans parallèles aux plans de coordonnées : les courbes obtenues sont ses <b>traces</b> (ou sections). L’application trace la surface d’une équation en <span class="m">\(x\)</span>, <span class="m">\(y\)</span> et <span class="m">\(z\)</span>, ses traces et, pour une fonction <span class="m">\(f(x, y)\)</span>, ses courbes de niveau et ses valeurs le long de chemins vers un point ; elle construit aussi un cylindre en faisant glisser sa courbe de base.</p>
     <ul>
       <li><b>Les traces :</b> les plans <span class="m">\(x = a\)</span> (parallèle au plan <span class="m">\(yz\)</span>), <span class="m">\(y = b\)</span> (parallèle au plan <span class="m">\(xz\)</span>) et <span class="m">\(z = c\)</span> (parallèle au plan <span class="m">\(xy\)</span>) coupent la surface ; chaque trace est aussi dessinée dans son plan, dans sa propre vue (à droite, par défaut), avec son type (ellipse, hyperbole, parabole…). En gris pâle : les traces pour d’autres valeurs, comme dans les figures du manuel. Pour le graphe d’une fonction <span class="m">\(f\)</span>, la trace <span class="m">\(z = c\)</span> est la courbe de niveau <span class="m">\(f(x, y) = c\)</span>, et les traces grises forment le diagramme de courbes de niveau. Le bouton ▶ fait traverser la surface par le plan.</li>
       <li><b>Plusieurs courbes :</b> sous chaque curseur, cette case trace les traces <span class="m">\(x = k\)</span> (ou <span class="m">\(y = k\)</span>, ou <span class="m">\(z = k\)</span>) pour plusieurs valeurs de <span class="m">\(k\)</span>, sur la surface et dans sa vue. Les boutons − et + changent le nombre de courbes (des valeurs régulièrement espacées) ; on peut aussi taper ses propres valeurs, séparées par des points-virgules, puis Entrée.</li>
       <li><b>Courbes de niveau :</b> pour une fonction <span class="m">\(z = f(x, y)\)</span>, la courbe de niveau <span class="m">\(f(x, y) = k\)</span> est l’ensemble des points du plan où <span class="m">\(f\)</span> vaut <span class="m">\(k\)</span>. Elle est tracée seulement dans le plan <span class="m">\(xy\)</span> : dans sa propre vue et, en 3D, dans le plan <span class="m">\(z = 0\)</span> (jamais sur la surface). Le curseur règle <span class="m">\(k\)</span> (le bouton ▶ lui fait parcourir les valeurs de <span class="m">\(f\)</span>) ; <b>Plusieurs courbes</b> trace les courbes de niveau pour plusieurs valeurs de <span class="m">\(k\)</span> : le diagramme de courbes de niveau.</li>
-      <li><b>Limites et chemins :</b> les valeurs de <span class="m">\(f\)</span> le long de chemins vers <span class="m">\((a, b)\)</span> (les axes, les droites, les paraboles), en fonction du paramètre <span class="m">\(t\)</span> du chemin, avec la limite le long de chaque chemin. Si deux chemins donnent des limites différentes, la limite n’existe pas. Pour une fonction rationnelle, la limite le long de chaque chemin est calculée exactement.</li>
+      <li><b>Limites et chemins :</b> les valeurs de <span class="m">\(f\)</span> le long de chemins vers <span class="m">\((a, b)\)</span> (les axes, les droites, les paraboles), en fonction du paramètre <span class="m">\(t\)</span> du chemin, avec la limite le long de chaque chemin. Dans la vue 3D, les chemins sont tracés dans le plan <span class="m">\(xy\)</span>, au niveau des axes (un chemin le long d’un axe se dessine sur cet axe, dans sa couleur) ; la courbe de même couleur sur la surface donne les valeurs de <span class="m">\(f\)</span> le long du chemin, et les limites sont marquées sur la verticale qui passe par <span class="m">\((a, b)\)</span>. Si deux chemins donnent des limites différentes, la limite n’existe pas. Pour une fonction rationnelle, la limite le long de chaque chemin est calculée exactement.</li>
+      <li><b>Cylindres :</b> si une des variables <span class="m">\(x\)</span>, <span class="m">\(y\)</span> ou <span class="m">\(z\)</span> est absente de l’équation, la surface est un cylindre : par exemple <span class="m">\(z = x^2\)</span>, où <span class="m">\(y\)</span> est absente. Sa <b>courbe de base</b> est tracée dans son plan (ici, la parabole <span class="m">\(z = x^2\)</span> du plan <span class="m">\(xz\)</span>) ; le curseur la fait glisser le long de l’axe de la variable absente, et elle laisse la surface derrière elle. Le bouton ▶ la fait glisser d’un bout à l’autre de la fenêtre, et le bouton ↺ efface la surface pour recommencer. Avec la case <b>Génératrices</b>, la courbe reste dans son plan et le curseur fait glisser le long de la courbe une droite parallèle à cet axe : cette génératrice laisse à son tour la surface derrière elle (cocher ou décocher la case recommence la construction). Dans chaque plan <span class="m">\(y = k\)</span>, on retrouve la même courbe : elle est dessinée dans sa propre vue (à droite, par défaut).</li>
     </ul>
     <h3>Les vues</h3>
     <ul>
@@ -321,9 +355,9 @@
     <h3>La vue 3D</h3>
     <ul>
       <li>Glisser = tourner, molette ou pincement = rapprocher, double-clic ou <kbd>F</kbd> = recadrer. Les boutons <b>xy</b>, <b>yz</b> et <b>xz</b> regardent la surface de dessus, de face ou de côté.</li>
-      <li>Un clic sur la surface fait passer les trois plans par ce point (onglet des traces), y fait passer la courbe de niveau (onglet des courbes de niveau), ou y déplace le point <span class="m">\((a, b)\)</span> (onglet des limites).</li>
+      <li>Un clic sur la surface fait passer les trois plans par ce point (onglet des traces), y fait passer la courbe de niveau (onglet des courbes de niveau), y déplace le point <span class="m">\((a, b)\)</span> (onglet des limites), ou y amène la courbe (onglet des cylindres, sur la partie déjà construite).</li>
       <li>Les parties cachées des courbes sont en pointillé. Le maillage montre des traces à intervalles réguliers.</li>
-      <li><b>Clavier :</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> : l’onglet · <kbd>←</kbd> <kbd>→</kbd> : déplacer le plan choisi (ou <span class="m">\(k\)</span>, ou <span class="m">\(m\)</span>) · <kbd>↑</kbd> <kbd>↓</kbd> : choisir le plan · <kbd>Espace</kbd> : balayer · <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> : afficher un plan · <kbd>Maj</kbd> + <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> (ou <kbd>K</kbd>) : plusieurs courbes · <kbd>K</kbd> : la courbe de niveau · <kbd>M</kbd> : maillage · <kbd>T</kbd> : translucide · <kbd>E</kbd> : même échelle · <kbd>R</kbd> : rotation · <kbd>V</kbd> : vue 3D · <kbd>P</kbd> : panneau.</li>
+      <li><b>Clavier :</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> : l’onglet · <kbd>←</kbd> <kbd>→</kbd> : déplacer le plan choisi (ou <span class="m">\(k\)</span>, ou <span class="m">\(m\)</span>, ou la courbe ou la génératrice d’un cylindre) · <kbd>↑</kbd> <kbd>↓</kbd> : choisir le plan · <kbd>Espace</kbd> : balayer · <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> : afficher un plan · <kbd>Maj</kbd> + <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> (ou <kbd>K</kbd>) : plusieurs courbes · <kbd>K</kbd> : la courbe de niveau · <kbd>D</kbd> : faire glisser une génératrice d’un cylindre, ou sa courbe · <kbd>0</kbd> : recommencer le cylindre · <kbd>M</kbd> : maillage · <kbd>T</kbd> : translucide · <kbd>E</kbd> : même échelle · <kbd>R</kbd> : rotation · <kbd>V</kbd> : vue 3D · <kbd>P</kbd> : panneau.</li>
     </ul>
     <h3>Écrire l’équation</h3>
     <p>Une équation en <span class="m">\(x\)</span>, <span class="m">\(y\)</span>, <span class="m">\(z\)</span> : <code>z = 4x^2 + y^2</code>, <code>x^2 + y^2/9 + z^2/4 = 1</code>, <code>x^2 + y^2 = 1</code>, <code>4x^2 - y^2 + 2z^2 + 4 = 0</code>. Une expression seule en <span class="m">\(x\)</span> et <span class="m">\(y\)</span> est lue comme <span class="m">\(z = f(x, y)\)</span>, et <code>f(x, y) = …</code> est aussi accepté. Opérations : <code>+ - * / ^</code>, parenthèses, <code>sqrt</code>, <code>ln</code> (aussi <code>log</code>), <code>exp</code> ou <code>e^</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>arctan</code>, <code>arcsin</code>, <code>|x|</code>, <code>pi</code>. Le produit peut être sous-entendu : <code>2xy</code>, <code>x e^y</code>, <code>3x^2 y</code>. La virgule décimale est acceptée : <code>0,5</code>.</p>

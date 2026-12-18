@@ -150,6 +150,7 @@ body.sans-panneau .panneau { display: none; }
 #vignette-2 { grid-area: vz; }
 #vignette-carte { grid-area: chemins; }
 #vignette-niveaux { grid-area: vn; }
+#vignette-cylindre { grid-area: vc; }
 #commande { grid-area: cmd; }
 .barre-outils { grid-area: outils; }
 .vue-cachee { display: none !important; }
@@ -232,7 +233,7 @@ body.sans-panneau .panneau { display: none; }
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   background: #FBFAF6;
 }
 .onglet {
@@ -267,12 +268,13 @@ body.sans-panneau .panneau { display: none; }
 }
 .onglet:focus-visible { outline: 2px solid var(--or); outline-offset: -3px; }
 .onglet-formule .court { display: none; }
-/* trois onglets : les noms courts (Traces, Niveaux, Limites) quand la zone est étroite */
+/* l'onglet des cylindres : quelques mots à la place d'une formule */
+.onglet-formule.onglet-texte { font-style: italic; white-space: nowrap; }
+/* quatre onglets : les noms courts (Traces, Niveaux, Limites, Cylindres) et les formules courtes
+   quand la zone est étroite */
 @container zone (max-width: 700px) {
   .onglet-nom .long { display: none; }
   .onglet-nom .court { display: inline; }
-}
-@container zone (max-width: 520px) {
   .onglet-formule .long { display: none; }
   .onglet-formule .court { display: inline; }
 }
@@ -312,6 +314,8 @@ body.sans-panneau .panneau { display: none; }
 .etiq.plan.p1 { background: var(--ty); }
 .etiq.plan.p2 { background: var(--tz); }
 .etiq.plan.p3 { background: var(--tk); }
+/* cylindres : le plan de la courbe de base, quand la courbe l'a quitté */
+.etiq.plan.pbase { background: #55655D; }
 .etiq.point { transform: translate(8px, -110%); font-size: 12px; background: rgba(255, 255, 255, .88); border-radius: 3px; }
 .etiq.point .katex { font-size: 1em; }
 .etiq.limite { transform: translate(10px, -50%); font-size: 12px; background: rgba(255, 255, 255, .9); border-radius: 3px; font-weight: 700; }
@@ -385,7 +389,10 @@ body.sans-panneau .panneau { display: none; }
 .vignette.grande .g-fantome { stroke-width: 1.8; }
 .vignette.grande .g-chemin { stroke-width: 3.4; }
 .vignette.inactive .graphe2d, .vignette.inactive .etiquettes { opacity: .35; }
+/* l'en-tête reste au-dessus du graphe (ses champs, comme ceux du point (a, b), restent cliquables) */
 .vignette-tete {
+  position: relative;
+  z-index: 2;
   flex: none;
   display: flex;
   align-items: center;
@@ -410,6 +417,12 @@ body.sans-panneau .panneau { display: none; }
 .vignette[data-plan="1"] .pastille-plan { background: var(--ty); }
 .vignette[data-plan="2"] .pastille-plan { background: var(--tz); }
 .vignette[data-plan="3"] .pastille-plan { background: var(--tk); }
+/* la courbe de base d'un cylindre : la couleur du plan x = k, y = k ou z = k où elle glisse */
+.vignette[data-axe="0"] .pastille-plan { background: var(--tx); }
+.vignette[data-axe="1"] .pastille-plan { background: var(--ty); }
+.vignette[data-axe="2"] .pastille-plan { background: var(--tz); }
+/* (une droite glisse le long de la courbe : le point par où elle passe, dans la couleur des génératrices) */
+.vignette[data-axe="g"] .pastille-plan { background: var(--tk); }
 .vignette-tete .type { margin-left: auto; padding-left: 6px; font-weight: 700; color: var(--texte); }
 /* le type de la trace suit sa pastille (l'en-tête ne montre pas l'équation) */
 .vignette-tete .pastille-plan + .type { margin-left: 0; padding-left: 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -448,6 +461,11 @@ body.sans-panneau .panneau { display: none; }
 .g-trou { fill: #fff; stroke-width: 2; }
 .g-point { stroke: #fff; stroke-width: 1.6; }
 .g-survol { fill: var(--texte); stroke: #fff; stroke-width: 1.6; }
+/* cylindres : la droite qui glisse le long de la courbe et les génératrices qu'elle laisse derrière
+   elle, vues en bout (des points) ; la partie de la courbe qui reste à parcourir, pâle */
+.g-generatrice { fill: var(--tk); stroke: #fff; stroke-width: 1.5; }
+.g-generatrice.laissee { stroke-width: .8; }
+.g-courbe.pale { stroke-opacity: .28; }
 .etiq2d { position: absolute; font-size: 11px; color: var(--texte-2); white-space: nowrap; transform: translate(-50%, -50%); }
 .etiq2d.axe { font-size: 13px; color: var(--gris); }
 .etiq2d.grad2d { font-size: 10.5px; color: var(--texte-2); font-variant-numeric: tabular-nums; }
@@ -536,6 +554,25 @@ body.sans-panneau .panneau { display: none; }
 /* courbes de niveau : un seul curseur, de largeur raisonnable */
 .colonne-plan[data-plan="3"] { flex: 0 1 640px; }
 .colonne-plan[data-plan="3"].sans-fonction { opacity: .45; }
+/* cylindres : la position de la courbe (un seul curseur), ▶ et ↺ ; dessous, la case « Génératrices »
+   (cochée : le curseur est celui de la droite, data-axe="g", dans la couleur des génératrices) */
+.colonne-plan.colonne-cylindre { flex: 0 1 680px; }
+.colonne-plan.colonne-cylindre.sans-cylindre { opacity: .45; }
+.colonne-plan.colonne-cylindre.sans-cylindre .bascule-plan { visibility: hidden; }
+.rangee-plan.rangee-cylindre { grid-template-columns: auto minmax(70px, 1fr) 3.6em auto auto; }
+.bascule-plan.sans-case { padding-left: 8px; cursor: default; }
+.rangee-cylindre[data-axe="0"] input[type="range"] { accent-color: var(--tx); }
+.rangee-cylindre[data-axe="1"] input[type="range"] { accent-color: var(--ty); }
+.rangee-cylindre[data-axe="2"] input[type="range"] { accent-color: var(--tz); }
+.rangee-cylindre[data-axe="0"] output { color: var(--tx); }
+.rangee-cylindre[data-axe="1"] output { color: var(--ty); }
+.rangee-cylindre[data-axe="2"] output { color: var(--tz-texte); }
+.rangee-plan.rangee-cylindre[data-axe="g"] { grid-template-columns: auto minmax(70px, 1fr) minmax(6.2em, auto) auto auto; }
+.rangee-cylindre[data-axe="g"] input[type="range"] { accent-color: var(--tk); }
+.rangee-cylindre[data-axe="g"] output { color: var(--tk); white-space: nowrap; }
+.rangee-cylindre .btn.petit { padding: 2px 8px; min-width: 2.2em; font-size: 12px; }
+.colonne-cylindre .bascule-famille input { accent-color: var(--tk); }
+.colonne-cylindre .indice-commande { white-space: normal; }
 .reglages-famille { flex: 1 1 130px; min-width: 0; display: inline-flex; align-items: center; gap: 3px; }
 .reglages-famille .btn.petit { padding: 0 7px; min-height: 22px; line-height: 20px; font-size: 13px; }
 .nb-famille { min-width: 1.4em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }

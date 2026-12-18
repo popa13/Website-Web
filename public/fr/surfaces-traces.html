@@ -97,6 +97,9 @@
         étudier une <strong>limite</strong> en un point \( (a, b) \) (section 3.2) : les valeurs de \( f \) le long des axes, des droites \( y - b = m(x - a) \) et de paraboles, en fonction du paramètre \( t \) du chemin, avec la limite le long de chaque chemin (exacte pour une fonction rationnelle). Si deux chemins donnent des limites différentes, la limite n’existe pas ;
     </li>
     <li>
+        construire un <strong>cylindre</strong> (onglet « Cylindres », section 3.3) : si une des variables est absente de l’équation, comme \( y \) dans \( z = x^2 \), la courbe de base est tracée dans son plan, puis le curseur (ou le bouton ▶) la fait glisser le long de l’axe de la variable absente, et elle laisse la surface derrière elle. Le bouton ↺ efface la surface pour recommencer. Avec la case <strong>Génératrices</strong>, la courbe reste dans son plan et le curseur fait plutôt glisser le long de la courbe une droite parallèle à cet axe, qui laisse à son tour la surface derrière elle (cocher ou décocher la case recommence la construction) ;
+    </li>
+    <li>
         choisir la <strong>vue en grand</strong> : par défaut, la surface en 3D occupe la gauche et les trois traces sont en colonne à droite. Le bouton ⤢ d’une vue la met en grand, <strong>Seule</strong> n’affiche qu’elle (pour la projeter en classe) et <strong>Toutes les vues</strong> ramène les autres. Les icônes en haut à droite changent la disposition : colonne, bandeau, grille, côte à côte ou une seule vue. Chaque onglet garde sa propre disposition ; celui des courbes de niveau s’ouvre sur la carte seule.
     </li>
 </ul>
@@ -119,12 +122,17 @@
 
 <script>
     // Une adresse comme surfaces-traces.html?s=selle&a=1 ouvre l’application avec cet exemple et ces
-    // réglages (s : un exemple du catalogue, ou f : une équation ; t : traces, niveau ou limites ;
+    // réglages (s : un exemple du catalogue, ou f : une équation ; t : traces, niveau, limites ou
+    // cylindre ;
     // a, b, c : les plans ; p : les plans affichés ; kx, ky, kz : plusieurs courbes, par exemple
     // kz=1;2;3 ; k : la courbe de niveau f(x, y) = k ; kn : plusieurs courbes de niveau ; kv=0 :
-    // la courbe f = k cachée ; pa, pb : le point ; ch, m, q : les chemins ; maille, transl : les
+    // la courbe f = k cachée ; pa, pb : le point ; ch, m, q : les chemins ; cp : la position de la
+    // courbe d’un cylindre ; cb : la partie construite, par exemple cb=-2;1.5 ; gen=1 : une
+    // génératrice glisse le long de la courbe (cp et cb sont alors des fractions de la longueur de
+    // la courbe, de 0 à 1) ; maille, transl : les
     // cases de la barre d’outils ; vue : l’angle de vue ; dispo : la disposition des vues, colonne,
-    // bandeau, grille, cote ou seule ; grand : la vue en grand, 3d, x, y, z, niveaux ou chemins ;
+    // bandeau, grille, cote ou seule ; grand : la vue en grand, 3d, x, y, z, niveaux, chemins ou
+    // courbe ;
     // seconde : la vue de droite, côte à côte).
     // C’est aussi l’adresse que donne « Copier le lien ».
     (function () {
@@ -132,22 +140,25 @@
         var nombre = function (v) { return /^-?(\d{1,7}(\.\d{1,12})?|\.\d{1,12})(e[+-]?\d{1,3})?$/i.test(v); };
         var valeurs = function (v) { var l = v.split(';'); return l.length <= 30 && l.every(nombre); };
         var valide = {
-            t: function (v) { return /^(traces|niveau|limites)$/.test(v); },
+            t: function (v) { return /^(traces|niveau|limites|cylindre)$/.test(v); },
             s: function (v) { return /^[A-Za-z0-9_]{1,30}$/.test(v); },
             f: function (v) { return v.length <= 200 && !/[<>"'`]/.test(v); },
             a: nombre, b: nombre, c: nombre, k: nombre, pa: nombre, pb: nombre, m: nombre, q: nombre,
             p: function (v) { return /^(x?y?z?|0)$/.test(v); },
             kx: valeurs, ky: valeurs, kz: valeurs, kn: valeurs,
             kv: function (v) { return v === '0'; },
+            cp: nombre,
+            cb: function (v) { var l = v.split(';'); return l.length === 2 && l.every(nombre); },
+            gen: function (v) { return v === '1'; },
             ch: function (v) { return /^((axeX|axeY|droite|parabole|paraboleX)(,(axeX|axeY|droite|parabole|paraboleX)){0,4}|0)$/.test(v); },
             maille: function (v) { return v === '0'; },
             transl: function (v) { return v === '1'; },
             vue: function (v) { return /^-?\d{1,3}(\.\d{1,4})?,-?\d{1,3}(\.\d{1,4})?$/.test(v); },
             dispo: function (v) { return /^(colonne|bandeau|grille|cote|seule)$/.test(v); },
-            grand: function (v) { return /^(3d|x|y|z|niveaux|chemins)$/.test(v); },
-            seconde: function (v) { return /^(3d|x|y|z|niveaux|chemins)$/.test(v); }
+            grand: function (v) { return /^(3d|x|y|z|niveaux|chemins|courbe)$/.test(v); },
+            seconde: function (v) { return /^(3d|x|y|z|niveaux|chemins|courbe)$/.test(v); }
         };
-        ['t', 's', 'f', 'a', 'b', 'c', 'p', 'kx', 'ky', 'kz', 'k', 'kn', 'kv', 'pa', 'pb', 'ch', 'm', 'q', 'maille', 'transl', 'vue', 'dispo', 'grand', 'seconde'].forEach(function (cle) {
+        ['t', 's', 'f', 'a', 'b', 'c', 'p', 'kx', 'ky', 'kz', 'k', 'kn', 'kv', 'pa', 'pb', 'ch', 'm', 'q', 'cp', 'cb', 'gen', 'maille', 'transl', 'vue', 'dispo', 'grand', 'seconde'].forEach(function (cle) {
             var v = depart.get(cle);
             if (v && valide[cle](v)) suite += '&' + cle + '=' + encodeURIComponent(v);
         });
@@ -170,7 +181,7 @@
           <a href="mailto:pierre-olivier.parise@uqtr.ca">pierre-olivier.parise@uqtr.ca</a><br>
           <a href="https://github.com/popa13" target="_blank" rel="noopener">GitHub</a>
         </p>
-        <p class="site-updated">Mis à jour le 9 décembre 2026</p>
+        <p class="site-updated">Mis à jour le 18 décembre 2026</p>
       </div>
     </footer>
 

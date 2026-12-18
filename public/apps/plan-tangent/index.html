@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan tangent et gradient — UQTR</title>
+<meta name="claude:search" content="Application de mathématiques (calcul différentiel à deux variables) : le graphe d'une fonction en 3D avec la construction pas à pas des dérivées partielles (trace, sécantes, passage à la limite, tangente), le plan tangent construit à partir des deux tangentes et l'approximation de Taylor, la dérivée directionnelle et le gradient sur la carte des courbes de niveau, et le champ de gradients avec les courbes de niveau dans le plan xy, vu en 3D ou de dessus. Ressemble à une figure Desmos 3D, aux couleurs vert et or.">
+<link rel="stylesheet" href="../map1007-commun/katex/katex.min.css">
+<link rel="stylesheet" href="../map1007-commun/style.css">
+<link rel="stylesheet" href="../map1007-commun/proto.css">
+<script>
+  // Intégrée dans une page de mathopo.ca (index.html?embed=1) : sans en-tête, avec la police
+  // et les gris du site (règles « .integre » à la fin de style.css).
+  if (/[?&]embed=1(&|#|$)/.test(location.search)) {
+    document.documentElement.classList.add('integre');
+    var police = document.createElement('link');
+    police.rel = 'stylesheet';
+    police.href = 'https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(police);
+    // Sur un écran étroit, l'application défile comme une page : la page du site
+    // ajuste la hauteur du cadre à celle de l'application.
+    if (window.parent !== window) {
+      var envoyer = function () {
+        parent.postMessage({ type: 'mathopo:hauteur', hauteur: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+      };
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.ResizeObserver) new ResizeObserver(envoyer).observe(document.body);
+        envoyer();
+      });
+      window.addEventListener('load', envoyer);
+    }
+  }
+</script>
+<style>
+  .sous-titre-vue { font-weight: 400; color: var(--texte-2); }
+  .etapes { display: inline-flex; align-items: center; gap: 6px; margin: 4px 8px; }
+  .etapes .etapes-nom { font-size: 13px; font-weight: 700; color: var(--texte-2); }
+  .etapes .etape-num { min-width: 3.2em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .etapes .btn:disabled { opacity: .4; cursor: default; }
+  .table-secantes { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0 4px; }
+  .table-secantes th { text-align: left; font-size: 11.5px; color: var(--texte-2); font-weight: 700; padding: 3px 4px; border-bottom: 1px solid var(--bord); }
+  .table-secantes td { padding: 3px 4px; border-bottom: 1px dashed var(--bord); }
+  .table-secantes tr.actuelle td { background: rgba(14, 137, 84, .1); font-weight: 700; }
+  .table-secantes tr.limite td { border-bottom: 0; color: #0B6B42; }
+  .leg-champ { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12.5px; color: var(--texte-2); margin-top: 6px; }
+  .leg-champ > span { display: inline-flex; align-items: center; gap: 5px; }
+  .leg-champ i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; background: var(--c); }
+  .leg-champ .katex { font-size: 1.04em; color: var(--texte); }
+  .carte .formule + .formule { margin-top: 2px; }
+  /* onglet 3 : les boutons 3D | 2D (xy), en haut à droite de l'image */
+  .btn.mini[data-bascule] { font-family: var(--police); font-style: normal; font-weight: 700; }
+  .vues-rapides .btn.mini[aria-pressed="true"] { background: var(--vert); border-color: var(--vert); color: #fff; }
+  #vB > .vignette-tete { padding-right: 132px; }
+  #fixe-partielle p.indice { margin: 6px 0 2px; }
+</style>
+</head>
+<body>
+
+<header class="entete">
+  <img src="../map1007-commun/logo-uqtr.png" alt="UQTR" class="logo">
+  <div class="titre">
+    <h1 data-i18n="titre">Plan tangent et gradient</h1>
+    <p class="sous-titre" data-i18n="sousTitre">Dérivées partielles et plan tangent construits pas à pas, approximations de Taylor, dérivée directionnelle, gradient et champ de gradients (sections 4.1 à 4.5 et 9.1).</p>
+  </div>
+  <nav class="actions">
+    <button id="btn-langue" class="btn langue" type="button" title="English version">EN</button>
+    <button id="btn-aide" class="btn" type="button" title="Aide" data-i18n="btnAide" data-i18n-title="btnAide">?&nbsp;Aide</button>
+    <button id="btn-panneau" class="btn masque-etroit" type="button" aria-pressed="true" title="Afficher ou masquer le panneau (touche P)" data-i18n="btnPanneau" data-i18n-title="btnPanneau">Panneau</button>
+    <button id="btn-plein-ecran" class="btn" type="button" title="Plein écran" data-i18n-title="pleinEcran">⛶<span class="libelle" data-i18n="pleinEcran">&nbsp;Plein écran</span></button>
+  </nav>
+</header>
+
+<main class="principal">
+  <section class="zone-graphe proto" id="zone" data-dispo="un" style="--nb-onglets: 4" aria-label="Les vues" data-i18n-aria="zone">
+    <div class="entete-zone">
+      <div class="onglets" role="tablist" aria-label="Ce que l’on étudie" data-i18n-aria="onglets">
+        <button class="onglet" role="tab" type="button" data-mode="part" data-i18n-title="ongletPart" aria-selected="true" title="Les dérivées partielles, construites pas à pas : trace, sécantes, limite, tangente (touche 1)">
+          <span class="onglet-nom"><span class="long" data-i18n="nomPart">Dérivées partielles</span><span class="court" data-i18n="courtPart">Partielles</span></span>
+          <span class="onglet-formule"><span class="m long">f_x(a, b),\ f_y(a, b)</span><span class="m court">f_x,\ f_y</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="plan" data-i18n-title="ongletPlan" aria-selected="false" title="Le plan tangent, construit à partir des tangentes T₁ et T₂ (touche 2)">
+          <span class="onglet-nom"><span class="long" data-i18n="nomPlan">Plan tangent</span><span class="court" data-i18n="courtPlan">Plan</span></span>
+          <span class="onglet-formule"><span class="m long">z = L(x, y)</span><span class="m court">L</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="dir" data-i18n-title="ongletDir" aria-selected="false" title="Dérivée directionnelle et gradient (touche 3)">
+          <span class="onglet-nom"><span class="long" data-i18n="nomDir">Dérivée directionnelle</span><span class="court" data-i18n="courtDir">Direction</span></span>
+          <span class="onglet-formule"><span class="m long">D_{\vec{u}} f = \nabla f \cdot \vec{u}</span><span class="m court">D_{\vec{u}} f</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="grad" data-i18n-title="ongletGrad" aria-selected="false" title="Le champ de gradients et les courbes de niveau, en 3D ou vus de dessus (touche 4)">
+          <span class="onglet-nom"><span class="long" data-i18n="nomGrad">Champ de gradients</span><span class="court" data-i18n="courtGrad">Champ</span></span>
+          <span class="onglet-formule"><span class="m long">\nabla f = \langle f_x, f_y \rangle</span><span class="m court">\nabla f</span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="vue3d-conteneur case-A" id="c3d">
+      <canvas class="vue3d" role="img" aria-label="Le graphe de f en trois dimensions" data-i18n-aria="canvas"></canvas>
+      <div class="etiquettes" aria-hidden="true"></div>
+      <div class="titre-graphe" id="titre-3d"></div>
+      <div class="outils-3d">
+        <div class="vues-rapides" role="group" aria-label="Points de vue" data-i18n-aria="pointsDeVue">
+          <button type="button" class="btn mini" data-vue="3d" title="Vue en perspective" data-i18n-title="vue3d">3D</button>
+          <button type="button" class="btn mini" data-vue="xy" data-pour="part plan grad" title="Vue de dessus" data-i18n-title="vueXY">xy</button>
+          <button type="button" class="btn mini" data-vue="xz" data-pour="part plan grad" title="Vue de côté, face au plan xz (le plan y = b)" data-i18n-title="vueXZ">xz</button>
+          <button type="button" class="btn mini" data-vue="yz" data-pour="part plan grad" title="Vue de côté, face au plan yz (le plan x = a)" data-i18n-title="vueYZ">yz</button>
+          <button type="button" class="btn mini" data-bascule="carte" data-pour="dir" hidden title="La vue 2D dans le plan xy : les courbes de niveau, u et ∇f (touche V)" data-i18n-title="basculeCarte">2D (xy)</button>
+        </div>
+      </div>
+    </div>
+    <div class="vignette case-B" id="vB" hidden>
+      <div class="boutons-vue">
+        <div class="vues-rapides" role="group" aria-label="Vue" data-i18n-aria="vueB">
+          <button type="button" class="btn mini" data-bascule="3d" title="La construction en 3D, étape par étape (touche V)" data-i18n-title="basculeConstruction">3D</button>
+          <button type="button" class="btn mini" data-bascule="carte" aria-pressed="true" title="La vue 2D dans le plan xy : les courbes de niveau, u et ∇f (touche V)" data-i18n-title="basculeCarte">2D (xy)</button>
+        </div>
+      </div>
+      <div class="vignette-tete" id="teteB"></div>
+      <svg class="graphe2d" role="img" aria-label="Vue 2D" data-i18n-aria="vue2d"></svg>
+      <div class="etiquettes" aria-hidden="true"></div>
+    </div>
+
+    <div class="commande" id="commande"></div>
+
+    <div class="barre-outils">
+      <div class="groupe-btn"><button id="btn-recadrer" class="btn" type="button" title="Revenir à la vue de départ (touche F)" data-i18n="recadrer" data-i18n-title="recadrer">Recadrer</button></div>
+      <label class="bascule" data-i18n-title="caseQuad" data-pour="plan" title="L’approximation de Taylor d’ordre 2 en (a, b), avec le plan tangent" hidden><input id="case-quad" type="checkbox"><span data-i18n="caseQuad">Ordre 2</span></label>
+      <label class="bascule" data-i18n-title="caseGraphe" data-pour="grad" title="Le graphe de f (aplati en carte de couleurs dans la vue de dessus)" hidden><input id="case-graphe" type="checkbox" checked><span data-i18n="caseGraphe">Graphe de f</span></label>
+      <label class="bascule" data-i18n-title="caseNiveaux" data-pour="grad" title="Les courbes de niveau f = c dans le plan xy (et sur le graphe)" hidden><input id="case-niveaux" type="checkbox" checked><span data-i18n="caseNiveaux">Courbes de niveau</span></label>
+      <label class="bascule" data-i18n-title="caseChamp" data-pour="grad" title="Les flèches du champ de gradients dans le plan xy" hidden><input id="case-champ" type="checkbox" checked><span data-i18n="caseChamp">Champ de gradients</span></label>
+      <label class="bascule" data-i18n-title="caseParticules" data-pour="grad" title="Des particules qui suivent le champ de gradients : elles montent vers les grandes valeurs de f (touche E)" hidden><input id="case-particules" type="checkbox"><span data-i18n="caseParticules">Particules</span></label>
+      <label class="bascule" data-i18n-title="caseGradP" data-pour="grad" title="Le vecteur ∇f(a, b) et la courbe de niveau qui passe par (a, b)" hidden><input id="case-gradP" type="checkbox" checked><span data-i18n="caseGradP">∇f en (a, b)</span></label>
+      <label class="bascule" data-i18n-title="caseMaillage" title="Les courbes de grille sur la surface"><input id="case-maillage" type="checkbox" checked><span data-i18n="caseMaillage">Maillage</span></label>
+      <label class="bascule" data-i18n-title="caseRotation" title="Rotation automatique (touche R)"><input id="case-rotation" type="checkbox"><span data-i18n="caseRotation">Rotation</span></label>
+    </div>
+  </section>
+
+  <aside class="panneau" id="panneau">
+    <section class="carte">
+      <h2 data-i18n="laFonction">La fonction</h2>
+      <label class="champ-terme"><span class="m" style="white-space:nowrap">f(x,y) =</span><input id="champ-f" type="text" spellcheck="false" autocomplete="off"></label>
+      <div class="apercu-terme" id="apercu-f"></div>
+      <p id="erreur-f" class="erreur" hidden></p>
+      <div class="champs" data-pour="part plan dir grad">
+        <span class="lib m">(a, b)</span>
+        <div class="ligne-bornes"><input id="champ-a" type="text" spellcheck="false" autocomplete="off" aria-label="a"><span class="rel">,</span><input id="champ-b" type="text" spellcheck="false" autocomplete="off" aria-label="b"></div>
+      </div>
+    </section>
+
+    <section class="carte" data-pour="part">
+      <h2 id="titre-part">La dérivée partielle</h2>
+      <div class="formule" id="formule-partielle"></div>
+      <div class="formule" id="fixe-partielle"></div>
+      <table class="table-secantes" id="table-partielle" hidden></table>
+      <div class="resultat" id="resultat-partielle" hidden></div>
+      <p class="indice" id="indice-partielle"></p>
+      <p class="indice" data-i18n="aidePart">Les boutons <b>Étape</b> (ou les flèches du clavier) montrent la construction pas à pas ; à l’étape 5, <b>▶</b> fait tendre <span class="m">Q</span> vers <span class="m">P</span>. Le choix <span class="m">f_x</span> | <span class="m">f_y</span> (touches <kbd>X</kbd> et <kbd>Y</kbd>) change la variable ; les curseurs <span class="m">a</span> et <span class="m">b</span> déplacent le point et le plan vertical.</p>
+    </section>
+
+    <section class="carte" data-pour="plan" hidden>
+      <h2 data-i18n="titrePlan">Le plan tangent en <span class="m">P</span></h2>
+      <div class="formule" id="formule-derivees"></div>
+      <div class="resultat" id="resultat-plan" hidden></div>
+      <div class="formule" id="formule-taylor"></div>
+      <p class="indice" id="indice-plan"></p>
+      <p class="indice" data-i18n="aidePlan">Les boutons <b>Étape</b> (ou les flèches du clavier) construisent le plan tangent : les traces et leurs tangentes, puis le plan qui contient les deux tangentes. À l’étape 5, le zoom sur <span class="m">P</span> montre l’approximation linéaire.</p>
+    </section>
+
+    <section class="carte" data-pour="dir" hidden>
+      <h2 data-i18n="titreDir">La dérivée directionnelle</h2>
+      <div class="formule" id="formule-limite"></div>
+      <table class="table-secantes" id="table-secantes" hidden></table>
+      <div class="formule" id="formule-gradient"></div>
+      <div class="resultat" id="resultat-dir"></div>
+      <p class="indice" id="indice-dir"></p>
+      <p class="indice" data-i18n="aideDir">En 3D, les boutons <b>Étape</b> (ou les flèches du clavier) montrent la construction pas à pas ; à l’étape 6, <b>▶</b> fait tendre <span class="m">Q</span> vers <span class="m">P</span>. Le bouton <b>2D (xy)</b>, en haut à droite de l’image (ou la touche <kbd>V</kbd>), montre les courbes de niveau avec <span class="m">\nabla f</span> et <span class="m">\vec{u}</span> ; on y glisse la pointe de <span class="m">\vec{u}</span> pour choisir n’importe quelle direction, et le bouton <b>3D</b> ramène la construction.</p>
+    </section>
+
+    <section class="carte" data-pour="grad" hidden>
+      <h2 data-i18n="titreGrad">Le champ de gradients</h2>
+      <div class="formule" id="formule-champ"></div>
+      <div class="resultat" id="resultat-champ"></div>
+      <p class="indice" id="indice-champ"></p>
+      <div class="leg-champ">
+        <span style="--c:#F28C28"><i></i><span data-i18n="legChamp">champ <span class="m">\nabla f(x, y)</span></span></span>
+        <span style="--c:#2563A8"><i></i><span data-i18n="legNiveaux">courbes de niveau <span class="m">f = c</span></span></span>
+        <span style="--c:#173F75"><i style="height:5px"></i><span data-i18n="legNiveau0"><span class="m">f = 0</span> : le graphe traverse le plan <span class="m">xy</span></span></span>
+        <span style="--c:#B42318"><i></i><span class="m">\nabla f(a, b)</span></span>
+        <span style="--c:#4A2306"><i></i><span data-i18n="legParticules">particules (case <b>Particules</b>) : elles suivent <span class="m">\nabla f</span></span></span>
+        <span><i style="background:linear-gradient(90deg,#E9D9A6,#3E9E72);height:8px"></i><span data-i18n="legGraphe">graphe : bas → haut</span></span>
+      </div>
+      <p class="indice" data-i18n="aideGrad">Le curseur <b>opacité</b> règle la transparence du graphe : ce qui est derrière lui est voilé, ce qui est devant reste net (à 100 %, il cache tout ce qui est dessous). Montez la caméra au-dessus du graphe (ou cliquez sur <b>Vue de dessus</b>) : le graphe s’aplatit sur le plan <span class="m">xy</span> et sa couleur donne la hauteur. Le point <span class="m">(a, b)</span> se glisse dans le plan.</p>
+    </section>
+
+    <section class="carte">
+      <h2 data-i18n="exemples">Exemples</h2>
+      <div id="exemples"></div>
+    </section>
+    <p class="pied" data-i18n="pied">Plan tangent et gradient · UQTR · P.-O. Parisé · 2026</p>
+  </aside>
+</main>
+
+<dialog id="aide">
+  <div class="aide-corps">
+    <div data-i18n="aide">
+    <h2>Plan tangent et gradient</h2>
+    <ul>
+      <li><b>Dérivées partielles :</b> la construction pas à pas (boutons <b>Étape</b>, flèches du clavier ou télécommande) de <span class="m">f_x(a, b)</span> ou de <span class="m">f_y(a, b)</span> (touches <kbd>X</kbd> et <kbd>Y</kbd>) : le point <span class="m">P(a, b, f(a, b))</span> ; on fixe <span class="m">y = b</span> : le plan vertical <span class="m">y = b</span> ; la trace <span class="m">C_1</span>, graphe de <span class="m">g(x) = f(x, b)</span> ; un point <span class="m">Q(a + h, b, f(a + h, b))</span> et la sécante <span class="m">PQ</span>, de pente <span class="m">\Delta z / h</span> ; <span class="m">Q \to P</span> quand <span class="m">h \to 0</span> (bouton <b>▶</b> ou <kbd>Espace</kbd> : les sécantes parcourues restent, pâles) ; la tangente <span class="m">T_1</span>, de pente <span class="m">f_x(a, b) = g'(a)</span>. Les curseurs <span class="m">a</span> et <span class="m">b</span> déplacent le point et le plan vertical.</li>
+      <li><b>Plan tangent :</b> la trace <span class="m">C_1</span> (plan <span class="m">y = b</span>) et sa tangente <span class="m">T_1</span>, de pente <span class="m">f_x(a, b)</span> ; la trace <span class="m">C_2</span> (plan <span class="m">x = a</span>) et sa tangente <span class="m">T_2</span>, de pente <span class="m">f_y(a, b)</span> ; le plan tangent, le plan qui contient <span class="m">T_1</span> et <span class="m">T_2</span> (vecteurs directeurs <span class="m">\langle 1, 0, f_x \rangle</span> et <span class="m">\langle 0, 1, f_y \rangle</span>) ; enfin le zoom sur <span class="m">P</span> : le graphe se confond avec son plan tangent. <b>Ordre 2</b> ajoute l’approximation de Taylor d’ordre 2.</li>
+      <li><b>Dérivée directionnelle :</b> deux vues, au choix. En <b>3D</b>, la même construction dans la direction de <span class="m">\vec{u} = (\cos\theta, \sin\theta)</span> : le plan vertical par <span class="m">P</span> dans cette direction, la courbe <span class="m">C</span>, un point <span class="m">Q</span> et la sécante <span class="m">PQ</span>, <span class="m">Q \to P</span>, puis la tangente, de pente <span class="m">D_{\vec{u}} f(a, b)</span>. Le bouton <b>2D (xy)</b>, en haut à droite de l’image (ou la touche <kbd>V</kbd>), montre le plan <span class="m">xy</span> : les courbes de niveau, <span class="m">\nabla f</span>, perpendiculaire à la courbe de niveau qui passe par <span class="m">(a, b)</span>, et <span class="m">\vec{u}</span> (glisser sa pointe pour changer de direction) ; le bouton <b>3D</b> ramène la construction.</li>
+      <li><b>Champ de gradients :</b> le graphe de <span class="m">f</span> (son opacité se règle avec le curseur : ce qui est derrière lui est voilé) au-dessus du plan <span class="m">xy</span>, où sont tracés les courbes de niveau <span class="m">f = c</span> (écart <span class="m">\Delta c</span>) et les flèches du champ <span class="m">\nabla f(x, y)</span> (le curseur règle leur nombre ; leur longueur est proportionnelle à <span class="m">\|\nabla f\|</span> ou la même pour toutes). Les flèches sont perpendiculaires aux courbes de niveau et indiquent où <span class="m">f</span> augmente le plus vite. La case <b>Particules</b> (touche <kbd>E</kbd>) lance des particules qui suivent le champ, comme l’écoulement des champs de vecteurs du chapitre 9 : leur vitesse est proportionnelle à <span class="m">\nabla f</span> ; elles traversent les courbes de niveau à angle droit et montent vers les grandes valeurs de <span class="m">f</span>. Quand la caméra monte au-dessus du graphe (ou avec <b>Vue de dessus</b>), le graphe s’aplatit en carte de couleurs : la même image passe de la 3D à la 2D. Le point <span class="m">(a, b)</span> se glisse dans le plan.</li>
+      <li>Un clic sur la surface déplace <span class="m">(a, b)</span>. <b>Clavier :</b> <kbd>1</kbd>–<kbd>4</kbd> l’onglet, <kbd>←</kbd> <kbd>→</kbd> les étapes (onglets 1 à 3), <kbd>Espace</kbd> animer (<span class="m">h \to 0</span>, le zoom sur <span class="m">P</span>, ou la vue de dessus de l’onglet 4), <kbd>X</kbd> <kbd>Y</kbd> la variable (onglet 1), <kbd>V</kbd> 3D ou 2D (onglet 3), <kbd>E</kbd> particules (onglet 4), <kbd>F</kbd> recadrer, <kbd>R</kbd> rotation, <kbd>P</kbd> panneau.</li>
+    </ul>
+    </div>
+    <div class="rangee droite"><button class="btn primaire" type="button" data-fermer data-i18n="fermer">Fermer</button></div>
+  </div>
+</dialog>
+
+<script src="../map1007-commun/katex/katex.min.js"></script>
+<script src="../map1007-commun/expr.js"></script>
+<script src="../map1007-commun/geometrie.js"></script>
+<script src="../map1007-commun/rendu3d.js"></script>
+<script src="../map1007-commun/cadre.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

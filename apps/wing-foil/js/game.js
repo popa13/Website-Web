@@ -13,7 +13,9 @@
     { label: 'mer plate', chop: 0, H: 0, T: 5, hint: 'Eau plate : le meilleur terrain pour apprendre et pour aller vite.' },
     { label: 'clapot', chop: 0.10, H: 0, T: 5, hint: 'Clapot court d\'une vingtaine de centimètres : il secoue la planche sur l\'eau, le foil passe dessous en vol.' },
     { label: 'petite houle', chop: 0.04, H: 0.6, T: 4, hint: 'Houle de 60 cm toutes les 4 secondes, dans le lit du vent : elle te pousse au portant, il faut l\'accompagner en hauteur.' },
-    { label: 'houle', chop: 0.06, H: 1.3, T: 5.5, hint: 'Houle formée de 1,3 m toutes les 5,5 secondes : des vagues à surfer au largue, et un foil qui sort vite dans les creux.' }
+    { label: 'houle', chop: 0.06, H: 1.3, T: 5.5, hint: 'Houle formée de 1,3 m toutes les 5,5 secondes : elle court à 17 nœuds, trop vite et trop plate pour te porter seule. Elle te pousse au largue, et le foil sort vite dans les creux.' },
+    // (kind : 'surf' = un train de vagues net, presque une seule onde ; voir buildSea dans js/physics.js)
+    { label: 'vagues à surfer', chop: 0.04, H: 1.4, T: 4.4, kind: 'surf', hint: 'Vagues de 1,4 m toutes les 4,4 secondes, raides et régulières, qui courent à 13 nœuds dans le lit du vent. Au portant, la wing dans une main, elles te portent ; au près, il faut les escalader une à une.' }
   ];
   var ASSIST = {
     assiste: ['Assisté', 'Le rider tient la hauteur et le cap tout seul ; il se lève, remonte sur la planche et change de mains et de pieds automatiquement. Pour découvrir.'],
@@ -52,7 +54,8 @@
   // rappel des commandes de la manette dans le menu, selon la disposition : [touches, effet].
   // Les mains (et, en 4.4, les pieds) : le tableau est écrit pour le départ choisi (position regular ou goofy, talons au vent).
   function padKeys() {
-    var commun = [['Stick gauche ← →', 'tourner (la carre)'], ['Stick droit', 'la caméra, autour de toi (clic : la recentrer)'], ['<kbd>X</kbd> <kbd>Y</kbd>', 'changer de mains / de pieds'], ['<kbd>B</kbd>', 'repartir'],
+    var uneMain = ['Clic du stick gauche', 'la wing dans une main, pour surfer (encore, ou la main arrière : la reprendre)'];
+    var commun = [['Stick gauche ← →', 'tourner (la carre)'], uneMain, ['Stick droit', 'la caméra, autour de toi (clic : la recentrer)'], ['<kbd>X</kbd> <kbd>Y</kbd>', 'changer de mains / de pieds'], ['<kbd>B</kbd>', 'repartir'],
                   ['Croix → ←', 'changer de vue / aide'], ['<kbd>Back</kbd>', 'la carte : entière / de près / masquée'], ['Croix ↑ ↓', 'vent ±1 nœud'], ['<kbd>Start</kbd>', 'pause et réglages']];
     if (S.manette === 'stick') {
       var rS = S.stance > 0;
@@ -66,7 +69,8 @@
     }
     if (S.manette === 'classique')
       return [['<kbd>A</kbd>', 'remonter / se lever / à genoux'], ['Stick gauche', 'ton poids (pieds, carre)'], ['Gâchette droite', 'border ; à-coups = pomper'], ['Gâchette gauche', 'fléchir (pomper la planche)'],
-              ['Stick droit', 'position de la wing'], ['<kbd>X</kbd>', 'changer de mains'], ['<kbd>Y</kbd>', 'changer de pieds'], ['<kbd>B</kbd>', 'repartir'], ['<kbd>RB</kbd> <kbd>LB</kbd>', 'caméra / aide'],
+              ['Stick droit', 'position de la wing'], ['Clic du stick gauche', 'la wing dans une main, pour surfer (encore, ou la gâchette droite : la reprendre)'],
+              ['<kbd>X</kbd>', 'changer de mains'], ['<kbd>Y</kbd>', 'changer de pieds'], ['<kbd>B</kbd>', 'repartir'], ['<kbd>RB</kbd> <kbd>LB</kbd>', 'caméra / aide'],
               ['<kbd>Back</kbd>', 'la carte : entière / de près / masquée'], ['Croix ↑ ↓', 'vent ±1 nœud'], ['<kbd>Start</kbd>', 'pause et réglages']];
     if (S.manette === 'gachettes')
       return [['<kbd>A</kbd>', 'remonter / se lever / à genoux'], ['<kbd>LT</kbd>', 'pied arrière : monter'], ['<kbd>RT</kbd>', 'pied avant : descendre'],
@@ -178,12 +182,12 @@
     renderer.setQualityMode(S.gfx);
     hud = new window.FoilHUD($('hud'));
   } catch (err) {
-    $('menu').hidden = true; $('fatal').hidden = false;
+    $('menu').hidden = true; $('accueil').hidden = true; $('fatal').hidden = false;
     $('fatalMsg').textContent = 'Ce navigateur ne peut pas afficher le jeu (WebGL requis). Détail : ' + err.message;
     return;
   }
 
-  var state = 'menu';             // menu | play | pause | story (le mode histoire : à terre, devant un écran ou sur l'eau)
+  var state = 'menu';             // accueil | menu (les réglages) | play | pause | story (le mode histoire : à terre, devant un écran ou sur l'eau)
   var recit = null, histoire = { kit: null, titre: '', defi: false };      // contrôleur de l'histoire, et la navigation qu'elle a lancée
   function surLEau() { return state === 'play' || (state === 'story' && recit.etat() === 'course'); }
   var acc = 0, last = 0, snap = true, curSpot = SPOTS[S.spot];
@@ -191,6 +195,7 @@
   var stats, pending = null, coachT = 0, tipT = 0, tipI = 0, slowT = 0, vRef = 0, toeT = 0, breachPrev = false, crashText = '', actArmed = false;
   var sinceFly = 9, atPrev = 90, bearT = 0, ltT = 0;       // temps depuis le dernier vol ; allure précédente et durée d'abattée (coach)
   var coteW = 1, piedW = 1, basT = 0;                      // côté de la wing et pied avant, lissés (rôle des mains et des pieds à la manette) ; temps de vol au ras de l'eau
+  var pousseT = 0;                                         // coach : la vague pousse depuis un moment, wing tenue à deux mains
   var mouT = 0, cedeT = 0, volT = 0, satT = 0, pompT = 0, videT = 0, hautT = 0, rasT = 0, calmeT = 9;      // coach : wing molle au portant, bras qui cèdent, premières secondes de vol, corps en butée, pumping en cours, mains relâchées en vol
   var journal = [], journalT = 0;                          // la dernière minute de navigation, une ligne par seconde (diagnostic de la manette)
   var H = 1 / 480, resetT = 0;
@@ -198,7 +203,7 @@
   // upwind : distance gagnée au vent depuis le départ (m ; négative : perdue sous le vent), mesurée dans l'axe du vent moyen
   // trajet : le chemin parcouru depuis le départ, pour la carte (js/hud.js) ; il repart de zéro avec les statistiques
   var Carte = window.FoilHUD.carte, carteG = { mode: 'tout', marques: null, trajet: null, dist: 0, defi: null };
-  function newStats() { return { flight: 0, bestFlight: 0, vmax: 0, dist: 0, tacks: 0, jibes: 0, touch: 0, crashes: 0, time: 0, upwind: 0, O0: null, trajet: Carte.trajet() }; }
+  function newStats() { return { flight: 0, bestFlight: 0, surf: 0, bestSurf: 0, vmax: 0, dist: 0, tacks: 0, jibes: 0, touch: 0, crashes: 0, time: 0, upwind: 0, O0: null, trajet: Carte.trajet() }; }
   stats = newStats();
 
   function applyEnv() {
@@ -206,7 +211,7 @@
     e.windDir = curSpot.windDir * DEG;
     e.windSpeed = S.wind * KN;
     e.gust = GUST[S.gust][0]; e.shift = GUST[S.gust][1] * DEG;
-    e.chop = sea.chop; e.swellH = sea.H; e.swellT = sea.T;
+    e.chop = sea.chop; e.swellH = sea.H; e.swellT = sea.T; e.swellKind = sea.kind || null;
     e.swellDir = e.windDir + Math.PI + curSpot.swellOff * DEG;
   }
   function loadSpot() {
@@ -232,7 +237,7 @@
     input.resetStates();
     if (S.start === 'flying') input.kb.sheetBase = 0.5;
     stats = newStats(); pending = null; acc = 0; actArmed = false;
-    journal = []; journalT = 0; mouT = 0; cedeT = 0; volT = 0; satT = 0; pompT = 0; videT = 0; hautT = 0; rasT = 0; calmeT = 9;
+    journal = []; journalT = 0; mouT = 0; cedeT = 0; volT = 0; satT = 0; pompT = 0; videT = 0; hautT = 0; rasT = 0; calmeT = 9; pousseT = 0;
     hud.toasts = []; hud.setCoach('');
   }
   loadSpot();
@@ -288,6 +293,7 @@
     S.sound = on ? 1 : 0; save();
     if (S.sound) { initAudio(); if (state === 'play' || state === 'story') resumeAudio(); }
     if (state === 'menu' || state === 'pause') refreshMenu();
+    sonAccueil();
     if (!fromPage) tellSound();
   }
   window.addEventListener('message', function (e) {
@@ -381,15 +387,16 @@
     $('btnPlay').textContent = state === 'pause' ? 'Reprendre' : 'Naviguer';
     $('btnRestart').hidden = state !== 'pause';
     $('btnStory').hidden = state === 'pause';
-    $('menuTitle').textContent = state === 'pause' ? 'Pause' : 'Wing Foil Simulation';
+    $('menuTitle').textContent = state === 'pause' ? 'Pause' : 'Réglages';
     $('menuSub').textContent = state === 'pause' ? 'Vent, rafales, mer, pilotage et physique s\'appliquent tout de suite ; le plan d\'eau, le matériel et le départ au prochain « Repartir du début ».'
-                                                 : 'Version 4.8 : une carte, avec ton trajet et les repères du plan d\'eau (touche T, bouton Back)';
+                                                 : 'Navigation libre : choisis le plan d\'eau, le vent, le matériel et le pilotage. Version 5.1 : dans les courses de l\'histoire, une bouée compte dès que l\'on entre dans son cercle.';
     // lignes navigables à la manette / aux flèches ; le focus reste sur le même élément quand des lignes apparaissent
     var cur = rows[focus[0]] && rows[focus[0]][focus[1]], j;
     rows = [];
     var rr = menu.querySelectorAll('[data-row]');
     for (i = 0; i < rr.length; i++) {
-      if (rr[i].closest && rr[i].closest('[hidden]')) continue;
+      var cache = rr[i].closest && rr[i].closest('[hidden]');
+      if (cache && cache !== menu) continue;                 // (la carte elle-même est cachée tant qu'on est à l'accueil ou sur l'eau)
       var list = [].slice.call(rr[i].querySelectorAll('.nav')).filter(function (e) { return !e.hidden; });
       if (list.length) rows.push(list);
     }
@@ -404,6 +411,7 @@
     for (var i = 0; i < rows.length; i++) { var j = rows[i].indexOf(el); if (j >= 0) { setFocus(i, j); return; } }
   }
   function setFocus(r, c) {
+    if (!rows.length) return;
     r = clamp(r, 0, rows.length - 1); c = clamp(c, 0, rows[r].length - 1); focus = [r, c];
     var all = menu.querySelectorAll('.nav.focus'), i; for (i = 0; i < all.length; i++) all[i].classList.remove('focus');
     rows[r][c].classList.add('focus');
@@ -424,7 +432,7 @@
     setFocus(rows.length - 1, 0);
   }
   function onSetting(key, val) {
-    var num = ['gust', 'sea', 'stance', 'sound', 'coach', 'wind'].indexOf(key) >= 0;
+    var num = ['gust', 'sea', 'stance', 'sound', 'coach', 'wind', 'help'].indexOf(key) >= 0;
     S[key] = num ? parseFloat(val) : val;
     if (key === 'spot') { var sp = SPOTS[S.spot]; S.wind = sp.wind; S.gust = sp.gust; S.sea = sp.sea; }   // chaque plan d'eau a son vent et sa mer
     save();
@@ -457,6 +465,7 @@
   $('btnPlay').addEventListener('click', function () { play(); });
   $('btnRestart').addEventListener('click', function () { state = 'menu'; play(); });
   $('btnStory').addEventListener('click', function () { openStory(); });
+  $('btnAccueil').addEventListener('click', function () { versAccueil(); });
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
   $('btnFull').addEventListener('click', function () {
     var el = document.documentElement, p;
@@ -474,11 +483,19 @@
   if (EMBED || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('btnFull').hidden = true;
   function play() {
     initAudio(); resumeAudio();
-    if (state === 'menu') startRun();
-    state = 'play'; menu.hidden = true; last = 0; actArmed = false;
+    if (state === 'menu' || state === 'accueil') startRun();
+    state = 'play'; menu.hidden = true; accueil.hidden = true; last = 0; actArmed = false;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
   function pause() { if (state !== 'play') return; state = 'pause'; menu.hidden = false; refreshMenu(); focusPlay(); }
+  // L'aide des commandes, en bas de l'écran : on la masque et on la rappelle aussi d'un clic sur son bouton
+  // (les instruments sont dessinés sur un canevas : ils disent où se trouve ce bouton, en pixels de la page).
+  window.addEventListener('pointerdown', function (ev) {
+    var z = hud.zoneAide;
+    if (!z || !surLEau() || ev.button > 0) return;
+    if (ev.clientX < z.x || ev.clientX > z.x + z.w || ev.clientY < z.y || ev.clientY > z.y + z.h) return;
+    S.help = S.help ? 0 : 1; save();
+  });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { pause(); if (state === 'story' && recit.etat() === 'course') recit.pause(); } });
   // Au clavier, si le jeu perd le focus (clic ailleurs dans la page qui le contient, autre fenêtre), les touches
   // n'arrivent plus : pause. On attend un instant, car la page peut rendre le focus aussitôt (ses boutons « Son »
@@ -550,7 +567,7 @@
   $('btnPadCancel').addEventListener('click', function () { input.reglageFin(); });
   // Le diagnostic : affiché dans une zone de texte (sélectionnée, pour le copier à la main si besoin) et mis dans le presse-papiers
   function diagnostic() {
-    var L = ['Wing Foil Simulation, version 4.8 — diagnostic de la manette',
+    var L = ['Wing Foil Simulation, version 4.9 — diagnostic de la manette',
              'Réglages : manette « ' + S.manette + ' », pilotage ' + S.assist + ', physique ' + S.physics + ', position ' + (S.stance > 0 ? 'regular' : 'goofy') + ', départ ' + S.start +
              ', ' + S.spot + ' ' + S.wind + ' nœuds, matériel ' + S.gear,
              input.diagnostic()];
@@ -579,7 +596,7 @@
     var e = sim.env;
     e.windDir = curSpot.windDir * DEG; e.windSpeed = kn * KN;
     e.gust = GUST[1][0]; e.shift = GUST[1][1] * DEG;
-    e.chop = SEA[1].chop; e.swellH = 0; e.swellT = SEA[1].T; e.swellDir = e.windDir + Math.PI;
+    e.chop = SEA[1].chop; e.swellH = 0; e.swellT = SEA[1].T; e.swellDir = e.windDir + Math.PI; e.swellKind = null;
     sim.setAssist(S.assist); sim.setModel(S.physics); sim.stance = S.stance; sim.fullStart = true;
   }
   function storyClear() { input.resetStates(); stats = newStats(); pending = null; acc = 0; actArmed = false; snap = true; hud.toasts = []; hud.setCoach(''); crashText = ''; }
@@ -616,14 +633,14 @@
     quitter: function () {
       state = 'menu'; renderer.setMarks([]);
       loadSpot(); placeRider(); storyClear();
-      menu.hidden = false; refreshMenu(); focusEl($('btnStory'));
+      montrerAccueil(1);                                   // retour à l'écran d'accueil, sur « Mode histoire »
     }
   };
   function openStory() {
     if (!window.FoilRecit || state === 'story') return;
     initAudio(); resumeAudio();
     if (!recit) recit = window.FoilRecit.creer(storyApi);
-    state = 'story'; menu.hidden = true; last = 0;
+    state = 'story'; menu.hidden = true; accueil.hidden = true; last = 0;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     recit.ouvrir();
   }
@@ -647,7 +664,57 @@
     }
     if (pr.accept && el && el.type !== 'range') { el.click(); if (state !== 'play') { refreshMenu(); focusEl(el); } }
     if ((pr.pause || pr.back) && state === 'pause') play();
+    else if ((pr.pause || pr.back) && state === 'menu') versAccueil();      // Échap ou B dans les réglages : retour à l'accueil
   }
+
+  // ---------------- écran d'accueil ----------------
+  // L'illustration, le titre, et trois entrées : « Navigation libre » (sur l'eau tout de suite, avec les réglages en cours),
+  // « Mode histoire », « Réglages » (la carte des réglages, d'où l'on navigue aussi). On y revient par le bouton « Accueil »
+  // des réglages et de la pause, par Échap ou B dans les réglages, et en quittant l'histoire.
+  var accueil = $('accueil'), accChoix = accueil.querySelectorAll('.acc-choix'), accI = 0, accChauffe = 9;      // accChauffe : secondes pendant lesquelles la scène se dessine encore sous l'accueil
+  function accVisibles() { var l = [], i; for (i = 0; i < accChoix.length; i++) if (!accChoix[i].hidden) l.push(accChoix[i]); return l; }
+  function choisirAccueil(i) {
+    var l = accVisibles(), k;
+    accI = (i + l.length) % l.length;
+    for (k = 0; k < accChoix.length; k++) accChoix[k].classList.toggle('actif', accChoix[k] === l[accI]);
+  }
+  function sonAccueil() {
+    var b = $('accSon'); if (!b) return;
+    b.setAttribute('aria-pressed', S.sound ? 'true' : 'false'); b.title = S.sound ? 'Couper le son (M)' : 'Remettre le son (M)';
+  }
+  function montrerAccueil(i) {
+    state = 'accueil'; accueil.hidden = false; menu.hidden = true;
+    choisirAccueil(i || 0); sonAccueil();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  function versAccueil() {                                 // depuis les réglages ou la pause (la navigation en cours s'arrête là)
+    var i = state === 'pause' ? 0 : 2;
+    if (state === 'pause') { placeRider(); stats = newStats(); hud.toasts = []; hud.setCoach(''); }
+    montrerAccueil(i);
+  }
+  function accueilInput(pr) {
+    var l = accVisibles(), el = document.activeElement;
+    if ((pr.menuUp || pr.menuDown) && el && el.blur) el.blur();
+    if (pr.menuUp) choisirAccueil(accI - 1);
+    if (pr.menuDown) choisirAccueil(accI + 1);
+    if (pr.accept) { if (el && accueil.contains(el) && el.tagName === 'BUTTON') el.click(); else if (l[accI]) l[accI].click(); }
+    if (pr.mute) setSound(!S.sound);
+    $('accManette').textContent = input.gpName ? 'Manette détectée' : (input.gpDenied ? 'Manette indisponible ici' : 'Manette');
+  }
+  (function () {
+    var i;
+    function survol(k) { return function () { var l = accVisibles(), j = l.indexOf(accChoix[k]); if (j >= 0) choisirAccueil(j); }; }
+    for (i = 0; i < accChoix.length; i++) { accChoix[i].addEventListener('mouseenter', survol(i)); accChoix[i].addEventListener('focus', survol(i)); }
+    if (!window.FoilRecit) $('accHistoire').hidden = true;
+    $('accLibre').addEventListener('click', function () { play(); });
+    $('accHistoire').addEventListener('click', function () { openStory(); });
+    $('accReglages').addEventListener('click', function () {
+      accueil.hidden = true; state = 'menu'; menu.hidden = false; refreshMenu(); focusPlay();
+    });
+    $('accSon').addEventListener('click', function () { setSound(!S.sound); this.blur(); });
+    $('accPlein').addEventListener('click', function () { $('btnFull').click(); this.blur(); });
+    if (EMBED || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('accPlein').hidden = true;
+  })();
 
   // ---------------- événements de la simulation ----------------
   function onEvents() {
@@ -674,6 +741,8 @@
       else if (e.type === 'mounted') { hud.toast('Sur la planche, à genoux', 'info', 1.6); input.resetStates(); }
       else if (e.type === 'swim') { input.resetStates(); }
       else if (e.type === 'respawn') { snap = true; input.resetStates(); }
+      else if (e.type === 'flag') { hud.toast('Wing dans une main : elle suit le vent', 'info', 1.8); input.rumble(0.15, 0.35, 90); }
+      else if (e.type === 'unflag') { if (!sim.crashed && t.posture === 'stand') hud.toast(e.change ? 'Wing reprise, ' + (e.side > 0 ? 'à tribord' : 'à bâbord') : 'Wing reprise à deux mains', 'info', 1.6); }
     }
   }
   function burst(n, sp) {
@@ -729,6 +798,7 @@
   var TIPS_SWELL = [
     'Dans la houle, accompagne la surface : un peu de pied arrière quand la vague monte, de pied avant quand elle redescend.',
     'Au largue, laisse la houle te pousser : sur la face de la vague, la planche accélère toute seule, tu peux relâcher la wing.',
+    'Pour surfer une vague : descends-la dans son sens, à sa vitesse, et tiens la wing d\'une main. Si tu la dépasses, coupe en travers pour l\'attendre.',
     'Garde de la marge sous la planche dans les creux : c\'est là que le foil sort de l\'eau.'
   ];
   function coach(dt) {
@@ -777,6 +847,10 @@
     // trop haut, trop bas : le conseil reste une seconde et demie après la dernière alerte, tant que la planche n'est pas
     // revenue vers le milieu du mât (sinon il clignote quand la hauteur oscille autour du seuil)
     hautT = (t.flying && t.rideFrac > 0.80) ? 1.6 : Math.max(0, hautT - 0.4);
+    // la wing dans une main, et ce que la vague donne (en kilos de poussée) ; « reprends » : le geste pour la reprendre
+    var drapeau = (t.flag || 0) > 0.5, pousse = (t.wavePush || 0) / 9.81, houle = (sim.env.swellH || 0) > 0;
+    var tUne = K('U', 'clic du stick gauche'), reprends = mains ? 'en tirant la main arrière (' + bAr + ')' : K('en bordant (E)', 'à la gâchette droite');
+    pousseT = (t.flying && !drapeau && houle && pousse > 5 && at > 100) ? pousseT + 0.4 : 0;
     rasT = (t.flying && t.rideFrac < 0.14 && sim.airT > 2) ? 1.6 : Math.max(0, rasT - 0.4);
     var astuce = false;
     if (t.crashed) msg = '';
@@ -817,6 +891,15 @@
       else if (!vide) msg = 'Laisse la planche accélérer à plat : elle décolle d\'elle-même vers ' + fr(vSeule, 0) + ' nœuds.';
     } else {
       if (t.rideFrac > 0.80 || (hautT > 0 && t.rideFrac > 0.68)) msg = mains ? 'Trop haut : pied avant (' + gAv + '), le foil va sortir de l\'eau.' + regle : 'Trop haut : pied avant (' + K('W', 'stick vers l\'avant') + '), le foil va sortir de l\'eau.';
+      // la wing dans une main : plus rien ne tire, c'est la vague qui porte, ou la planche ralentit
+      else if (drapeau) {
+        if ((t.stall > 0.35 || v < vS * 1.12) && t.rideFrac < 0.7) msg = 'La planche ralentit : reprends la wing ' + reprends + ', avant de te poser.';
+        else if ((t.rideFrac < 0.14 || (rasT > 0 && t.rideFrac < 0.26)) && sim.airT > 2) msg = mains ? 'Trop bas : pied arrière (' + gAr + ').' : 'Trop bas : pied arrière (' + K('S', 'stick vers toi') + ').';
+        else if (pousse > 4) msg = 'Tu surfes : la vague te pousse de ' + Math.round(pousse) + ' kg. Reste sur sa face ; si tu la dépasses, coupe en travers pour l\'attendre.';
+        else if (houle && pousse < -2.5) msg = 'Tu es sur le dos de la vague : elle te freine. Laisse-la filer et prends la suivante, ou reprends la wing ' + reprends + '.';
+        else if (houle) msg = 'Wing dans une main : cherche une face qui descend devant toi, dans le sens des vagues. Sans vague pour te pousser, la planche ralentit.';
+        else msg = 'Wing dans une main : plus rien ne te tire, la planche glisse puis se repose. Reprends-la ' + reprends + ', ou d\'un second ' + K('appui sur U', 'clic du stick gauche') + '.';
+      }
       // les mains ne tirent pas : la planche ralentit et va se reposer, quelle que soit la suite
       else if (videT > 1) msg = 'La wing ne tire pas : tiens la main arrière (' + bAr + '), sinon la planche se repose.';
       else if ((t.stall > 0.35 || v < vS * 0.98) && t.rideFrac < 0.6) msg = 'Trop lent, le foil décroche : ' + (mains && (ctl.sheet || 0) > 0.8 ? 'abats un peu (' + sousVent + ')' : tire + ', ou abats un peu') + ' pour reprendre de la vitesse.';
@@ -844,6 +927,8 @@
       else if (toeT > 3.5 && Math.abs(t.psiDot || 0) < 0.15) msg = 'Tu navigues toeside : change de pieds (' + K('G', 'Y') + ') quand le vol est stable.';
       else if (at < 38) msg = 'Face au vent : continue le virement ou abats, tu perds ta vitesse.';
       else if (basT > 5) msg = 'Tu voles bas : un peu de pied arrière (' + K('S', 'stick vers toi', gAr) + ') pour monter vers le milieu du mât. Sans appui, la planche garde sa hauteur.' + regle;
+      // la vague pousse et la wing est encore à deux mains : on dit comment la surfer (tant que le joueur ne l'a pas fait)
+      else if (pousseT > 1.5 && stats.bestSurf < 5) msg = 'La vague te pousse (' + Math.round(pousse) + ' kg) : pour la surfer, tiens la wing d\'une main (' + tUne + '). Elle suivra le vent sans te tirer.';
       else {
         var tips = SEA[S.sea].H > 0 ? TIPS_SWELL.concat(TIPS) : TIPS;
         tipT += 0.4; if (tipT > 14) { tipT = 0; tipI = (tipI + 1) % tips.length; }
@@ -872,6 +957,15 @@
   function frame(ts) {
     requestAnimationFrame(frame);
     var raw = last ? (ts - last) / 1000 : 0.016, dt = Math.min(0.1, raw); last = ts;
+    // L'écran d'accueil couvre tout : on y lit les commandes et rien n'est dessiné derrière. Sauf pendant les neuf
+    // premières secondes : la scène se dessine sous l'accueil, le temps que le rendu soit prêt et qu'il s'allège de
+    // lui-même sur une machine lente (renderer.tick), comme il le faisait derrière le menu.
+    if (state === 'accueil' && accChauffe <= 0) {
+      input.poll(dt, { leanPersistent: false, rollPersistent: false, padLayout: S.manette, cote: coteW, pied: piedW, genoux: 0 });
+      accueilInput(input.pressed); updateAudio(dt);
+      return;
+    }
+    if (state === 'accueil') accChauffe -= Math.min(raw, 0.25);
     var story = state === 'story', sailing = surLEau();
     if (renderer.tick(raw)) { if (sailing) hud.toast('Rendu allégé pour rester fluide', 'info', 2.2); else if (!story) refreshMenu(); }
     var persist = sim.assist.trimK === 0;
@@ -894,7 +988,8 @@
       if (pr.mute) setSound(!S.sound);
       view = recit.image(dt, pr); hudState = view.hud || 'menu'; sim.t += dt;
     } else if (!sailing) {
-      if (input.reg) { if (pr.pause) input.reglageFin(); }           // réglage de la manette en cours : Échap l'abandonne
+      if (state === 'accueil') accueilInput(pr);
+      else if (input.reg) { if (pr.pause) input.reglageFin(); }      // réglage de la manette en cours : Échap l'abandonne
       else { menuInput(pr); if (pr.diag) $('btnPadDiag').click(); }  // touche I : le diagnostic de la manette, copié
       sim.t += dt;
     }
@@ -936,6 +1031,11 @@
       ctl.wingUp = (o.wingUp !== null && o.wingUp !== undefined) ? o.wingUp
                  : (input.device === 'gamepad' ? -o.wingLat * sim.sigma * (renderer.camMode === 3 ? -1 : 1) : o.wingLat);
       ctl.flip = o.flip; ctl.feet = o.feet;
+      // La wing dans une main, « en drapeau » (touche U, clic du stick gauche) : un appui la lâche, un autre la reprend.
+      // On la reprend aussi en tirant la main arrière : sa gâchette ou son bouton à la manette, la touche E au clavier.
+      var debout = t.posture === 'stand' && !sim.crashed;
+      if (pr.flag && !debout) hud.toast('La wing ne se tient d\'une main que debout', 'info', 1.6);
+      ctl.flag = input.uneMain(!!pr.flag && debout, mainsPad ? roles(o).mains.par : (input.device === 'gamepad' ? o.sheet : (input.keys.KeyE ? 1 : 0)), debout);
       // le bouton d'action ne compte qu'après avoir été relâché une fois (il a pu servir à lancer la partie)
       if (!o.action) actArmed = true;
       ctl.action = actArmed && o.action;
@@ -955,6 +1055,9 @@
       }
       if (t.flying) { stats.flight += dt; if (stats.flight > stats.bestFlight) stats.bestFlight = stats.flight; if (t.speedKn > stats.vmax) stats.vmax = t.speedKn; }
       else stats.flight = 0;
+      // le surf : le temps passé en vol, la wing dans une main
+      if (t.flying && (t.flag || 0) > 0.9) { stats.surf += dt; if (stats.surf > stats.bestSurf) stats.bestSurf = stats.surf; }
+      else stats.surf = 0;
       if (pending) {
         pending.t += dt;
         if (!pending.ok || sim.crashed) { hud.toast(pending.type === 'tack' ? 'Virement terminé sur l\'eau' : 'Empannage terminé sur l\'eau', 'warn', 2); pending = null; }
@@ -988,7 +1091,7 @@
     hud.draw(sim, { state: hudState, stats: stats, ctl: ctl, device: input.device, showHelp: !!S.help, persist: persist, rollPersist: sim.assist.rollTrimK === 0, carte: carteG,
                     assistLabel: ASSIST[S.assist][0] + (S.physics === 'avance' ? ' · physique avancée' : ''), crashText: crashText, fullStart: sim.fullStart,
                     place: story ? 'Anse-au-Vent · ' + histoire.titre : curSpot.label + ' · ' + SEA[S.sea].label, coachTop: story ? recit.hautConseil() : 0,
-                    story: story, noReset: story && histoire.defi, pad: S.manette, cote: coteW,
+                    story: story, noReset: story && histoire.defi, pad: S.manette, cote: coteW, houle: (sim.env.swellH || 0) > 0,
                     // manette, pieds aux gâchettes et mains à LB et RB : qui est le pied avant, qui est la main arrière, et leurs appuis
                     feet: (mainsPad && o.lt !== null) ? roles(o).feet : null, mains: (mainsPad && o.mg !== null) ? roles(o).mains : null }, dt);
     if (state === 'menu' || state === 'pause') {
@@ -1001,10 +1104,11 @@
 
   // accès pour les tests et la mise au point
   window.__foil = { sim: sim, input: input, renderer: renderer, hud: hud, settings: S, play: play, pause: pause, spots: SPOTS, sea: SEA, ctl: ctl,
-                    story: openStory, recit: function () { return recit; },
+                    story: openStory, accueil: montrerAccueil, recit: function () { return recit; },
                     state: function () { return state; }, stats: function () { return stats; }, minWind: function () { return mwCache[mwKey()]; } };
   tellSound();
   if (new URLSearchParams(location.search).get('histoire')) openStory();
   else if (new URLSearchParams(location.search).get('autostart')) play();
+  else montrerAccueil(0);
   requestAnimationFrame(frame);
 })();

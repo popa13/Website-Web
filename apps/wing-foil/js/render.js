@@ -483,6 +483,17 @@
               [[c[0] + r1 * Math.cos(t1), c[1] + r1 * Math.sin(t1)], 0, col, a], [[c[0] + r0 * Math.cos(t1), c[1] + r0 * Math.sin(t1)], 0, col, a]);
     }
   }
+  // cercle pointillé autour d'une bouée de parcours : la zone où elle compte. Jaune et épais pour la prochaine bouée,
+  // vert pour celles qui sont passées, blanc discret pour celles qui viennent après (version 5.1)
+  function decalZone(dm, r, etat) {
+    var col = etat === 'fait' ? [0.36, 0.92, 0.56] : (etat === 'prochain' ? [1.0, 0.82, 0.28] : [0.96, 0.96, 0.94]);
+    var al = etat === 'prochain' ? 0.88 : (etat === 'fait' ? 0.60 : 0.36), ep = etat === 'prochain' ? 1.1 : 0.6, n = 40, i, t0, t1;
+    for (i = 0; i < n; i++) {
+      t0 = (i + 0.18) / n * 2 * Math.PI; t1 = (i + 0.82) / n * 2 * Math.PI;
+      dm.quad([[(r - ep) * Math.cos(t0), (r - ep) * Math.sin(t0)], 0, col, al], [[r * Math.cos(t0), r * Math.sin(t0)], 0, col, al],
+              [[r * Math.cos(t1), r * Math.sin(t1)], 0, col, al], [[(r - ep) * Math.cos(t1), (r - ep) * Math.sin(t1)], 0, col, al]);
+    }
+  }
   function decalBand(dm, a, b, wd, col, al) {
     var dx = b[0] - a[0], dz = b[1] - a[1], l = Math.sqrt(dx * dx + dz * dz), px = -dz / l * wd, pz = dx / l * wd;
     dm.quad([[a[0] + px, a[1] + pz], 0, col, al], [[a[0] - px, a[1] - pz], 0, col, al], [[b[0] - px, b[1] - pz], 0, col, al], [[b[0] + px, b[1] + pz], 0, col, al]);
@@ -570,7 +581,8 @@
     '  vec3 H = normalize(uLight + V);',
     '  float sp = pow(max(dot(n, H), 0.0), uMat.y)*uMat.x*step(0.0, nl);',
     '  float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0);',
-    '  c += (uSun*sp + uAmbUp*rim*(0.08 + 0.25*uMat.x))*(1.0 - uUnlit);',
+    '  c += (uSun*sp + uAmbUp*rim*(0.15 + 0.32*uMat.x))*(1.0 - uUnlit);',
+    '  c += uSun*vec3(0.19, 0.12, 0.065)*rim*smoothstep(-0.4, 0.65, nl)*(1.0 - uUnlit);',
     '  float under = clamp((uWaterY - vW.y)*1.1, 0.0, 0.78);',
     '  c = mix(c, uDeep, under*(1.0 - uUnlit));',
     '  float f = clamp(dist/uFogDist, 0.0, 1.0);',
@@ -645,7 +657,15 @@
     '  vec3 body = uDeep*(0.55 + 0.50*sun);',
     '  body = mix(body, uScat, clamp(0.08 + 0.14*hn + 0.9*max(dot(n.xz, V.xz), 0.0), 0.0, 0.55));',
     '  body *= (1.0 - 0.26*gust)*(1.0 + 0.20*hn);',
-    '  vec3 c = mix(body, skyCol(R), fres);',
+    '  // la lumière traverse la vague quand on regarde vers le soleil : un vert d\'eau sur les faces et les crêtes',
+    '  float transmission = pow(max(dot(-V, uLight), 0.0), 3.0)*smoothstep(-0.25, 0.75, hn + length(g));',
+    '  body += vec3(0.02, 0.32, 0.23)*transmission + vec3(0.0, 0.09, 0.075)*smoothstep(0.3, 0.78, f1);',
+    '  vec3 reflet = skyCol(R);',
+    '#ifdef HQ',
+    '  vec2 suv = R.xz/(R.y + 0.11) + uWind*t*0.006;                      // les nuages, dans le reflet du ciel',
+    '  reflet = mix(reflet, vec3(1.0, 0.96, 0.87), smoothstep(0.52, 0.76, texture2D(uTex, suv*0.073).a)*0.52);',
+    '#endif',
+    '  vec3 c = mix(body, reflet, fres);',
     '  // reflet du soleil : scintillement de près, traînée lumineuse au loin',
     '  float rl = max(dot(R, uLight), 0.0), away = smoothstep(8.0, 260.0, dist);',
     '  c += uSun*(pow(rl, mix(420.0, 70.0, away))*mix(1.7, 0.9, away) + 0.06*pow(rl, 12.0));',
@@ -660,6 +680,9 @@
     '#endif',
     '  float fm = 0.40*f1 + 0.35*f2 + 0.25*f3 + 0.10*uFoam*smoothstep(0.55, 1.0, hn);',
     '  float foam = smoothstep(th, th + 0.05, fm)*smoothstep(0.38, 0.62, f3)*clamp(1.0 - dist/900.0, 0.0, 1.0);',
+    '  float crete = smoothstep(0.55, 1.0, hn)*smoothstep(0.46, 0.69, f2 + 0.15*(f3 - 0.5))*uFoam;      // écume sur les crêtes de la houle',
+    '  foam = max(foam, crete*(0.54 + 0.46*f3));',
+    '  c += uSun*pow(rl, 95.0)*0.14 + vec3(0.8, 0.95, 1.0)*smoothstep(0.993, 1.0, rl)*smoothstep(0.38, 0.68, f3);   // éclats de soleil',
     '  c = mix(c, vec3(0.95, 0.97, 0.98)*(0.72 + 0.34*sun), foam*0.92);',
     '  // ombres portées (planche + rider, wing)',
     '  float sh = 0.0;',
@@ -728,7 +751,8 @@
     '#endif',
     '  vec3 dark = mix(uSkyZ, vec3(0.50, 0.54, 0.60), 0.65);',
     '  vec3 cc = mix(vec3(1.0, 0.99, 0.96) + uSun*0.10*pow(s, 4.0), dark, shade*(0.45 + 0.35*uCloud));',
-    '  c = mix(c, cc, cl*0.92);',
+    '  float lisere = 4.0*cl*(1.0 - cl)*pow(s, 5.0);                        // le bord des nuages s\'éclaire près du soleil',
+    '  c = mix(c, cc, cl*0.95) + uSun*(0.30*lisere + 0.06*pow(s, 14.0));',
     '  gl_FragColor = vec4(c, 1.0);',
     '}'
   ].join('\n');
@@ -796,6 +820,8 @@
     this.camMode = 0; this.camYaw = null; this.camPos = [0, 3, 8]; this.camTgt = [0, 1, 0];
     this.camOrb = [0, 0]; this.camEl0 = 0.25;      // caméra tournée par le joueur : cap et hauteur (radians) ajoutés à la vue ; hauteur de la vue elle-même
     this.sigVis = 1; this.dirW = [0, 1, 0];
+    this.mainDrap = 0; this.leveDrap = 0;                  // wing dans une main : la main qui la tient (+1 ou −1), le bras plus ou moins levé
+    this.tourneW = 0; this.leveW = 0;                      // wing écartée de la planche : rotation autour de sa corde (rad), levée (m), lissées
     this.decor = []; this.shore = []; this.mCoast = null; this.spotKey = null; this.curMat = MAT.def;
     this.buildStatic();
     this.setSpot(null);
@@ -999,8 +1025,17 @@
 
     // wing (repère local : X vers le bord d'attaque, Y côté extrados, Z envergure ; origine aux poignées)
     mb = new MeshBuilder();
-    var bw = geo.wSpan, cR = 1.22 * geo.wS / bw * 1.0, K2 = 12, pts = [];
-    var navy = [0.07, 0.12, 0.22], teal = [0.02, 0.66, 0.70], orange = [0.98, 0.50, 0.10], white = [0.96, 0.97, 0.98];
+    // La toile est bombée : entre le bord d'attaque et le bord de fuite, huit bandes qui se creusent vers l'extrados, plus au
+    // milieu de l'envergure qu'aux oreilles. Couleurs de l'affiche de l'écran d'accueil : deux verts (émeraude et sapin), une
+    // bande vert tendre de chaque côté, les oreilles et le bord de fuite des bouts en bleu marine ; une couture un panneau
+    // sur deux. (Version 5.0 : les verts remplacent les orangés et la bande crème.)
+    var bw = geo.wSpan, cR = 1.22 * geo.wS / bw * 1.0, K2 = 24, NC = 8, pts = [], kc;
+    var navy = [0.07, 0.12, 0.22], vertA = [0.07, 0.66, 0.31], vertB = [0.02, 0.44, 0.22], tendre = [0.74, 0.95, 0.55], couture = [0.02, 0.21, 0.11];
+    var toile = function (bord, u) {
+      var p = lerp3(bord.le, bord.te, u);
+      p[1] += 0.095 * Math.sin(Math.PI * u) * (1.22 - 0.48 * u) * (1 - 0.65 * Math.pow(2 * p[2] / bw, 2));
+      return p;
+    };
     for (i = 0; i <= K2; i++) {
       var t = -1 + 2 * i / K2, t2 = t * t;
       var le2 = [cR * 0.52 - 0.42 * cR * t2, -0.30 * bw * 0.5 * t2 * 0.9, bw * 0.5 * t];
@@ -1008,12 +1043,15 @@
       pts.push({ le: le2, te: te2, r: lerp(0.105, 0.035, Math.abs(t)) });
     }
     for (i = 0; i < K2; i++) {
-      var A = pts[i], Bq = pts[i + 1];
-      var panel = (i === 2 || i === 9) ? orange : ((i === 5 || i === 6) ? white : teal);
-      var midA = add(scl(add(A.le, A.te), 0.5), [0, 0.07, 0]), midB = add(scl(add(Bq.le, Bq.te), 0.5), [0, 0.07, 0]);
-      mb.quad(A.le, Bq.le, midB, midA, panel);
-      mb.quad(midA, midB, Bq.te, A.te, panel);
-      mb.tube(A.le, Bq.le, A.r, Bq.r, navy, 7);
+      var A = pts[i], Bq = pts[i + 1], bande = Math.min(i, K2 - 1 - i);
+      var panel = bande < 1 ? navy : ((bande === 4 || bande === 5) ? tendre : (bande % 4 < 2 ? vertA : vertB));
+      for (kc = 0; kc < NC; kc++) {
+        var pa = toile(A, kc / NC), pb = toile(Bq, kc / NC), pc = toile(Bq, (kc + 1) / NC), pd = toile(A, (kc + 1) / NC);
+        mb.quad(pa, pb, pc, pd, (kc === NC - 1 && bande < 3) ? navy : panel);
+        if (i % 2 === 0) mb.tube(pa, pd, 0.003, 0.003, couture, 4);
+      }
+      mb.tube(A.te, Bq.te, 0.012, 0.012, navy, 6);
+      mb.tube(A.le, Bq.le, A.r, Bq.r, navy, 12);
     }
     mb.tube([cR * 0.52, 0, 0], [-cR * 0.48, 0, 0], 0.075, 0.045, navy, 7);
     mb.tube([0.33, -0.10, 0], [0.13, -0.10, 0], 0.016, 0.016, [0.9, 0.9, 0.9], 6);
@@ -1147,7 +1185,8 @@
 
   // ---------------- image ----------------
   // Marques d'un défi : [{ t: 'bouee', x, z, col, forme, fanion, r, h, mat }, { t: 'cible', x, z, r },
-  //   { t: 'bande', x, z, x2, z2, w, col, a }, { t: 'pointilles', x, z, x2, z2, w, pas, col, a }] ; liste vide pour les retirer
+  //   { t: 'bande', x, z, x2, z2, w, col, a }, { t: 'pointilles', x, z, x2, z2, w, pas, col, a },
+  //   { t: 'zone', x, z, r, etat }] ; liste vide pour les retirer
   FoilRenderer.prototype.setMarks = function (list, windDir) {
     var i, self = this;
     for (i = 0; i < this.marks.length; i++) this.free(this.marks[i].m);
@@ -1159,7 +1198,8 @@
       else if (mk.t === 'cible') {
         decalRing(dm, [0, 0], mk.r * 0.92, mk.r, [0.96, 0.96, 0.94], 0.70, 48); decalRing(dm, [0, 0], mk.r * 0.555, mk.r * 0.60, [0.96, 0.96, 0.94], 0.62, 40);
         decalRing(dm, [0, 0], mk.r * 0.21, mk.r * 0.25, [0.95, 0.25, 0.20], 0.80, 32); dm.fan([0, 0], mk.r * 0.035, mk.r * 0.05, 0, [0.99, 0.86, 0.10], 0.9, 16);
-      } else if (mk.t === 'bande') decalBand(dm, [0, 0], [mk.x2 - mk.x, mk.z2 - mk.z], mk.w || 0.3, col, mk.a || 0.6);
+      } else if (mk.t === 'zone') decalZone(dm, mk.r, mk.etat);
+      else if (mk.t === 'bande') decalBand(dm, [0, 0], [mk.x2 - mk.x, mk.z2 - mk.z], mk.w || 0.3, col, mk.a || 0.6);
       else if (mk.t === 'pointilles') {
         var dx = mk.x2 - mk.x, dz = mk.z2 - mk.z, L = Math.sqrt(dx * dx + dz * dz), pas = mk.pas || 8, t;
         for (t = 0; t < L; t += pas) decalBand(dm, [dx * t / L, dz * t / L], [dx * Math.min(L, t + pas * 0.5) / L, dz * Math.min(L, t + pas * 0.5) / L], mk.w || 0.25, col, mk.a || 0.6);
@@ -1187,7 +1227,7 @@
   FoilRenderer.prototype.drawWalker = function (w, origin) {
     var p = [w.x - origin[0], w.y, w.z - origin[2]], f = [Math.sin(w.cap), 0, -Math.cos(w.cap)], r = [Math.cos(w.cap), 0, Math.sin(w.cap)];
     var amp = clamp((w.v || 0) / 3.2, 0, 1), s = Math.sin(w.phase || 0), c = Math.cos(w.phase || 0), self = this;
-    var skin = [0.86, 0.66, 0.52, 1], suit = [0.09, 0.11, 0.16, 1], vest = [0.90, 0.25, 0.12, 1], helm = [0.95, 0.85, 0.15, 1], shoe = [0.05, 0.05, 0.06, 1];
+    var skin = [0.86, 0.66, 0.52, 1], suit = [0.09, 0.11, 0.16, 1], vest = [0.02, 0.35, 0.42, 1], helm = [1.0, 0.33, 0.055, 1], shoe = [0.05, 0.05, 0.06, 1];
     function W(fx, sx, y) { return [p[0] + f[0] * fx + r[0] * sx, p[1] + y, p[2] + f[2] * fx + r[2] * sx]; }
     var bob = 0.035 * amp * Math.abs(c), lean = 0.10 * amp, hips = W(-0.02 * amp, 0, 0.93 - 0.02 * amp + bob), tors = nrm([f[0] * lean, 1, f[2] * lean]);
     this.curMat = MAT.suit;
@@ -1356,10 +1396,44 @@
     // ----- rider
     var crashed = !!sim.crashed, swim = tel.posture === 'swim', kn = tel.kn || 0;
     var st = tel.stance || 1, face = st;                       // regular : face à tribord
-    var skin = [0.86, 0.66, 0.52, 1], suit = [0.09, 0.11, 0.16, 1], vest = [0.90, 0.25, 0.12, 1], helm = [0.95, 0.85, 0.15, 1], shoe = [0.05, 0.05, 0.06, 1];
+    var skin = [0.86, 0.66, 0.52, 1], suit = [0.09, 0.11, 0.16, 1], vest = [0.02, 0.35, 0.42, 1], helm = [1.0, 0.33, 0.055, 1], shoe = [0.05, 0.05, 0.06, 1];
     var lift = tel.lift || [0, 1, 0], app = tel.app || [0, 0, 1];
     var wingC, Xw, Yw, Zw, al = tel.wingAlpha || 0, self = this;
     var cxv = clamp(sim.cx, -0.45, 0.3) * 0.75, czv = clamp(sim.cz, -0.6, 0.6) * 0.62;
+
+    // La wing ne traverse pas la planche. sousPont : de combien un point (monde) est enfoncé sous le pont, 0 s'il n'est
+    // pas au-dessus de la planche (même contour que son dessin, avec 10 cm de marge autour et 6 cm au-dessus).
+    var Bd = geo.gear.board, xQ = geo.xTail;
+    function sousPont(p) {
+      var d = sub(p, O), xb = dot(d, F), zb = dot(d, Rt);
+      if (xb < xQ - 0.10 || xb > xQ + Bd.L + 0.10) return 0;
+      var xi = clamp((xb - xQ) / Bd.L * 2 - 1, -1, 1);
+      if (Math.abs(zb) > 0.5 * Bd.W * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(xi), 2.6)), 0.55) + 0.10) return 0;
+      var haut = 0.06 + (xi > 0.3 ? 0.0765 * Math.pow((xi - 0.3) / 0.7, 2) : 0), yb = dot(d, U);
+      return yb < haut ? haut - yb : 0;
+    }
+    // Points de la wing à surveiller, dans son repère : la toile, du bord d'attaque au bord de fuite, sur ses deux moitiés
+    // extérieures (les mêmes formules que son dessin), et les deux bouts de la latte centrale. Ils sont serrés (15 à
+    // 20 cm) : le nez de la planche est étroit, et c'est lui qui perçait la toile. Calculés une fois par wing.
+    var bwW = geo.wSpan, cRW = this.wingChordR || 2, ptsW = this.ptsW;
+    if (!ptsW || this.ptsWCle !== bwW + '/' + cRW) {
+      ptsW = this.ptsW = [[cRW * 0.52, 0, 0], [-cRW * 0.48, 0, 0]]; this.ptsWCle = bwW + '/' + cRW;
+      [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].forEach(function (tq) {
+        var t2 = tq * tq, yq = -0.135 * bwW * t2, xa = cRW * 0.52 - 0.42 * cRW * t2, xf = -cRW * 0.48 * (1 - 0.80 * t2), uq;
+        for (uq = 0; uq <= 8; uq++) ptsW.push([xa + (xf - xa) * uq / 8, yq, 0.5 * bwW * tq * (1 - 0.03 * uq / 8)]);
+      });
+    }
+    // le point de la wing (centre C, axes X, Y, Z) le plus enfoncé : sous le pont et, si eau est vrai, sous la surface de l'eau
+    function pireW(C, X, Y, Z, eau) {
+      var k, q, p, e, pire = null, pen = 0;
+      for (k = 0; k < ptsW.length; k++) {
+        q = ptsW[k]; p = [C[0] + X[0] * q[0] + Y[0] * q[1] + Z[0] * q[2], C[1] + X[1] * q[0] + Y[1] * q[1] + Z[1] * q[2], C[2] + X[2] * q[0] + Y[2] * q[1] + Z[2] * q[2]];
+        e = sousPont(p);
+        if (eau) e = Math.max(e, sea(p) + 0.10 - p[1]);
+        if (e > pen) { pen = e; pire = q; }
+      }
+      return pire ? { q: pire, pen: pen } : null;
+    }
 
     // tronc, tête, bras et wing à partir des hanches ; acrossBoard : épaules en travers (à genoux, on regarde devant)
     function upperBody(hips, tors, acrossBoard) {
@@ -1392,6 +1466,78 @@
         trop = Math.max(len(sub(hA, shA)), len(sub(hBk, shB))) - 0.60;
         if (trop <= 0.002) break;
         wingC = add(wingC, scl(nrm(sub(shC, wingC)), trop));
+      }
+      // ----- La wing dans une main (tel.flag va de 0 à 1 pendant le geste). Le rider la tient par la poignée du bord
+      // d'attaque, le bras levé du côté où le vent l'emporte ; elle se couche dans le vent apparent comme un drapeau,
+      // bord d'attaque au vent, retombe quand ce vent faiblit, et bat un peu. L'autre bras est libre.
+      var fl = smooth(clamp(tel.flag || 0, 0, 1)), cote1 = 0, appH = nrm([app[0], 0, app[2]]), kq = 1 - Math.exp(-dt / 0.12);
+      if (fl > 0.001) {
+        var aws = tel.aws || 0, t1 = sim.t, dAx = dot(app, ax);
+        if (!self.mainDrap || Math.abs(dAx) > 0.3) self.mainDrap = dAx >= 0 ? 1 : -1;
+        cote1 = self.mainDrap;
+        var sh1 = cote1 > 0 ? shA : shB, bras = nrm(add(add(scl(NU, 0.80), scl(appH, 0.48)), scl(ax, 0.22 * cote1)));
+        // lever : de 0 à 1, le bras plus haut et la wing plus à plat, pour qu'elle ne touche ni la planche ni l'eau
+        var pose = function (lever) {
+          var mainP = mad(sh1, bras, 0.52 + 0.06 * lever);
+          var tombe = 0.20 + 1.5 * Math.pow(1 - clamp(aws / 6, 0, 1), 2) - 0.45 * lever, bat = 0.05 * clamp(aws / 5, 0.2, 1);
+          var d = nrm([app[0] + bat * Math.sin(9.1 * t1) * appH[2], app[1] - tombe + bat * Math.sin(6.3 * t1 + 1), app[2] - bat * Math.sin(9.1 * t1) * appH[0]]);
+          var X1 = scl(d, -1), Y1 = sub([0, 1, 0], scl(X1, X1[1]));
+          if (len(Y1) < 0.25) Y1 = sub(NR, scl(X1, dot(NR, X1)));
+          Y1 = nrm(Y1);
+          var rou = 0.10 * Math.sin(7.3 * t1 + 0.6) * clamp(aws / 5, 0.2, 1), Z1 = cross(X1, Y1);
+          Y1 = nrm(add(scl(Y1, Math.cos(rou)), scl(Z1, Math.sin(rou)))); Z1 = cross(X1, Y1);
+          return { X: X1, Y: Y1, Z: Z1, C: sub(mainP, add(scl(X1, cRW * 0.52 + 0.05), scl(Y1, -0.03))) };
+        };
+        var lv, P1 = null;
+        for (lv = 0; lv <= 1.001; lv += 0.25) { P1 = pose(lv); if (!pireW(P1.C, P1.X, P1.Y, P1.Z, true)) break; }
+        self.leveDrap += (Math.min(lv, 1) - self.leveDrap) * (view.snap ? 1 : kq);
+        P1 = pose(self.leveDrap);
+        // fondu entre les deux tenues (si les deux orientations s'opposent, la wing passe par le haut)
+        var Xb = lerp3(Xw, P1.X, fl); if (len(Xb) < 0.3) Xb = add(Xb, scl(NU, 0.4));
+        Xb = nrm(Xb);
+        var Yb = lerp3(Yw, P1.Y, fl); Yb = sub(Yb, scl(Xb, dot(Yb, Xb)));
+        if (len(Yb) < 0.2) Yb = sub(NU, scl(Xb, dot(NU, Xb)));
+        wingC = lerp3(wingC, P1.C, fl); Xw = Xb; Yw = nrm(Yb); Zw = cross(Xw, Yw);
+      } else { self.mainDrap = 0; self.leveDrap = 0; }
+      // ----- La wing ne traverse pas la planche. Tenue basse, presque debout sur sa tranche, son bout d'aile du bas
+      // descendait dans le pont, devant le rider. Si un de ses points passe sous le pont, le rider la couche davantage
+      // au-dessus de lui : elle tourne autour de sa corde, du côté qui relève sa portance, jusqu'au premier angle où plus
+      // rien ne touche (par pas de 4°, jusqu'à 80°). Si aucun angle ne suffit, il la lève en plus. La correction vient
+      // vite et repart doucement, lissée d'une image à l'autre. (Tenue d'une main, elle est dégagée par le bras levé.)
+      var tourne = 0, leve = 0, pr1 = fl < 0.999 ? pireW(wingC, Xw, Yw, Zw, false) : null, cs, sn, kk, th, Yq, Zq, mieux = 9, thM = 0;
+      if (pr1) {
+        var sens = dot(U, Zw) >= 0 ? 1 : -1;                     // le sens qui redresse l'extrados vers le haut
+        mieux = pr1.pen;
+        for (kk = 1; kk <= 20; kk++) {
+          th = 0.07 * kk * sens; cs = Math.cos(th); sn = Math.sin(th);
+          Yq = add(scl(Yw, cs), scl(Zw, sn)); Zq = add(scl(Zw, cs), scl(Yw, -sn));
+          pr1 = pireW(wingC, Xw, Yq, Zq, false);
+          if (!pr1) { thM = th; mieux = 0; break; }
+          if (pr1.pen < mieux) { mieux = pr1.pen; thM = th; }
+        }
+        tourne = thM * (1 - fl); leve = Math.min(mieux > 0 ? mieux + 0.01 : 0, 0.35) * (1 - fl);
+      }
+      if (view.snap) { self.tourneW = tourne; self.leveW = leve; }
+      else {
+        self.tourneW += (tourne - self.tourneW) * (1 - Math.exp(-dt / (Math.abs(tourne) > Math.abs(self.tourneW) ? 0.035 : 0.16)));
+        self.leveW += (leve - self.leveW) * (1 - Math.exp(-dt / (leve > self.leveW ? 0.035 : 0.16)));
+      }
+      if (Math.abs(self.tourneW) > 1e-4 || self.leveW > 1e-4) {
+        cs = Math.cos(self.tourneW); sn = Math.sin(self.tourneW);
+        var Y3 = add(scl(Yw, cs), scl(Zw, sn)); Zw = nrm(add(scl(Zw, cs), scl(Yw, -sn))); Yw = nrm(Y3);
+        wingC = mad(wingC, U, self.leveW);
+      }
+      // les mains suivent : poignées de la wing ainsi placée ; d'une main, la poignée du bord d'attaque, et l'autre bras libre
+      if (fl > 0.001 || Math.abs(self.tourneW) > 1e-4 || self.leveW > 1e-4) {
+        hF = add(wingC, add(scl(Xw, 0.23), scl(Yw, -0.10))); hB = add(wingC, add(scl(Xw, -0.30), scl(Yw, -0.10)));
+        if (acrossBoard) { var e1 = len(sub(shA, hF)) + len(sub(shB, hB)), e2 = len(sub(shA, hB)) + len(sub(shB, hF)); hA = e1 <= e2 ? hF : hB; hBk = e1 <= e2 ? hB : hF; }
+        else { var devX = dot(Xw, NF) >= 0; hA = devX ? hF : hB; hBk = devX ? hB : hF; }
+      }
+      if (fl > 0.001) {
+        var hLE = add(wingC, add(scl(Xw, cRW * 0.52 + 0.05), scl(Yw, -0.03)));
+        var repos = function (sh, sg) { return add(add(sh, scl(NU, -0.40)), add(scl(ax, 0.10 * sg), scl(appH, -0.10))); };
+        if (cote1 > 0) { hA = lerp3(hA, hLE, fl); hBk = lerp3(hBk, repos(shB, -1), fl); }
+        else { hBk = lerp3(hBk, hLE, fl); hA = lerp3(hA, repos(shA, 1), fl); }
       }
       var eh = add(scl(NU, -0.7), scl(self.dirW, -0.2));
       var eA = ik2(shA, hA, 0.31, 0.30, eh), eB = ik2(shB, hBk, 0.31, 0.30, eh);
@@ -1446,6 +1592,7 @@
       upperBody(hips, tors, false);
     }
     this.drawMesh(this.mWing, basis(this.m, Xw, Yw, Zw, wingC), null, MAT.wing);
+    this.wingPose = { C: wingC, X: Xw, Y: Yw, Z: Zw, O: O, F: F, U: U, R: Rt };      // (pour les essais : où la wing est dessinée)
     this.curMat = MAT.def; this.skipDyn = false;
     // ----- à terre : les gens du port, le joueur à pied, son matériel posé en haut de la cale
     gl.uniform1f(um.uWaterY, -50);

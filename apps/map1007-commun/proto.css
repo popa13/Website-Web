@@ -1,0 +1,179 @@
+/* =============================================================================
+   MAP1007 — compléments de style des prototypes (après style.css de
+   « Surfaces et traces », dont ils reprennent la charte : en-tête UQTR,
+   vues à gauche, panneau de cartes à droite).
+   ============================================================================= */
+
+/* ---------------------------------------------------------------- Disposition des vues */
+.zone-graphe.proto { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+.zone-graphe.proto[data-dispo="duo"] {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-areas: "entete entete" "vA vB" "vA vC" "cmd cmd" "outils outils";
+}
+.zone-graphe.proto[data-dispo="duo1"] {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-areas: "entete entete" "vA vB" "vA vB" "cmd cmd" "outils outils";
+}
+.zone-graphe.proto[data-dispo="deux"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "entete entete" "vA vB" "vA vB" "cmd cmd" "outils outils";
+}
+.zone-graphe.proto[data-dispo="un"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "entete" "vA" "vA" "cmd" "outils";
+}
+/* une seule vue à la fois : la vue 2D prend la place de la 3D */
+.zone-graphe.proto[data-dispo="un"] .case-B { grid-area: vA; }
+.case-A { grid-area: vA; }
+.case-B { grid-area: vB; }
+.case-C { grid-area: vC; }
+.zone-graphe.proto .commande { grid-area: cmd; }
+.zone-graphe.proto .onglets { grid-template-columns: repeat(var(--nb-onglets, 3), minmax(0, 1fr)); }
+
+/* le sélecteur de système (cylindriques / sphériques…), à droite des onglets */
+.segment {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin: 0 10px;
+  padding: 2px;
+  align-self: center;
+  border: 1px solid var(--bord);
+  border-radius: 999px;
+  background: #fff;
+}
+.segment button {
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texte-2);
+  font: 600 12.5px/1.2 var(--police);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.segment button:hover { color: var(--texte); }
+.segment button[aria-pressed="true"] { background: var(--vert); color: #fff; }
+.segment button:focus-visible { outline: 2px solid var(--or); outline-offset: 1px; }
+.segment.dans-carte { margin: 0 0 8px; }
+
+/* curseurs génériques (couleur par la variable --c) */
+.rangee-plan.c input[type="range"] { accent-color: var(--c); }
+.rangee-plan.c output { color: var(--c); min-width: 3.2em; }
+.rangee-plan.c output .katex { font-size: 1em; }
+.bascule-plan.c { background: color-mix(in srgb, var(--c) 13%, #fff); color: var(--c); }
+.bascule-plan.c input { accent-color: var(--c); }
+.rangee-plan.c { grid-template-columns: auto minmax(70px, 1fr) 4.4em auto; }
+.commande .rangee-plan { flex: 1 1 230px; }
+.commande .note-commande { flex: 1 1 100%; font-size: 12.5px; color: var(--texte-2); margin: 0; }
+
+/* graphes 2D : poignées, flèches, courbes */
+.graphe2d.glisse, .graphe2d.sur-poignee { cursor: grabbing; }
+.graphe2d.sur-poignee:not(.glisse) { cursor: grab; }
+.poignee-halo { fill: rgba(219, 163, 38, .16); stroke: none; }
+.g-grad { font: 10.5px var(--police); fill: #8B8A83; }
+.g-fond .g-grille { stroke: #F0EFEA; }
+.etiq2d.axe { font-size: 15px; }
+.etiq2d.ombre, .etiq.ombre { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
+.etiq2d.boite, .etiq.boite {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .9);
+  border: 1px solid var(--bord);
+  white-space: nowrap;
+}
+.etiq2d { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; font-size: 13px; }
+.etiq2d .katex { font-size: 1.05em; }
+.etiq .katex { font-size: 1.08em; }
+
+/* ---------------------------------------------------------------- Panneau */
+.fiche { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: baseline; }
+.fiche dt { font-size: 12.5px; color: var(--texte-2); }
+.fiche dd { margin: 0; overflow-x: auto; scrollbar-width: thin; }
+.fiche dd .katex { font-size: 1.12em; }
+.etapes { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
+.etapes li { margin: 3px 0; }
+.etapes li::marker { color: var(--or-fonce); font-weight: 700; }
+.etapes .katex { font-size: 1.05em; }
+.resultat {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--vert-pale);
+  border-left: 4px solid var(--vert);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.resultat .katex-display { margin: 0; }
+.resultat .katex-display > .katex { text-align: left; }
+.resultat.alerte { background: var(--rouge-clair); border-left-color: var(--rouge); }
+.resultat.or { background: var(--or-pale); border-left-color: var(--or); }
+.formule { margin: 4px 0; overflow-x: auto; scrollbar-width: thin; }
+.formule .katex-display { margin: 2px 0; }
+.formule .katex-display > .katex { text-align: left; }
+
+/* champs courts : bornes, coordonnées */
+.champs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; align-items: center; margin-top: 4px; }
+.champs .lib { font-size: 13px; color: var(--texte-2); white-space: nowrap; text-align: right; }
+.champs .lib .katex { font-size: 1.05em; color: var(--texte); }
+.champs input, .saisie-courte {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 8px;
+  font: 14px/1.2 "Latin Modern Mono", Consolas, Menlo, monospace;
+  color: var(--texte);
+  border: 1px solid var(--bord);
+  border-radius: 7px;
+  background: #FCFCFA;
+}
+.champs input:focus, .saisie-courte:focus { border-color: var(--vert); background: #fff; outline: none; box-shadow: 0 0 0 3px rgba(14, 137, 84, .12); }
+.champs input.invalide, .saisie-courte.invalide { border-color: var(--rouge); box-shadow: 0 0 0 3px rgba(192, 57, 43, .1); }
+.ligne-bornes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 5px; align-items: center; }
+.ligne-bornes .rel { font-size: 13px; color: var(--texte-2); }
+.ligne-bornes .rel .katex { font-size: 1.05em; color: var(--texte); }
+.boutons-carte { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+/* pastilles de couleur dans le texte */
+.pastille-c { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); vertical-align: baseline; margin-right: 4px; }
+.leg { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12.5px; color: var(--texte-2); margin-top: 6px; }
+.leg span { display: inline-flex; align-items: center; gap: 4px; }
+.leg .katex { font-size: 1.04em; color: var(--texte); }
+
+/* cases à cocher (affichages) dans une carte */
+.choix { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.choix label { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; color: var(--texte-2); cursor: pointer; }
+.choix input { accent-color: var(--c, var(--vert)); margin: 0; }
+.choix .katex { font-size: 1.04em; color: var(--texte); }
+
+/* en-tête d'une vignette : titre court */
+.vignette-tete b { color: var(--texte); font-weight: 700; }
+.vignette-tete .katex { font-size: 1.02em; }
+.vignette-tete .droite { margin-left: auto; }
+
+/* ---------------------------------------------------------------- Écrans étroits */
+@media (max-width: 960px) {
+  .zone-graphe.proto { height: auto; grid-template-rows: none; grid-auto-rows: auto; }
+  .zone-graphe.proto[data-dispo] { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+  .zone-graphe.proto > * { grid-area: auto !important; }
+  .zone-graphe.proto .case-A { height: min(78vw, 560px); min-height: 300px; }
+  .zone-graphe.proto .case-B, .zone-graphe.proto .case-C { height: min(70vw, 420px); min-height: 260px; }
+  .segment { margin: 4px 6px; }
+  .entete-zone { flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+  .segment button { padding: 4px 8px; font-size: 12px; }
+}
+.etiq2d.grad-pi { transform: translate(-100%, -50%); font-size: 11px; color: #6E6D66; }
+.etiq2d.grad-pi .katex { font-size: 1em; }
+.etiq2d.grad-pi2 { font-size: 11px; color: #6E6D66; }
+.etiq2d.grad-pi2 .katex { font-size: 1em; }
+.carte h2 .katex { text-transform: none; letter-spacing: 0; font-size: 1.25em; }
+.vignette-tete .leg { flex-wrap: nowrap; margin-top: 0; }
+/* sur un téléphone, la légende passe à la ligne au lieu d'être coupée */
+@media (max-width: 560px) {
+  .vignette-tete:has(> .leg) { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
+  .vignette-tete:has(> .leg) > .leg { margin-left: 0; }
+  .vignette-tete:has(> .droite) { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
+  .vignette-tete:has(> .droite) > .droite { margin-left: 0; }
+}

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Courbes et surfaces paramétrées — UQTR</title>
+<meta name="claude:search" content="Application de mathématiques (fonctions vectorielles) : une courbe paramétrée de l'espace avec le trièdre de Frenet T, N, B qui la parcourt, le cercle osculateur, la courbure et la longueur d'arc ; une surface paramétrée avec ses courbes de grille, les vecteurs tangents r_u et r_v, la normale, le plan tangent et l'aire. Ressemble à une figure Desmos 3D, aux couleurs vert et or.">
+<link rel="stylesheet" href="../map1007-commun/katex/katex.min.css">
+<link rel="stylesheet" href="../map1007-commun/style.css">
+<link rel="stylesheet" href="../map1007-commun/proto.css">
+<script>
+  // Intégrée dans une page de mathopo.ca (index.html?embed=1) : sans en-tête, avec la police
+  // et les gris du site (règles « .integre » à la fin de style.css).
+  if (/[?&]embed=1(&|#|$)/.test(location.search)) {
+    document.documentElement.classList.add('integre');
+    var police = document.createElement('link');
+    police.rel = 'stylesheet';
+    police.href = 'https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(police);
+    // Sur un écran étroit, l'application défile comme une page : la page du site
+    // ajuste la hauteur du cadre à celle de l'application.
+    if (window.parent !== window) {
+      var envoyer = function () {
+        parent.postMessage({ type: 'mathopo:hauteur', hauteur: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+      };
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.ResizeObserver) new ResizeObserver(envoyer).observe(document.body);
+        envoyer();
+      });
+      window.addEventListener('load', envoyer);
+    }
+  }
+</script>
+<style>
+  .vec3 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 8px; align-items: baseline; margin-top: 6px; }
+  .vec3 .lib { font-size: 13px; }
+  .vec3 .val { overflow-x: auto; scrollbar-width: none; }
+  .vec3 .katex { font-size: 1.06em; }
+</style>
+</head>
+<body>
+
+<header class="entete">
+  <img src="../map1007-commun/logo-uqtr.png" alt="UQTR" class="logo">
+  <div class="titre">
+    <h1>Courbes et surfaces paramétrées</h1>
+    <p class="sous-titre">Fonctions vectorielles : vecteurs tangent, normal et binormal, courbure et longueur d’arc ; surfaces paramétrées, courbes de grille, plan tangent et aire (sections 8.2 à 8.4, 10.1 et 10.2).</p>
+  </div>
+  <nav class="actions">
+    <button id="btn-aide" class="btn" type="button" title="Aide">?&nbsp;Aide</button>
+    <button id="btn-panneau" class="btn masque-etroit" type="button" aria-pressed="true" title="Afficher ou masquer le panneau (touche P)">Panneau</button>
+    <button id="btn-plein-ecran" class="btn" type="button" title="Plein écran">⛶<span class="libelle">&nbsp;Plein écran</span></button>
+  </nav>
+</header>
+
+<main class="principal">
+  <section class="zone-graphe proto" id="zone" data-dispo="duo" style="--nb-onglets: 2" aria-label="Les vues">
+    <div class="entete-zone">
+      <div class="onglets" role="tablist" aria-label="Ce que l’on étudie">
+        <button class="onglet" role="tab" type="button" data-mode="courbe" aria-selected="true" title="Une courbe paramétrée (touche 1)">
+          <span class="onglet-nom"><span class="long">Courbe paramétrée</span><span class="court">Courbe</span></span>
+          <span class="onglet-formule"><span class="m long">\vec{r}(t),\ \vec{T},\ \vec{N},\ \vec{B}</span><span class="m court">\vec{r}(t)</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="surface" aria-selected="false" title="Une surface paramétrée (touche 2)">
+          <span class="onglet-nom"><span class="long">Surface paramétrée</span><span class="court">Surface</span></span>
+          <span class="onglet-formule"><span class="m long">\vec{r}(u, v),\ \vec{r}_u \times \vec{r}_v</span><span class="m court">\vec{r}(u, v)</span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="vue3d-conteneur case-A" id="c3d">
+      <canvas class="vue3d" role="img" aria-label="La vue en trois dimensions"></canvas>
+      <div class="etiquettes" aria-hidden="true"></div>
+      <div class="titre-graphe" id="titre-3d"></div>
+      <div class="outils-3d">
+        <div class="vues-rapides" role="group" aria-label="Points de vue">
+          <button type="button" class="btn mini" data-vue="3d" title="Vue en perspective">3D</button>
+          <button type="button" class="btn mini" data-vue="xy" title="Vue de dessus">xy</button>
+          <button type="button" class="btn mini" data-vue="xz" title="Vue de côté">xz</button>
+        </div>
+      </div>
+    </div>
+    <div class="vignette case-B" id="vB">
+      <div class="vignette-tete" id="teteB"></div>
+      <svg class="graphe2d" role="img" aria-label="Vue 2D"></svg>
+      <div class="etiquettes" aria-hidden="true"></div>
+    </div>
+    <div class="vignette case-C" id="vC">
+      <div class="vignette-tete" id="teteC"></div>
+      <svg class="graphe2d" role="img" aria-label="Vue 2D"></svg>
+      <div class="etiquettes" aria-hidden="true"></div>
+    </div>
+
+    <div class="commande" id="commande"></div>
+
+    <div class="barre-outils">
+      <div class="groupe-btn"><button id="btn-recadrer" class="btn" type="button" title="Revenir à la vue de départ (touche F)">Recadrer</button></div>
+      <label class="bascule" data-pour="courbe" title="Les vecteurs T, N et B"><input id="case-tnb" type="checkbox" checked><span>T, N, B</span></label>
+      <label class="bascule" data-pour="courbe" title="Le cercle osculateur"><input id="case-osc" type="checkbox" checked><span>Cercle osculateur</span></label>
+      <label class="bascule" data-pour="courbe" title="La vitesse et l’accélération (section 8.4)"><input id="case-va" type="checkbox"><span>Vitesse et accélération</span></label>
+      <label class="bascule" data-pour="surface" title="Les courbes de grille u = cte et v = cte"><input id="case-grille" type="checkbox" checked><span>Courbes de grille</span></label>
+      <label class="bascule" data-pour="surface" title="Le plan tangent"><input id="case-plan" type="checkbox" checked><span>Plan tangent</span></label>
+      <label class="bascule" title="Rotation automatique (touche R)"><input id="case-rotation" type="checkbox"><span>Rotation</span></label>
+    </div>
+  </section>
+
+  <aside class="panneau" id="panneau">
+    <section class="carte" data-pour="courbe">
+      <h2>La courbe</h2>
+      <div class="champs">
+        <span class="lib m">x(t) =</span><input id="cx" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">y(t) =</span><input id="cy" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">z(t) =</span><input id="cz" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">t</span><div class="ligne-bornes"><input id="ca" type="text" spellcheck="false" autocomplete="off"><span class="rel m">\le t \le</span><input id="cb" type="text" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <p id="erreur-c" class="erreur" hidden></p>
+      <div class="formule" id="formule-courbe"></div>
+    </section>
+    <section class="carte" data-pour="courbe">
+      <h2>En <span class="m">t = t_0</span></h2>
+      <div class="vec3" id="vec-courbe"></div>
+      <div class="resultat" id="resultat-courbe"></div>
+    </section>
+
+    <section class="carte" data-pour="surface" hidden>
+      <h2>La surface</h2>
+      <div class="champs">
+        <span class="lib m">x(u,v) =</span><input id="sx" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">y(u,v) =</span><input id="sy" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">z(u,v) =</span><input id="sz" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">u</span><div class="ligne-bornes"><input id="su0" type="text" spellcheck="false" autocomplete="off"><span class="rel m">\le u \le</span><input id="su1" type="text" spellcheck="false" autocomplete="off"></div>
+        <span class="lib m">v</span><div class="ligne-bornes"><input id="sv0" type="text" spellcheck="false" autocomplete="off"><span class="rel m">\le v \le</span><input id="sv1" type="text" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <p id="erreur-s" class="erreur" hidden></p>
+      <div class="formule" id="formule-surface"></div>
+    </section>
+    <section class="carte" data-pour="surface" hidden>
+      <h2>En <span class="m">(u_0, v_0)</span></h2>
+      <div class="vec3" id="vec-surface"></div>
+      <div class="resultat" id="resultat-surface"></div>
+    </section>
+
+    <section class="carte">
+      <h2>Exemples</h2>
+      <div id="exemples"></div>
+    </section>
+    <p class="pied">Courbes et surfaces paramétrées · UQTR · P.-O. Parisé · 2026</p>
+  </aside>
+</main>
+
+<dialog id="aide">
+  <div class="aide-corps">
+    <h2>Courbes et surfaces paramétrées</h2>
+    <ul>
+      <li><b>Courbe :</b> le point <span class="m">\vec{r}(t_0)</span> parcourt la courbe avec le trièdre de Frenet : <span class="m">\vec{T} = \vec{r}\,'/\|\vec{r}\,'\|</span> (rouge), <span class="m">\vec{N} = \vec{T}\,'/\|\vec{T}\,'\|</span> (bleu) et <span class="m">\vec{B} = \vec{T} \times \vec{N}</span> (vert), et le cercle osculateur de rayon <span class="m">1/\kappa</span>. À droite : la courbure <span class="m">\kappa(t) = \|\vec{r}\,' \times \vec{r}\,''\| / \|\vec{r}\,'\|^3</span> et la vitesse scalaire, dont l’aire est la longueur d’arc.</li>
+      <li><b>Surface :</b> les courbes de grille <span class="m">u = \text{cte}</span> (rouge) et <span class="m">v = \text{cte}</span> (bleu), les vecteurs tangents <span class="m">\vec{r}_u</span>, <span class="m">\vec{r}_v</span>, la normale <span class="m">\vec{r}_u \times \vec{r}_v</span> et le plan tangent. À droite, le domaine des paramètres : glisser le point.</li>
+      <li><b>Clavier :</b> <kbd>1</kbd> <kbd>2</kbd> l’onglet, <kbd>Espace</kbd> animer, <kbd>F</kbd> recadrer, <kbd>R</kbd> rotation, <kbd>P</kbd> panneau.</li>
+    </ul>
+    <div class="rangee droite"><button class="btn primaire" type="button" data-fermer>Fermer</button></div>
+  </div>
+</dialog>
+
+<script src="../map1007-commun/katex/katex.min.js"></script>
+<script src="../map1007-commun/expr.js"></script>
+<script src="../map1007-commun/geometrie.js"></script>
+<script src="../map1007-commun/rendu3d.js"></script>
+<script src="../map1007-commun/cadre.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -10,7 +10,8 @@
    - surface : ombrage à deux faces, dégradé d'or (bas) en vert (haut) comme
      dans les figures des notes, maillage tracé dans le nuanceur (traces
      x = cte, y = cte, z = cte, d'un pixel quelle que soit la vue), découpage
-     exact par la boîte ;
+     exact par la boîte ; « tranche » n'en dessine que la partie comprise entre
+     deux plans parallèles (un cylindre en construction) ;
    - lignes épaisses (traces, axes, courbes) : segments élargis à l'écran ; la
      partie cachée par la surface est redessinée en pointillé, comme dans les
      figures du manuel ;
@@ -97,6 +98,7 @@ uniform vec4 uCouleurMaille;
 uniform vec3 uBande;          // traces peintes sur la surface : valeurs x = a, y = b, z = c
 uniform vec3 uBandeActive;    // 1 si la trace est affichée
 uniform vec3 uCX, uCY, uCZ;   // couleurs des traces
+uniform vec3 uTrMin, uTrMax;  // tranche affichée (construction d'un cylindre) ; sinon tout l'espace
 out vec4 sortie;
 float ligne(float c, float pas) {
   float f = c / pas;
@@ -110,6 +112,7 @@ float bande(float c, float v) {
 void main() {
   vec3 e = (uBMax - uBMin) * 1e-4;
   if (any(lessThan(vMonde, uBMin - e)) || any(greaterThan(vMonde, uBMax + e))) discard;
+  if (any(lessThan(vMonde, uTrMin)) || any(greaterThan(vMonde, uTrMax))) discard;
   vec3 n = normalize(vNor);
   vec3 v = normalize(uOeil - vAff);
   bool dos = dot(n, v) < 0.0;
@@ -262,6 +265,9 @@ void main() {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 2.6, 1, 2.6, -1]), gl.STATIC_DRAW);
 
     this.surface = null;          // { vao, n, … }
+    // la tranche de la surface qui est dessinée : null (toute la surface), ou { axe, min, max }
+    // (seulement les points dont la coordonnée « axe » est entre min et max ; rien si max ≤ min)
+    this.tranche = null;
     this.lignes = new Map();      // nom → { vao, n, style }
     this.plans = [];              // { vao, couleur }
     this.points = null;
@@ -333,7 +339,8 @@ void main() {
 
   // Lignes : polylignes de points [x, y, z] (monde).
   // style : { couleur, largeur, cachee: 'tirets' | 'pale' | 'aucune', tirets (longueur en monde),
-  //           couper (découpe par la boîte), devant (toujours visible), alpha }
+  //           couper (découpe par la boîte), devant (toujours visible), alpha,
+  //           alphaCachee, largeurCachee (l'opacité et la largeur des parties cachées, en facteurs) }
   Rendu3D.prototype.definirLignes = function (nom, polylignes, style) {
     const gl = this.gl;
     const ancien = this.lignes.get(nom);
@@ -406,8 +413,9 @@ void main() {
     this.demander();
   };
 
-  // Flèches : groupes nommés de [{ pointe: [x,y,z], dir: [dx,dy,dz] (monde) }], d'une couleur chacun
-  Rendu3D.prototype.definirFleches = function (nom, fleches, couleur, taille) {
+  // Flèches : groupes nommés de [{ pointe: [x,y,z], dir: [dx,dy,dz] (monde) }], d'une couleur chacun ;
+  // opts.cachee : les flèches cachées par la surface restent visibles, avec cette opacité (facteur)
+  Rendu3D.prototype.definirFleches = function (nom, fleches, couleur, taille, opts) {
     const gl = this.gl;
     const ancien = this.groupesFleches.get(nom);
     if (ancien) { gl.deleteVertexArray(ancien.vao); gl.deleteBuffer(ancien.buf); this.groupesFleches.delete(nom); }
@@ -430,7 +438,7 @@ void main() {
     gl.vertexAttribPointer(P.a.aDir, 3, gl.FLOAT, false, 24, 12);
     gl.vertexAttribDivisor(P.a.aDir, 1);
     gl.bindVertexArray(null);
-    this.groupesFleches.set(nom, { vao, buf, n: fleches.length, couleur: hex(couleur || '#4D4D4D'), taille: taille || 4.2 });
+    this.groupesFleches.set(nom, { vao, buf, n: fleches.length, couleur: hex(couleur || '#4D4D4D'), taille: taille || 4.2, cachee: (opts && opts.cachee) || 0 });
     this.demander();
   };
 
@@ -559,7 +567,9 @@ void main() {
       gl.uniform3fv(P.u.uEchelle, this.echelle);
     };
     const S = this.styleSurface;
-    const surfaceOpaque = this.surface && S.alpha >= 0.999;
+    const T = this.tranche;
+    const surfaceVisible = !!this.surface && !(T && !(T.max > T.min));
+    const surfaceOpaque = surfaceVisible && S.alpha >= 0.999;
 
     // 1. surface opaque (écrit la profondeur), légèrement repoussée pour les traces posées dessus
     const dessinerSurface = (alpha) => {
@@ -583,6 +593,10 @@ void main() {
       gl.uniform3fv(P.u.uCX, S.cx.slice(0, 3));
       gl.uniform3fv(P.u.uCY, S.cy.slice(0, 3));
       gl.uniform3fv(P.u.uCZ, S.cz.slice(0, 3));
+      const tmin = [-1e30, -1e30, -1e30], tmax = [1e30, 1e30, 1e30];
+      if (T) { tmin[T.axe] = T.min; tmax[T.axe] = T.max; }
+      gl.uniform3fv(P.u.uTrMin, tmin);
+      gl.uniform3fv(P.u.uTrMax, tmax);
       gl.bindVertexArray(this.surface.vao);
       gl.drawElements(gl.TRIANGLES, this.surface.n, gl.UNSIGNED_INT, 0);
       gl.bindVertexArray(null);
@@ -627,11 +641,12 @@ void main() {
         if (!cachees && st.devant) continue;
         const c = hex(st.couleur, st.alpha);
         if (cachees) {
-          if (st.cachee === 'pale') c[3] *= 0.3;
+          if (st.alphaCachee !== undefined) c[3] *= st.alphaCachee;
+          else if (st.cachee === 'pale') c[3] *= 0.3;
           else c[3] *= 0.75;
         }
         gl.uniform4fv(P.u.uCouleur, c);
-        gl.uniform1f(P.u.uLargeur, (cachees ? Math.max(1, st.largeur * 0.75) : st.largeur) * this.dpr);
+        gl.uniform1f(P.u.uLargeur, (cachees ? Math.max(1, st.largeur * (st.largeurCachee || 0.75)) : st.largeur) * this.dpr);
         gl.uniform1f(P.u.uDecalage, st.decalage === undefined ? 0.0006 : st.decalage);
         gl.uniform1f(P.u.uTirets, cachees && st.cachee === 'tirets' ? 1 / (st.tirets || 0.045) : (st.pointille ? 1 / st.pointille : 0));
         gl.uniform1i(P.u.uCouper, st.couper ? 1 : 0);
@@ -661,11 +676,26 @@ void main() {
         gl.bindVertexArray(F.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, F.n);
       }
+      // les parties cachées (derrière la surface opaque) des flèches qui le demandent, plus pâles
+      if (surfaceOpaque) {
+        gl.depthFunc(gl.GREATER);
+        gl.depthMask(false);
+        for (const F of this.groupesFleches.values()) {
+          if (!F.cachee) continue;
+          const c = F.couleur.slice(); c[3] *= F.cachee;
+          gl.uniform1f(P.u.uTaille, F.taille * this.dpr);
+          gl.uniform4fv(P.u.uCouleur, c);
+          gl.bindVertexArray(F.vao);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, F.n);
+        }
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(true);
+      }
       gl.bindVertexArray(null);
     }
 
     // 3. surface translucide (si demandée) : faces arrière puis avant, sans écrire la profondeur
-    if (this.surface && !surfaceOpaque) {
+    if (surfaceVisible && !surfaceOpaque) {
       gl.depthMask(false);
       gl.enable(gl.CULL_FACE);
       gl.cullFace(gl.FRONT); dessinerSurface(S.alpha);

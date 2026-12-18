@@ -12,7 +12,7 @@
   function mmss(t) { t = Math.max(0, Math.floor(t)); var m = Math.floor(t / 60), s = t % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
 
   var COL = {
-    panel: 'rgba(8,20,32,0.58)', line: 'rgba(255,255,255,0.22)', txt: '#f4f8fb', dim: 'rgba(230,240,248,0.72)',
+    panel: 'rgba(4,24,40,0.74)', line: 'rgba(255,255,255,0.22)', txt: '#f4f8fb', dim: 'rgba(230,242,249,0.86)',
     good: '#4fd68a', warn: '#ffc14d', bad: '#ff5d5d', blue: '#55b7ff', teal: '#27c9c9', water: 'rgba(40,150,210,0.55)'
   };
 
@@ -219,12 +219,27 @@
       } else if (q.t === 'beacon') disque(X(q.x), Y(q.z), 2.7 * s, MARQUE[q.col] || MARQUE.jaune, '#0b2233', 0.8 * s);
     }
     if (D) {
+      // un parcours à bouées : sa route en pointillé, du départ à la ligne par chaque bouée dans l'ordre (version 5.1)
+      var circuit = false, rx, rz;
+      for (i = 0; i < D.passages.length; i++) if (D.passages[i].genre === 'virage') circuit = true;
+      if (circuit) {
+        g.beginPath();
+        if (D.depart) g.moveTo(X(D.depart.x), Y(D.depart.z));
+        for (i = 0; i < D.passages.length; i++) {
+          q = D.passages[i]; rx = q.genre === 'virage' ? q.a[0] : (q.a[0] + q.b[0]) / 2; rz = q.genre === 'virage' ? q.a[1] : (q.a[1] + q.b[1]) / 2;
+          if (i === 0 && !D.depart) g.moveTo(X(rx), Y(rz)); else g.lineTo(X(rx), Y(rz));
+        }
+        g.setLineDash([3 * s, 3.5 * s]); g.strokeStyle = 'rgba(255,255,255,0.42)'; g.lineWidth = 1.1 * s; g.lineCap = 'butt'; g.stroke(); g.setLineDash([]);
+      }
       for (i = 0; i < (D.marques || []).length; i++) { q = D.marques[i]; if (q.t === 'bouee') disque(X(q.x), Y(q.z), 2 * s, MARQUE[q.col] || MARQUE.jaune, '#0b2233', 0.6 * s); }
       for (i = 0; i < D.passages.length; i++) {
         q = D.passages[i];
         var prochain = i === D.i && !D.fini;                // la prochaine marque à passer est cerclée de blanc
         if (q.genre === 'virage') {
-          disque(X(q.a[0]), Y(q.a[1]), 6.6 * s, MARQUE.orange, '#fff', (prochain ? 2.2 : 0.9) * s);
+          if (prochain && q.rayon && q.rayon * e > 9.5 * s) {             // carte assez grande : le cercle de la bouée, à l'échelle
+            g.beginPath(); g.arc(X(q.a[0]), Y(q.a[1]), q.rayon * e, 0, 7); g.setLineDash([2.6 * s, 2.6 * s]); g.strokeStyle = 'rgba(255,209,71,0.95)'; g.lineWidth = 1.3 * s; g.stroke(); g.setLineDash([]);
+          }
+          disque(X(q.a[0]), Y(q.a[1]), 6.6 * s, i < D.i ? '#2f9e62' : MARQUE.orange, '#fff', (prochain ? 2.2 : 0.9) * s);      // verte une fois passée
           this.text(q.nom.replace(/\D/g, ''), X(q.a[0]), Y(q.a[1]) + 3.3 * s, 9.5, '#fff', 'center', '800');
         } else {
           g.lineCap = 'round';
@@ -269,6 +284,7 @@
     this.resize();
     var g = this.g, s = this.s, W = this.w, H = this.h, tel = sim.tel, geo = sim.geo, m = 16 * s, i;
     g.clearRect(0, 0, W, H);
+    this.zoneAide = null;                                  // le bouton de l'aide des commandes, en pixels de la page (pour le clic)
     if (G.state === 'menu') return;
     var flying = tel.flying, crashed = !!tel.crashed;
 
@@ -280,16 +296,23 @@
     this.text('nœuds', m + 22 * s + wNum, m + 62 * s, 17, COL.dim);
     this.text(fr((tel.speedKn || 0) * 1.852, 0) + ' km/h', m + 22 * s + wNum, m + 38 * s, 13, COL.dim, 'left', '500');
     var swim = tel.posture === 'swim', kneel = tel.posture === 'kneel';
-    var chip = crashed ? 'À L\'EAU' : (swim ? 'DANS L\'EAU' : (flying ? 'EN VOL  ' + mmss(G.stats.flight) : (kneel ? 'À GENOUX' : 'DEBOUT · SUR L\'EAU')));
+    var chip = crashed ? 'À L\'EAU' : (swim ? 'DANS L\'EAU' : (flying ? ((tel.flag || 0) > 0.9 ? 'EN VOL · UNE MAIN  ' + mmss(G.stats.surf || 0) : 'EN VOL  ' + mmss(G.stats.flight)) : (kneel ? 'À GENOUX' : 'DEBOUT · SUR L\'EAU')));
     var chipCol = (crashed || swim) ? COL.bad : (flying ? COL.good : (kneel ? COL.warn : COL.blue));
     this.rr(m + 14 * s, m + 76 * s, pw - 28 * s, 28 * s, 14 * s); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fill();
     g.beginPath(); g.arc(m + 30 * s, m + 90 * s, 5 * s, 0, 7); g.fillStyle = chipCol; g.fill();
     this.text(chip, m + 44 * s, m + 95.5 * s, 14, COL.txt, 'left', '700');
 
     // statistiques de session
-    this.text('Meilleur vol ' + mmss(G.stats.bestFlight) + '   ·   V max ' + fr(G.stats.vmax) + ' kn   ·   Virements ' + G.stats.tacks +
-              (G.stats.jibes ? '   ·   Empannages ' + G.stats.jibes : ''), m + 4 * s, m + ph + 22 * s, 12.5, COL.dim, 'left', '500');
-    if (G.place) this.text(G.place, m + 4 * s, m + ph + 40 * s, 12.5, COL.dim, 'left', '600');
+    // (sur un fond à leur mesure : sur l'eau claire, ces deux lignes se lisaient mal)
+    var stTxt = 'Meilleur vol ' + mmss(G.stats.bestFlight) + '   ·   V max ' + fr(G.stats.vmax) + ' kn   ·   Virements ' + G.stats.tacks +
+                (G.stats.jibes ? '   ·   Empannages ' + G.stats.jibes : '') +
+                ((G.stats.bestSurf || 0) >= 1 ? '   ·   Meilleur surf ' + mmss(G.stats.bestSurf) : '');
+    g.font = '500 ' + Math.round(12.5 * s) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    var stW = g.measureText(stTxt).width;
+    if (G.place) { g.font = '600 ' + Math.round(12.5 * s) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; stW = Math.max(stW, g.measureText(G.place).width); }
+    this.panel(m, m + ph + 6 * s, stW + 22 * s, (G.place ? 43 : 25) * s);
+    this.text(stTxt, m + 11 * s, m + ph + 23 * s, 12.5, COL.dim, 'left', '500');
+    if (G.place) this.text(G.place, m + 11 * s, m + ph + 41 * s, 12.5, COL.dim, 'left', '600');
 
     // ---------- hauteur de vol sur le mât (gauche)
     var gx = m, gy = m + ph + 54 * s, gw = 118 * s, gh = 244 * s;
@@ -398,21 +421,29 @@
 
     // ---------- wing (bas droite)
     // (à la manette, une ligne de plus : les deux mains)
-    var dm = G.mains ? 26 * s : 0, ww = 330 * s, wh = 132 * s + dm, wx = W - m - ww, wy2 = H - m - wh;
+    // (dans la houle, une ligne de plus : ce que la vague donne ; uneMain : la wing est tenue d'une main, en drapeau)
+    var dm = G.mains ? 26 * s : 0, dv = G.houle ? 26 * s : 0, ww = 330 * s, wh = 132 * s + dm + dv, wx = W - m - ww, wy2 = H - m - wh;
+    var uneMain = (tel.flag || 0) > 0.5;
     this.panel(wx, wy2, ww, wh);
     this.text('WING', wx + 14 * s, wy2 + 22 * s, 11.5, COL.dim, 'left', '700');
-    this.text((tel.sigma > 0 ? 'à tribord' : 'à bâbord') + (tel.flipT > 0 ? ' · changement de mains…' : ''), wx + ww - 14 * s, wy2 + 22 * s, 12, tel.flipT > 0 ? COL.warn : COL.dim, 'right', '600');
+    if (uneMain) this.text('dans une main · elle suit le vent', wx + ww - 14 * s, wy2 + 22 * s, 12, COL.teal, 'right', '700');
+    else this.text((tel.sigma > 0 ? 'à tribord' : 'à bâbord') + (tel.flipT > 0 ? ' · changement de mains…' : ''), wx + ww - 14 * s, wy2 + 22 * s, 12, tel.flipT > 0 ? COL.warn : COL.dim, 'right', '600');
     // manette : les deux mains, posées comme sur la manette (la gauche à gauche : LT ou LB ; la droite à droite : RT ou
     // RB), chacune avec son rôle du moment ; la pastille se remplit selon la force de la main
     if (G.mains) {
       var mw = (ww - 38 * s) / 2, mgAr = !G.mains.droiteArriere, nG = G.mains.g || 'LB', nD = G.mains.d || 'RB';
-      pastille(nG + ' · main ' + (mgAr ? 'arrière : tire' : 'avant : ouvre'), wx + 14 * s, wy2 + 32 * s, mw, mgAr ? G.mains.par : G.mains.pav, !!G.mains.stick);
-      pastille(nD + ' · main ' + (mgAr ? 'avant : ouvre' : 'arrière : tire'), wx + 24 * s + mw, wy2 + 32 * s, mw, mgAr ? G.mains.pav : G.mains.par, !!G.mains.stick);
+      if (uneMain) {                                         // d'une main : tirer la main arrière reprend la wing
+        pastille(nG + (mgAr ? ' · tirer : la reprendre' : ' · main avant'), wx + 14 * s, wy2 + 32 * s, mw, mgAr ? G.mains.par : 0, !!G.mains.stick);
+        pastille(nD + (mgAr ? ' · main avant' : ' · tirer : la reprendre'), wx + 24 * s + mw, wy2 + 32 * s, mw, mgAr ? 0 : G.mains.par, !!G.mains.stick);
+      } else {
+        pastille(nG + ' · main ' + (mgAr ? 'arrière : tire' : 'avant : ouvre'), wx + 14 * s, wy2 + 32 * s, mw, mgAr ? G.mains.par : G.mains.pav, !!G.mains.stick);
+        pastille(nD + ' · main ' + (mgAr ? 'avant : ouvre' : 'arrière : tire'), wx + 24 * s + mw, wy2 + 32 * s, mw, mgAr ? G.mains.pav : G.mains.par, !!G.mains.stick);
+      }
     }
     // bordé : de combien la wing est fermée sur le vent (c'est la main arrière qui la ferme)
     var mainsW = !!G.mains;
     var sx = wx + 70 * s, sw = ww - 94 * s, sy = wy2 + 48 * s + dm;
-    this.text(mainsW ? 'fermée' : 'bordé', sx - 8 * s, sy + 5 * s, 12, COL.dim, 'right', '600');
+    this.text(uneMain ? 'ouverte' : (mainsW ? 'fermée' : 'bordé'), sx - 8 * s, sy + 5 * s, 12, COL.dim, 'right', '600');
     g.lineWidth = 10 * s; g.lineCap = 'butt';
     g.strokeStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + sw, sy); g.stroke();
     g.strokeStyle = 'rgba(79,214,138,0.35)'; g.beginPath(); g.moveTo(sx + sw * 0.55, sy); g.lineTo(sx + sw * 0.86, sy); g.stroke();
@@ -420,7 +451,7 @@
     var sh = clamp(tel.sheet || 0, 0, 1);
     g.strokeStyle = (tel.wingStall > 0.4) ? COL.bad : '#ffffff'; g.lineWidth = 5 * s;
     g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + sw * sh, sy); g.stroke();
-    var cmd = clamp(G.ctl.sheet || 0, 0, 1);
+    var cmd = uneMain ? 0 : clamp(G.ctl.sheet || 0, 0, 1);
     g.fillStyle = COL.warn; g.beginPath(); g.moveTo(sx + sw * cmd, sy + 8 * s); g.lineTo(sx + sw * cmd - 5 * s, sy + 16 * s); g.lineTo(sx + sw * cmd + 5 * s, sy + 16 * s); g.closePath(); g.fill();
     if (tel.wingStall > 0.4 && sh > 0.5 && !mainsW) this.text('sur-bordé', sx + sw, sy - 9 * s, 11, COL.bad, 'right', '800');
     // traction, rapportée à ce que tiennent les bras. Au-delà, la main arrière cède et la wing s'ouvre d'elle-même :
@@ -431,8 +462,18 @@
     g.lineWidth = 10 * s; g.strokeStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(sx, ty); g.lineTo(sx + sw, ty); g.stroke();
     g.strokeStyle = trop ? COL.bad : (frc > 0.8 ? COL.warn : COL.teal); g.beginPath(); g.moveTo(sx, ty); g.lineTo(sx + sw * Math.min(frc, 1), ty); g.stroke();
     this.text(Math.round((tel.wingForce || 0) / 9.81) + ' kg' + (mainsW && tel.overpower ? ' · tes bras donnent tout' : ''), sx + sw, ty - 9 * s, 11, trop ? COL.bad : COL.dim, 'right', '700');
+    // la vague : ce qu'elle donne au foil, en kilos de poussée (elle pousse sur sa face avant, freine sur son dos).
+    // Le zéro est au quart de la barre : 20 kg à droite, 7 à gauche.
+    if (G.houle) {
+      var vgy = wy2 + 112 * s + dm, pk = flying ? (tel.wavePush || 0) / 9.81 : 0, x0v = sx + sw * 0.25, xv = clamp(x0v + pk * sw * 0.75 / 20, sx, sx + sw);
+      this.text('vague', sx - 8 * s, vgy + 5 * s, 12, COL.dim, 'right', '600');
+      g.lineWidth = 10 * s; g.lineCap = 'butt'; g.strokeStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(sx, vgy); g.lineTo(sx + sw, vgy); g.stroke();
+      if (Math.abs(pk) > 0.3) { g.strokeStyle = pk > 0 ? COL.good : COL.warn; g.beginPath(); g.moveTo(x0v, vgy); g.lineTo(xv, vgy); g.stroke(); }
+      g.lineWidth = 2 * s; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.moveTo(x0v, vgy - 7 * s); g.lineTo(x0v, vgy + 7 * s); g.stroke();
+      this.text(pk > 0.5 ? '+' + Math.round(pk) + ' kg · elle te pousse' : (pk < -0.5 ? '−' + Math.round(-pk) + ' kg · elle te freine' : '0 kg'), sx + sw, vgy - 9 * s, 11, pk > 0.5 ? COL.good : COL.dim, 'right', '700');
+    }
     // position de la wing : élévation et avant/arrière
-    var ex = wx + 34 * s, ey = wy2 + 116 * s + dm;
+    var ex = wx + 34 * s, ey = wy2 + 116 * s + dm + dv;
     g.strokeStyle = COL.line; g.lineWidth = 2 * s; g.beginPath(); g.arc(ex, ey, 20 * s, Math.PI, 1.5 * Math.PI); g.stroke();
     var ea = tel.eps || 0.78; g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - 20 * s * Math.cos(ea), ey - 20 * s * Math.sin(ea), 4.5 * s, 0, 7); g.fill();
     this.text('hauteur ' + Math.round(ea / DEG) + '°', ex + 12 * s, ey + 2 * s, 11.5, COL.dim, 'left', '600');
@@ -484,6 +525,7 @@
     // ---------- coach (haut centre)
     if (this.coachText !== this.coachShown) { this.coachA -= dt * 5; if (this.coachA <= 0) { this.coachShown = this.coachText; this.coachA = 0; } }
     else if (this.coachShown) this.coachA = Math.min(1, this.coachA + dt * 4);
+    var coachBas = 0;                                    // bas de la bulle du conseil : les messages se placent dessous
     if (this.coachShown && this.coachA > 0.01 && !crashed && G.state === 'play') {      // pas de conseil derrière un menu ou un écran de l'histoire
       g.globalAlpha = this.coachA;
       g.font = '600 ' + Math.round(17 * s) + 'px system-ui, sans-serif';
@@ -503,14 +545,16 @@
       tw += 44 * s;
       // G.coachTop (pixels CSS) : le conseil se place sous le bandeau d'un défi de l'histoire
       var cxp = W / 2 - tw / 2, cyp = G.coachTop ? G.coachTop * W / (this.c.clientWidth || W) : m + 6 * s, cH = (16 + 24 * cL.length) * s;
-      this.rr(cxp, cyp, tw, cH, Math.min(20 * s, cH / 2)); g.fillStyle = 'rgba(8,20,32,0.72)'; g.fill();
+      coachBas = cyp + cH;
+      this.rr(cxp, cyp, tw, cH, Math.min(20 * s, cH / 2)); g.fillStyle = 'rgba(4,24,40,0.80)'; g.fill();
       g.strokeStyle = 'rgba(255,193,77,0.55)'; g.lineWidth = 1.5 * s; g.stroke();
       for (i = 0; i < cL.length; i++) this.text(cL[i], W / 2, cyp + (26 + 24 * i) * s, 17, '#ffe7b0', 'center', '600');
       g.globalAlpha = 1;
     }
 
     // ---------- messages
-    var ty0 = H * 0.30;
+    // (plus petits et plus haut qu'avant, pour dégager le rider ; jamais sur la bulle du conseil)
+    var ty0 = Math.max(H * 0.22, coachBas + 38 * s);
     for (i = this.toasts.length - 1; i >= 0; i--) {
       var t = this.toasts[i]; t.t += dt;
       if (t.t > t.dur) { this.toasts.splice(i, 1); continue; }
@@ -519,10 +563,10 @@
       var to = this.toasts[i], al = Math.min(1, to.t * 6) * Math.min(1, (to.dur - to.t) * 2.5);
       g.globalAlpha = al;
       var col = to.kind === 'good' ? COL.good : (to.kind === 'bad' ? COL.bad : (to.kind === 'warn' ? COL.warn : '#ffffff'));
-      g.font = '800 ' + Math.round(26 * s) + 'px system-ui, sans-serif';
-      var tw2 = g.measureText(to.text).width + 48 * s;
-      this.rr(W / 2 - tw2 / 2, ty0 + i * 52 * s - 30 * s, tw2, 44 * s, 22 * s); g.fillStyle = 'rgba(8,20,32,0.66)'; g.fill();
-      this.text(to.text, W / 2, ty0 + i * 52 * s, 26, col, 'center', '800');
+      g.font = '800 ' + Math.round(22 * s) + 'px system-ui, sans-serif';
+      var tw2 = g.measureText(to.text).width + 42 * s;
+      this.rr(W / 2 - tw2 / 2, ty0 + i * 45 * s - 26 * s, tw2, 38 * s, 13 * s); g.fillStyle = 'rgba(4,24,40,0.80)'; g.fill();
+      this.text(to.text, W / 2, ty0 + i * 45 * s, 22, col, 'center', '800');
       g.globalAlpha = 1;
     }
 
@@ -555,9 +599,10 @@
         [Ma.ar + ' · ' + Ma.av, 'main arrière : la wing tire, selon l\'appui · main avant : elle se vide'],
         ['LT + RT', 'les deux mains à fond : mi-puissance · aucune : tu la tiens à peine'],
         ['LB ou RB', 'fléchir les jambes · tout serrer, tout relâcher, en rythme : pomper'],
+        ['Clic stick gauche', 'la wing dans une main, pour surfer · encore : la reprendre'],
         ['Stick droit', 'la caméra, autour de toi · clic : la recentrer'],
         G.noReset ? ['X · Y · Back', 'changer de mains · changer de pieds · la carte'] : ['X · Y · B · Back', 'changer de mains · de pieds · repartir · la carte'],
-        ['Croix → ← · Start', 'changer de vue · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
+        ['Croix → · Start', 'changer de vue · ' + (G.story ? 'pause' : 'pause et réglages')]
       ] : (pad && G.pad !== 'classique') ? [
         ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
         [Fe.back + ' · ' + Fe.front, 'pied arrière : monter · pied avant : descendre · sans appui : à plat'],
@@ -565,16 +610,18 @@
         ['LB + RB', 'les deux mains : mi-puissance · aucune : tu la tiens à peine'],
         ['Stick gauche', G.rollPersist ? '← → tourner : carre du côté du vent pour tenir ton cap' : '← → tourner (carre à gauche / à droite)'],
         ['Pomper', 'LB + RB + LT + RT : tout serrer, tout relâcher, en rythme'],
+        ['Clic stick gauche', 'la wing dans une main, pour surfer · encore : la reprendre'],
         G.noReset ? ['X · Y · Back', 'changer de mains · changer de pieds · la carte'] : ['X · Y · B · Back', 'changer de mains · de pieds · repartir · la carte'],
-        ['Croix → ← · Start', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
+        ['Croix → · Start', 'caméra · ' + (G.story ? 'pause' : 'pause et réglages')]
       ] : pad ? [
         ['A', 'remonter sur la planche · se lever · se remettre à genoux'],
         ['Stick gauche', G.rollPersist ? 'ton poids : pied avant / arrière · carre du côté du vent' : 'ton poids : pied avant / arrière · carre gauche / droite'],
         ['Gâchette droite', 'border (puissance) · à-coups = pomper la wing'],
         ['Gâchette gauche', 'fléchir les jambes · relâcher = pousser (pomper)'],
         ['Stick droit', 'wing : vers le nez / la queue · plus basse / plus haute'],
+        ['Clic stick gauche', 'la wing dans une main, pour surfer · encore : la reprendre'],
         G.noReset ? ['X · Y · Back', 'changer de mains · changer de pieds · la carte'] : ['X · Y · B · Back', 'changer de mains · de pieds · repartir · la carte'],
-        ['RB · LB · Start', 'caméra · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
+        ['RB · Start', 'caméra · ' + (G.story ? 'pause' : 'pause et réglages')]
       ] : [
         ['Entrée', 'remonter sur la planche · se lever · se remettre à genoux'],
         ['W / S', G.persist ? 'pied avant / arrière (réglage mémorisé, Z = recentrer)' : 'pied avant / pied arrière'],
@@ -582,11 +629,23 @@
         ['E / Q · X', 'border / choquer la wing · tout lâcher'],
         ['Espace · Maj', 'pomper la wing · fléchir les jambes (relâcher = pousser)'],
         ['Flèches', '↑ ↓ wing vers le nez / la queue · ← → plus basse / plus haute'],
+        ['U', 'la wing dans une main, pour surfer · encore, ou E : la reprendre'],
         G.noReset ? ['F · G', 'changer de mains · changer de pieds'] : ['F · G · R', 'changer de mains · changer de pieds · repartir'],
-        ['C · T · H · Échap', 'caméra · la carte · masquer l\'aide · ' + (G.story ? 'pause' : 'pause et réglages')]
+        ['C · T · Échap', 'caméra · la carte · ' + (G.story ? 'pause' : 'pause et réglages')]
       ];
+      // Le bouton qui masque l'aide : un onglet posé sur le coin droit du panneau (il ne le grandit pas). Il porte la
+      // commande qui fait la même chose (la croix ←, LB en disposition classique, la touche H) et se clique.
+      // zoneAide donne sa place à la page, pour le clic.
+      var toucheAide = pad ? (G.pad === 'classique' ? 'LB' : 'Croix ←') : 'H', kpx = (this.c.clientWidth || W) / W;
       var lh = 18 * s, hw2 = Math.min(560 * s, W - 2 * (m + 340 * s)), hh2 = lines.length * lh + 20 * s, hx = W / 2 - hw2 / 2, hy = H - m - hh2;
       if (hw2 > 380 * s) {
+        var tb = '✕  masquer  ·  ' + toucheAide;
+        g.font = '700 ' + Math.round(11.5 * s) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        var bwA = g.measureText(tb).width + 22 * s, bhA = 22 * s, bxA = hx + hw2 - bwA, byA = hy - bhA - 4 * s;
+        this.rr(bxA, byA, bwA, bhA, 11 * s); g.fillStyle = COL.panel; g.fill();
+        g.strokeStyle = 'rgba(255,231,176,0.55)'; g.lineWidth = 1.2 * s; g.stroke();
+        this.text(tb, bxA + bwA / 2, byA + 15.2 * s, 11.5, '#ffe7b0', 'center', '700');
+        this.zoneAide = { x: (bxA - 4 * s) * kpx, y: (byA - 4 * s) * kpx, w: (bwA + 8 * s) * kpx, h: (bhA + 8 * s) * kpx };
         this.panel(hx, hy, hw2, hh2);
         for (i = 0; i < lines.length; i++) {
           this.text(lines[i][0], hx + 118 * s, hy + 22 * s + i * lh, 11.5, '#ffe7b0', 'right', '700');
@@ -594,7 +653,13 @@
         }
       }
     } else {
-      this.text((G.device === 'gamepad' ? 'Manette' : 'Clavier') + ' · ' + G.assistLabel + ' · ' + (G.device === 'gamepad' ? (G.pad === 'classique' ? 'LB' : 'Croix ←') : 'H') + ' : aide', W / 2, H - m - 4 * s, 12, COL.dim, 'center', '500');
+      // aide masquée : une pastille discrète la rappelle (même commande, ou un clic)
+      var ta = (G.device === 'gamepad' ? 'Manette' : 'Clavier') + ' · ' + G.assistLabel + ' · ' + (G.device === 'gamepad' ? (G.pad === 'classique' ? 'LB' : 'Croix ←') : 'H') + ' : commandes';
+      g.font = '600 ' + Math.round(12 * s) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      var twA = g.measureText(ta).width + 24 * s, txA = W / 2 - twA / 2, tyA = H - m - 20 * s, kpx2 = (this.c.clientWidth || W) / W;
+      this.rr(txA, tyA, twA, 22 * s, 11 * s); g.fillStyle = 'rgba(4,24,40,0.55)'; g.fill();
+      this.text(ta, W / 2, tyA + 15.5 * s, 12, COL.dim, 'center', '600');
+      this.zoneAide = { x: (txA - 4 * s) * kpx2, y: (tyA - 4 * s) * kpx2, w: (twA + 8 * s) * kpx2, h: 30 * s * kpx2 };
     }
     void geo;
   };

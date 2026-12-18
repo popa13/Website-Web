@@ -120,12 +120,16 @@
   var AUVENT = vec(VENT), SOUSVENT = vec(VENT + 180);
   // porte entre deux bouées, centrée en c, que l'on franchit au cap donné
   function porte(c, cap, demi, nom) { var n = vec(cap), g = gauche(n); return { a: plus(c, g, demi), b: plus(c, g, -demi), n: n, nom: nom, genre: 'porte' }; }
-  // bouée à contourner : on franchit la demi-droite qui part de la bouée vers l'extérieur du virage
+  // bouée d'un parcours. Elle compte dès que l'on entre dans son cercle (rayon), de n'importe quel côté. Elle compte aussi
+  // contournée plus au large, par l'extérieur du virage : on franchit alors la demi-droite qui part de la bouée vers
+  // l'extérieur (jusqu'à portee mètres). Jusqu'à la version 5.0, seule cette demi-droite comptait, sur 80 m, et rien ne le
+  // disait : arriver sur la bouée, ou la laisser du mauvais côté, ne la validait pas.
+  var RAYON_BOUEE = 25, PORTEE_BOUEE = 200;
   function virage(m, avant, apres, cote, nom) {
     var di = norme([m[0] - avant[0], m[1] - avant[1]]), d0 = norme([apres[0] - m[0], apres[1] - m[1]]), s = [di[0] + d0[0], di[1] + d0[1]], n, ext;
     if (Math.sqrt(s[0] * s[0] + s[1] * s[1]) > 0.35) { n = norme(s); ext = norme([di[0] - d0[0], di[1] - d0[1]]); }
     else { ext = di; n = cote === 'tribord' ? [-gauche(di)[0], -gauche(di)[1]] : gauche(di); }      // demi-tour autour de la bouée
-    return { a: m, b: plus(m, ext, 80), n: n, nom: nom, genre: 'virage', cote: cote, bouee: m };
+    return { a: m, b: plus(m, ext, 80), n: n, nom: nom, genre: 'virage', cote: cote, bouee: m, rayon: RAYON_BOUEE, portee: PORTEE_BOUEE };
   }
   function bouee(p, col, o) { var b = { t: 'bouee', x: p[0], z: p[1], col: col }, k; for (k in (o || {})) b[k] = o[k]; return b; }
   function bouees2(pt, col, o) { return [bouee(pt.a, col, o), bouee(pt.b, col, o)]; }
@@ -175,20 +179,29 @@
     function parcours(id, titre, vent, depart, ligne, tours, cote, seuils, regle, limite) {
       var pas = [ligne], m = [], k, n = tours.length;
       for (k = 0; k < n; k++) pas.push(virage(tours[k], k === 0 ? centre(ligne) : tours[k - 1], k === n - 1 ? centre(ligne) : tours[k + 1], cote, 'Bouée ' + (k + 1)));
-      var fin = { a: ligne.a, b: ligne.b, n: ligne.n, nom: 'Arrivée', genre: 'porte' }; pas.push(fin);
-      tours.forEach(function (t) { m.push(bouee(t, 'orange', { forme: 'pyramide', fanion: 'rouge', mat: 2.4, touche: 0 })); });
+      var fin = { a: ligne.a, b: ligne.b, n: ligne.n, nom: 'Arrivée', genre: 'porte', deuxSens: true }; pas.push(fin);      // l'arrivée se coupe dans les deux sens
+      tours.forEach(function (t, k) { m.push(bouee(t, 'orange', { forme: 'pyramide', fanion: 'rouge', mat: 2.4, touche: 0 })); m.push({ t: 'zone', x: t[0], z: t[1], r: RAYON_BOUEE, passage: k + 1 }); });
       m = m.concat(bouees2(ligne, 'bleu', { fanion: 'jaune', mat: 2.8 }));
+      m.push({ t: 'pointilles', x: ligne.a[0], z: ligne.a[1], x2: ligne.b[0], z2: ligne.b[1], w: 0.3, pas: 4, a: 0.75 });      // la ligne de départ et d'arrivée, sur l'eau
       DEFIS[id] = { id: id, qui: 'gaspard', genre: 'circuit', titre: titre, type: 'parcours', mesure: 'temps', sens: 'min', seuils: seuils, unite: 's', vent: vent, depart: depart, passages: pas, marques: m, limite: limite, cote: cote, regle: regle, tours: tours };
     }
     function centre(p) { return [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2]; }
     parcours('triangle', 'Le triangle de la baie', 18, { x: 185.4, z: -226.7, cap: 13, v: 6 }, porte([200, -290], VENT, 20, 'Départ'), [[51.5, -438.5], [-30, -45], [255, -215]], 'bâbord', [210, 245, 360],
-      'Un tour : la ligne, puis les bouées 1, 2 et 3 à laisser à bâbord, et la ligne encore. Un bord de près, deux bords de largue : tout y passe, le virement comme l’empannage.', 600);
+      'Un tour : la ligne, puis les bouées 1, 2 et 3 dans l’ordre, et la ligne encore. Une bouée compte dès que tu entres dans son cercle. Un bord de près, deux bords de largue : tout y passe, le virement comme l’empannage.', 600);
     // la ligne et la bouée 4 sont au sud-ouest du mouillage : on fait le tour sans passer entre les bateaux
     parcours('phare', 'Le tour du phare', 20, { x: 235.4, z: -166.7, cap: 13, v: 6 }, porte([250, -230], VENT, 20, 'Départ'), [[270, -380], [420, -530], [570, -380], [420, -170]], 'tribord', [190, 225, 330],
-      'Le tour de la pointe, dans le sens des aiguilles d’une montre : quatre bouées à laisser à tribord, le phare toujours sur ta droite. Ne coupe pas : il y a des hauts-fonds.', 720);
+      'Le tour de la pointe, dans le sens des aiguilles d’une montre : quatre bouées, le phare toujours sur ta droite. Une bouée compte dès que tu entres dans son cercle. Ne coupe pas par la pointe : il y a des hauts-fonds.', 720);
     parcours('banane', 'L’aller-retour', 17, { x: 105.4, z: 3.3, cap: 13, v: 6 }, porte([120, -60], VENT, 20, 'Départ'), [plus([120, -60], AUVENT, 180), plus([120, -60], SOUSVENT, 170)], 'bâbord', [225, 255, 420],
-      'Au vent, puis sous le vent : deux bouées à laisser à bâbord, et tu coupes la ligne en remontant. Le vent est plus léger aujourd’hui : choisis bien ta wing.', 660);
+      'Au vent, puis sous le vent : deux bouées, puis tu coupes la ligne en remontant. Une bouée compte dès que tu entres dans son cercle. Le vent est plus léger aujourd’hui : choisis bien ta wing.', 660);
   })();
+  // les marques d'un défi telles qu'il faut les dessiner quand le prochain passage est le numéro i : chaque cercle de
+  // bouée dit s'il est passé ('fait'), à passer maintenant ('prochain') ou plus tard ('apres')
+  function marques(def, i) {
+    return def.marques.map(function (m) {
+      if (m.t !== 'zone') return m;
+      return { t: 'zone', x: m.x, z: m.z, r: m.r, passage: m.passage, etat: m.passage < i ? 'fait' : (m.passage === i ? 'prochain' : 'apres') };
+    });
+  }
   var GENRES = { 'précision': 'défi de précision', 'vitesse': 'défi de vitesse', 'circuit': 'course en circuit' };
   var GAINS = [0, 30, 60, 100], NOM_MEDAILLE = ['aucune médaille', 'bronze', 'argent', 'or'];
   var BONUS = { assiste: 1, realiste: 1.25, expert: 1.5 };
@@ -211,18 +224,35 @@
   function Epreuve(def) {
     this.def = def; this.etat = 'attente'; this.i = 0; this.t = 0; this.t0 = null; this.chrono = 0; this.fautes = 0; this.detail = { touches: 0, manques: 0, poses: 0 };
     this.prev = null; this.valeur = null; this.raison = ''; this.evts = []; this.ecart = 0; this.ecartMax = 0; this.meilleur = 0; this.moy = 0; this.hist = []; this.cumul = 0;
-    this.arret = 0; this.touche = {}; this.trace = []; this.tTrace = -9; this.enVol = false; this.dCible = null;
+    this.arret = 0; this.touche = {}; this.trace = []; this.tTrace = -9; this.enVol = false; this.dCible = null; this.app = null; this.sansDepart = false;
   }
-  // croisement du segment [p, q] avec le passage : 1 = franchi dans le bon sens entre les marques, 2 = à côté (porte manquée), 0 = rien
+  // croisement du segment [p, q] avec le passage : 1 = franchi dans le bon sens entre les marques, 2 = à côté (porte manquée),
+  // 3 = entre les marques mais à l'envers, 0 = rien. Une bouée se franchit jusqu'à pas.portee mètres ; un passage marqué
+  // deuxSens se franchit dans les deux sens.
   function croise(pas, p, q, large) {
     var ax = pas.a[0], az = pas.a[1], ux = pas.b[0] - ax, uz = pas.b[1] - az, L = Math.sqrt(ux * ux + uz * uz); ux /= L; uz /= L;
     var nx = -uz, nz = ux, d0 = (p[0] - ax) * nx + (p[1] - az) * nz, d1 = (q[0] - ax) * nx + (q[1] - az) * nz;
     if ((d0 > 0) === (d1 > 0) || d0 === d1) return 0;
     var k = d0 / (d0 - d1), x = p[0] + (q[0] - p[0]) * k, z = p[1] + (q[1] - p[1]) * k, s = (x - ax) * ux + (z - az) * uz;
-    if (((q[0] - p[0]) * pas.n[0] + (q[1] - p[1]) * pas.n[1]) <= 0) return 0;          // dans le mauvais sens
-    if (s >= 0 && s <= L) return 1;
+    var dedans = s >= 0 && s <= (pas.portee || L);
+    if (((q[0] - p[0]) * pas.n[0] + (q[1] - p[1]) * pas.n[1]) <= 0) return dedans ? (pas.deuxSens ? 1 : 3) : 0;      // dans l'autre sens
+    if (dedans) return 1;
     return (large && s > -large && s < L + large) ? 2 : 0;
   }
+  // Une bouée dépassée sans être entré dans son cercle : on le dit, une fois par approche. Il faut être venu à moins de
+  // 60 m (en s'étant rapproché d'au moins 20 m), repartir de 15 m, et se trouver derrière la bouée (du côté où l'on va
+  // ensuite) : tant qu'on est devant elle, on peut encore la contourner au large, ou finir son louvoyage.
+  Epreuve.prototype.approche = function (pas, dd, p) {
+    var a = this.app, derriere = (p[0] - pas.bouee[0]) * pas.n[0] + (p[1] - pas.bouee[1]) * pas.n[1] > 0;
+    if (!a || a.i !== this.i) a = this.app = { i: this.i, vient: true, pres: dd, loin: dd };
+    if (a.vient) {
+      if (dd < a.pres) a.pres = dd;
+      else if (dd > a.pres + 15 && a.pres < 60 && a.loin - a.pres > 20 && derriere) {
+        this.evts.push({ type: 'loin', i: this.i, nom: pas.nom, d: Math.round(a.pres) }); a.vient = false; a.loin = dd;
+      } else if (dd > a.pres + 70) { a.vient = false; a.loin = dd; }                     // reparti sans l'avoir dépassée
+    } else if (dd > a.loin) a.loin = dd;
+    else if (dd < a.loin - 15) { a.vient = true; a.pres = dd; }
+  };
   Epreuve.prototype.fin = function (ok, valeur, raison) { this.etat = ok ? 'fini' : 'rate'; this.valeur = ok ? valeur : null; this.raison = raison || ''; this.evts.push({ type: ok ? 'fini' : 'rate', raison: raison || '' }); };
   Epreuve.prototype.faute = function (genre) { this.fautes++; this.detail[genre]++; this.evts.push({ type: 'faute', genre: genre }); };
   Epreuve.prototype.pas = function (r, dt) {
@@ -244,9 +274,20 @@
     }
     if (d.poseFaute && r.pose && this.etat === 'course') this.faute('poses');
     if (d.type === 'parcours' || d.type === 'alignement') {
-      var pas = d.passages[this.i], x;
+      var pas = d.passages[this.i], x, dd;
       if (pas) {
-        x = croise(pas, prev, p, pas.manque === 'faute' ? 45 : 0);
+        x = croise(pas, prev, p, pas.manque === 'faute' ? 45 : (pas.genre === 'porte' ? 60 : 0));
+        if (this.i === 0 && d.tours) {                                   // pas encore parti, et déjà dans le cercle de la première bouée
+          dd = dist(p, d.tours[0]);
+          if (dd <= RAYON_BOUEE) { if (!this.sansDepart) { this.sansDepart = true; this.evts.push({ type: 'sansdepart', i: 0, nom: 'Bouée 1' }); } }
+          else if (dd > RAYON_BOUEE + 30) this.sansDepart = false;
+        }
+        if (pas.genre === 'virage') {
+          dd = dist(p, pas.bouee);
+          if (dd <= pas.rayon) x = 1;                                    // dans le cercle de la bouée : elle compte
+          else if (x !== 1) { x = 0; this.approche(pas, dd, p); }        // ni dans le cercle, ni contournée : est-il passé trop loin ?
+        } else if (x === 3) { x = 0; this.evts.push({ type: 'envers', i: this.i, nom: pas.nom }); }
+        else if (x === 2 && (pas.manque !== 'faute' || this.etat !== 'course')) { x = 0; this.evts.push({ type: 'acote', i: this.i, nom: pas.nom }); }
         if (x === 2 && this.etat === 'course') this.faute('manques');
         if (x === 1 || (x === 2 && this.etat === 'course')) {
           if (this.i === 0) { this.etat = 'course'; this.t0 = this.t; this.chrono = 0; this.evts.push({ type: 'depart' }); }
@@ -412,7 +453,7 @@
            RAYONS: RAYONS, PIECES: PIECES, ORDRE: ORDRE, KIT_ECOLE: KIT_ECOLE, kitSpec: kitSpec, cleKit: cleKit, ligneKit: ligneKit, reprise: reprise,
            Mesure: Mesure, vitesseTenue: vitesseTenue, piloteCap: piloteCap,
            DEFIS: DEFIS, ORDRE_DEFIS: ORDRE_DEFIS, GENRES: GENRES, GAINS: GAINS, BONUS: BONUS, NOM_MEDAILLE: NOM_MEDAILLE, RAISONS: RAISONS, medaille: medaille, ecrire: ecrire, ecrireSeuil: ecrireSeuil,
-           Epreuve: Epreuve, croise: croise, porte: porte, virage: virage,
+           Epreuve: Epreuve, croise: croise, porte: porte, virage: virage, marques: marques, RAYON_BOUEE: RAYON_BOUEE, PORTEE_BOUEE: PORTEE_BOUEE,
            nouvellePartie: nouvellePartie, valider: valider, acheter: acheter, revendre: revendre, monter: monter, medailleDe: medailleDe, ouvert: ouvert,
            boueesPosees: boueesPosees, compte: compte, enregistrer: enregistrer,
            GENS: GENS, APRES: APRES, TRAVERSEE: TRAVERSEE, dialogue: dialogue };

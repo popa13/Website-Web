@@ -1,12 +1,20 @@
 # =====================================================================
-#  Applications and activities of the MAP1007 course page — read by build.py
+#  Lecture notes, applications and activities of the MAP1007 course page — read by build.py
 #
 #  Same file as mpu1054.yml (see the top of that file): in content/<lang>/map1007.md,
 #  the tokens
+#      <!-- PROJECTS:map1007/notes -->
 #      <!-- PROJECTS:map1007/applications -->   <!-- PROJECTS:map1007/activities -->
 #  each become a list like the ones of the MPU1054 page: one row per application
 #  (small picture, title, part of the course, languages). Clicking a row opens it:
 #  screenshot, description and button. A link to map1007.html#<id> opens that row.
+#
+#  Lecture notes (category "notes"): one row per chapter. The page of a chapter is
+#  notes/map1007/chapitre-N.html: the slides of the chapter in a single file, copied to
+#  public/notes/map1007/ by build.py (STANDALONE_DIRS). Its address takes the mode:
+#  ?mode=lecture (every slide shown in full, for reading) or ?mode=presentation (the
+#  content appears step by step, as in class); the toolbar of the slides switches between
+#  the two. The slides link back to fr/map1007.html#Notes.
 #
 #  Fields: id, title, kind (here: the sections of the course), languages, thumb
 #  (192×108, public/images/thumbs/), image (1280×720, public/images/map1007/), alt,
@@ -24,6 +32,25 @@ hint:
   fr: "Cliquez sur une ligne pour voir la description et le lien."
 
 sections:
+  notes:
+    id: {en: Notes, fr: Notes}                     # the slides link back to fr/map1007.html#Notes
+    title: {en: "Lecture notes", fr: "Notes de cours"}
+    head:
+      project: {en: "Chapter", fr: "Chapitre"}
+    intro:
+      en: >-
+        The lecture notes, as slides: one page per chapter of the textbook. “Read the notes” shows
+        every slide in full; “Presentation mode” brings the content in step by step, as in class.
+        The toolbar of the slides switches between the two modes and prints the slides or saves
+        them as a PDF. The notes are in French.
+      fr: >-
+        Les notes de cours, sous forme de diapositives : une page par chapitre du manuel.
+        « Lire les notes » affiche chaque diapositive au complet ; « Mode présentation » fait
+        apparaître le contenu étape par étape, comme en classe. La barre d’outils des diapositives
+        permet de passer d’un mode à l’autre et d’imprimer les diapositives ou de les enregistrer en PDF.
+    note:
+      en: "The other chapters will be added here during the term."
+      fr: "Les autres chapitres s’ajouteront ici au fil de la session."
   applications:
     id: {en: Applications, fr: Applications}       # the apps link back to map1007.html#Applications
     title: {en: "Applications", fr: "Applications"}
@@ -37,6 +64,9 @@ sections:
       fr: >-
         Des applications interactives pour explorer les notions du cours. Elles fonctionnent
         dans le navigateur, sur un téléphone comme sur un ordinateur, et peuvent être projetées en classe.
+    note:
+      en: "Other applications will be added here during the term."
+      fr: "D’autres applications s’ajouteront ici au fil de la session."
   activities:
     id: {en: Activities, fr: Activites}            # the activities link back to fr/map1007.html#Activites
     title: {en: "Activities", fr: "Activités"}
@@ -53,6 +83,33 @@ sections:
       fr: "Les activités s’ajouteront ici au fil de la session."
 
 projects:
+
+  # ---------------- lecture notes ----------------
+  notes:
+
+    - id: Chapitre3
+      title: {en: "Chapter 3 – Functions of several variables", fr: "Chapitre 3 – Les fonctions de plusieurs variables"}
+      kind: {en: "Sections 3.1 to 3.3", fr: "Sections 3.1 à 3.3"}
+      languages: [fr]
+      thumb: images/thumbs/map1007-notes-chapitre-3.jpg
+      image: images/map1007/notes-chapitre-3.jpg
+      alt:
+        en: "Four slides of the notes of Chapter 3: Example 9 of Section 3.1, with the graph of h(x, y) = 4x² + y² cut by a horizontal plane; the title page of Section 3.1; a table of values and paths to the origin (Section 3.2); the cooling tower and its straight lines (Section 3.3)"
+        fr: "Quatre diapositives des notes du chapitre 3 : l’exemple 9 de la section 3.1, avec le graphe de h(x, y) = 4x² + y² coupé par un plan horizontal ; la page titre de la section 3.1 ; un tableau de valeurs et des chemins vers l’origine (section 3.2) ; la tour de refroidissement et ses droites (section 3.3)"
+      text:
+        en: >-
+          Section 3.1: functions of several variables<br>
+          Section 3.2: limits and continuity<br>
+          Section 3.3: cylinders and quadric surfaces
+        fr: >-
+          Section 3.1 : fonctions de plusieurs variables<br>
+          Section 3.2 : limites et continuité<br>
+          Section 3.3 : cylindres et surfaces quadriques
+      links:
+        - url: notes/map1007/chapitre-3.html?mode=lecture
+          label: {en: "Read the notes", fr: "Lire les notes"}
+        - url: notes/map1007/chapitre-3.html?mode=presentation
+          label: {en: "Presentation mode", fr: "Mode présentation"}
 
   # ---------------- applications ----------------
   applications:
@@ -85,6 +142,118 @@ projects:
           notes de cours, du manuel et du cahier s’ouvrent d’un clic.
       links:
         - page: surfaces-traces.html
+          label: {en: "Open the application", fr: "Ouvrir l’application"}
+
+    - id: PlanTangent
+      title: {en: "Tangent plane and gradient", fr: "Plan tangent et gradient"}
+      kind: {en: "Sections 4.1 to 4.5 and 9.1", fr: "Sections 4.1 à 4.5 et 9.1"}
+      languages: [en, fr]
+      thumb: images/thumbs/plan-tangent.jpg
+      image: {en: images/map1007/plan-tangent-en.jpg, fr: images/map1007/plan-tangent.jpg}
+      alt:
+        en: "The graph of a function in 3D cut by a vertical plane: the trace through a point P, a point Q on the trace and the secants PQ tending to the tangent line as Q tends to P"
+        fr: "Le graphe d’une fonction en 3D coupé par un plan vertical : la trace qui passe par un point P, un point Q de la trace et les sécantes PQ qui tendent vers la tangente quand Q tend vers P"
+      text:
+        en: >-
+          The partial derivatives built step by step (fix \( y = b \), the trace, the secants
+          \( PQ \) tending to the tangent line as \( Q \to P \)), the tangent plane built from the
+          tangent lines \( T_1 \) and \( T_2 \) and the Taylor approximations (a zoom on \( P \)
+          flattens the surface onto its tangent plane), the directional derivative, built the same
+          way, with a 2D view of the level curves, \( \nabla f \) and \( \vec{u} \), and the gradient
+          field \( \nabla f(x, y) \) with the level curves in the \( xy \)-plane, under the graph of
+          \( f \): seen from above, the graph flattens into a colour map. The examples of the slides
+          and of the textbook open with one click.
+        fr: >-
+          Les dérivées partielles construites pas à pas (on fixe \( y = b \), la trace, les sécantes
+          \( PQ \) qui tendent vers la tangente quand \( Q \to P \)), le plan tangent construit à
+          partir des tangentes \( T_1 \) et \( T_2 \) et les approximations de Taylor (un zoom sur
+          \( P \) aplatit la surface sur son plan tangent), la dérivée directionnelle, construite de
+          la même façon, avec une vue 2D des courbes de niveau, de \( \nabla f \) et de \( \vec{u} \),
+          et le champ de gradients \( \nabla f(x, y) \) avec les courbes de niveau dans le plan
+          \( xy \), sous le graphe de \( f \) : vu de dessus, le graphe s’aplatit en carte de
+          couleurs. Les exemples des diapositives et du manuel s’ouvrent d’un clic.
+      links:
+        - page: plan-tangent.html
+          label: {en: "Open the application", fr: "Ouvrir l’application"}
+
+    # Les trois applications suivantes ne sont pas encore publiées : leurs lignes restent cachées tant que
+    # leur nom (coordonnees, courbes-surfaces, champs-vectoriels) est dans la liste A_VENIR de build.py.
+    - id: Coordonnees
+      title: {en: "Coordinates and changes of variables", fr: "Coordonnées et changements de variables"}
+      kind: {en: "Sections 6.4 and 7.2 to 7.5", fr: "Sections 6.4 et 7.2 à 7.5"}
+      languages: [fr]
+      thumb: images/thumbs/coordonnees.jpg
+      image: images/map1007/coordonnees.jpg
+      alt:
+        en: "The sphere rho = 2, the half-plane theta = pi/4 and the cone phi = pi/3 meeting at a point P, with the top view and the vertical half-plane on the right"
+        fr: "La sphère rho = 2, le demi-plan thêta = pi/4 et le cône phi = pi/3 qui se coupent en un point P, avec la vue de dessus et le demi-plan vertical à droite"
+      text:
+        en: >-
+          The cylindrical \( (r, \theta, z) \) and spherical \( (\rho, \theta, \phi) \) coordinates of a
+          point, computed exactly as in the slides; the coordinate surfaces (cylinder, half-plane, plane,
+          sphere, cone); regions described by their bounds, the box \( \tilde{E} \) deformed into
+          \( E \) and the triple integral with its Jacobian; the transformations of the plane, the image
+          of the grid and the area of a small cell, \( |\mathcal{J}|\,\Delta u\,\Delta v \).
+          The application is in French.
+        fr: >-
+          Les coordonnées cylindriques \( (r, \theta, z) \) et sphériques \( (\rho, \theta, \phi) \) d’un
+          point, calculées en valeurs exactes comme dans les diapositives ; les surfaces de coordonnées
+          (cylindre, demi-plan, plan, sphère, cône) ; les régions décrites par leurs bornes, la boîte
+          \( \tilde{E} \) qui se déforme en \( E \) et l’intégrale triple avec son jacobien ; les
+          transformations du plan, l’image de la grille et l’aire d’une petite cellule,
+          \( |\mathcal{J}|\,\Delta u\,\Delta v \).
+      links:
+        - page: coordonnees.html
+          label: {en: "Open the application", fr: "Ouvrir l’application"}
+
+    - id: CourbesSurfaces
+      title: {en: "Parametric curves and surfaces", fr: "Courbes et surfaces paramétrées"}
+      kind: {en: "Sections 8.2 to 8.4, 10.1 and 10.2", fr: "Sections 8.2 à 8.4, 10.1 et 10.2"}
+      languages: [fr]
+      thumb: images/thumbs/courbes-surfaces.jpg
+      image: images/map1007/courbes-surfaces.jpg
+      alt:
+        en: "The spiral tube with its grid curves u = constant (red circles) and v = constant (blue spirals), the vectors r_u, r_v and the normal at a point; on the right, the parameter domain"
+        fr: "Le tube en spirale avec ses courbes de grille u = cte (cercles rouges) et v = cte (spirales bleues), les vecteurs r_u, r_v et la normale en un point ; à droite, le domaine des paramètres"
+      text:
+        en: >-
+          A space curve \( \vec{r}(t) \) travelled by the Frenet frame \( \vec{T} \), \( \vec{N} \),
+          \( \vec{B} \), with the osculating circle, the curvature and the arc length; a parametric
+          surface \( \vec{r}(u, v) \) with its grid curves, the tangent vectors \( \vec{r}_u \),
+          \( \vec{r}_v \), the normal, the tangent plane and the area. The application is in French.
+        fr: >-
+          Une courbe de l’espace \( \vec{r}(t) \) parcourue par le trièdre de Frenet \( \vec{T} \),
+          \( \vec{N} \), \( \vec{B} \), avec le cercle osculateur, la courbure et la longueur d’arc ;
+          une surface paramétrée \( \vec{r}(u, v) \) avec ses courbes de grille, les vecteurs tangents
+          \( \vec{r}_u \) et \( \vec{r}_v \), la normale, le plan tangent et l’aire.
+      links:
+        - page: courbes-surfaces.html
+          label: {en: "Open the application", fr: "Ouvrir l’application"}
+
+    - id: ChampsVectoriels
+      title: {en: "Vector fields and Green’s theorem", fr: "Champs vectoriels et théorème de Green"}
+      kind: {en: "Sections 9.1 to 9.4", fr: "Sections 9.1 à 9.4"}
+      languages: [fr]
+      thumb: images/thumbs/champs-vectoriels.jpg
+      image: images/map1007/champs-vectoriels.jpg
+      alt:
+        en: "A cardioid in a vector field: the region D coloured by the curl and small cells turning counterclockwise"
+        fr: "Une cardioïde dans un champ de vecteurs : la région D colorée selon le rotationnel et de petites cellules qui tournent dans le sens antihoraire"
+      text:
+        en: >-
+          A vector field drawn with arrows and a flow of particles; the work
+          \( \int_C \vec{F} \cdot d\vec{r} \) along a curve; is the field conservative? two paths
+          from \( A \) to \( B \), the curl and a potential \( f \) with \( \nabla f = \vec{F} \); and
+          Green’s theorem, \( \oint_C P\,dx + Q\,dy = \iint_D (Q_x - P_y)\,dA \), with the circulation
+          of small cells. The application is in French.
+        fr: >-
+          Un champ de vecteurs dessiné par des flèches et un écoulement de particules ; le travail
+          \( \int_C \vec{F} \cdot d\vec{r} \) le long d’une courbe ; le champ est-il conservatif ? deux
+          chemins de \( A \) à \( B \), le rotationnel et un potentiel \( f \) tel que
+          \( \nabla f = \vec{F} \) ; et le théorème de Green,
+          \( \oint_C P\,dx + Q\,dy = \iint_D (Q_x - P_y)\,dA \), avec la circulation de petites cellules.
+      links:
+        - page: champs-vectoriels.html
           label: {en: "Open the application", fr: "Ouvrir l’application"}
 
   # ---------------- activities ----------------

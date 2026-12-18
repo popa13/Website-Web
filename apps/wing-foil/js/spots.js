@@ -40,8 +40,8 @@
       ]
     },
     large: {
-      label: 'Large', windDir: 250, wind: 22, gust: 1, sea: 3, swellOff: 18,
-      desc: 'Large : vent soutenu et houle formée entre les îles, la tourelle sur son rocher pour repère. Des vagues à surfer au portant.',
+      label: 'Large', windDir: 250, wind: 22, gust: 1, sea: 4, swellOff: 18,
+      desc: 'Large : vent soutenu et vagues formées entre les îles, la tourelle sur son rocher pour repère. Des vagues à surfer au portant, la wing dans une main.',
       pal: { skyH: [0.80, 0.86, 0.90], skyZ: [0.34, 0.52, 0.74], deep: [0.03, 0.17, 0.27], fog: [0.76, 0.83, 0.88], light: [0.76, 0.50, 0.41], cloud: 1 },
       coast: { seed: 2.9, arc: [330, 62], base: 18, amp: 0.55, col0: [0.26, 0.34, 0.36], col1: [0.38, 0.45, 0.46] },
       marks: [

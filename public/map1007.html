@@ -89,15 +89,75 @@
 </article>
 
 <article>
-<details class='dd-section' id='Applications' open>
-<summary class='dd-summary'><span class='dd-summary-title'>Applications</span> <span class='dd-count'>1</span></summary>
-<p class='dd-intro'>Interactive applications to explore the notions of the course. They run in the browser, on a phone as well as on a computer, and can be projected in class. They are in French and in English.</p>
+<details class='dd-section' id='Notes' open>
+<summary class='dd-summary'><span class='dd-summary-title'>Lecture notes</span> <span class='dd-count'>1</span></summary>
+<p class='dd-intro'>The lecture notes, as slides: one page per chapter of the textbook. “Read the notes” shows every slide in full; “Presentation mode” brings the content in step by step, as in class. The toolbar of the slides switches between the two modes and prints the slides or saves them as a PDF. The notes are in French.</p>
 <div class='dd-tools'><span class='dd-hint'>Click a row to see the description and the link.</span></div>
+<table class='dd-table dd-projects'>
+<thead><tr><th>Chapter</th><th class='dd-hide-sm'>Part of the course</th><th class='dd-hide-sm'>Languages</th></tr></thead><tbody>
+<tr id='Chapitre3' class='seminar-row dd-row' tabindex='0' role='button' aria-expanded='false' aria-controls='dd-prj-notes-0' onclick='ddToggle(this)'><td class='dd-c0'><div class='dd-proj'><img class='dd-thumb' src='images/thumbs/map1007-notes-chapitre-3.jpg' alt='' width='96' height='54' loading='lazy'><span class='dd-title'>Chapter 3 – Functions of several variables</span></div></td><td class='dd-c1 dd-hide-sm'>Sections 3.1 to 3.3</td><td class='dd-c2 dd-hide-sm'>FR</td></tr>
+<tr class='seminar-detail dd-detail' id='dd-prj-notes-0' hidden><td colspan='3'><div class='dd-body'><div class='misc-game'><a href='notes/map1007/chapitre-3.html?mode=lecture'><img src='images/map1007/notes-chapitre-3.jpg' alt='Four slides of the notes of Chapter 3: Example 9 of Section 3.1, with the graph of h(x, y) = 4x² + y² cut by a horizontal plane; the title page of Section 3.1; a table of values and paths to the origin (Section 3.2); the cooling tower and its straight lines (Section 3.3)' loading='lazy'></a><div><p>Section 3.1: functions of several variables<br> Section 3.2: limits and continuity<br> Section 3.3: cylinders and quadric surfaces</p><div class='misc-links'><a class='rd-bouton' href='notes/map1007/chapitre-3.html?mode=lecture'>Read the notes</a><a class='misc-link' href='notes/map1007/chapitre-3.html?mode=presentation'>Presentation mode</a></div></div></div></div></td></tr>
+</tbody></table>
+<p class='dd-after'>The other chapters will be added here during the term.</p>
+</details>
+<script>
+if (!window.ddToggle) {
+  window.ddToggle = function (row, force) {
+    var d = row.nextElementSibling;
+    if (!d || !d.classList.contains('dd-detail')) return;
+    var open = (force === undefined) ? d.hidden : force;
+    d.hidden = !open;
+    row.classList.toggle('seminar-row-open', open);
+    row.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  window.ddAll = function (btn) {
+    var sec = btn.closest('.dd-section');
+    var open = btn.getAttribute('aria-pressed') !== 'true';
+    sec.querySelectorAll('.dd-row').forEach(function (r) { ddToggle(r, open); });
+    btn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    btn.textContent = open ? btn.dataset.close : btn.dataset.open;
+  };
+  document.addEventListener('keydown', function (e) {
+    var r = e.target.closest && e.target.closest('.dd-row');
+    if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ddToggle(r); }
+  });
+  // Open or close every section of the page (a button with data-open / data-close labels).
+  window.ddSections = function (btn) {
+    var open = btn.getAttribute('aria-pressed') !== 'true';
+    document.querySelectorAll('details.dd-section').forEach(function (d) { d.open = open; });
+    btn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    btn.textContent = open ? btn.dataset.close : btn.dataset.open;
+  };
+  // A link to a row opens it, and its section if the section is closed; a link to a section opens it.
+  var ddOpenHash = function () {
+    var h = decodeURIComponent(location.hash.slice(1));
+    var el = h && document.getElementById(h);
+    if (!el) return;
+    var sec = el.closest('details.dd-section');
+    var ferme = sec && !sec.open;
+    if (sec) sec.open = true;
+    if (el.classList.contains('dd-row')) { ddToggle(el, true); }
+    if (ferme) el.scrollIntoView({ block: 'start' });
+  };
+  window.addEventListener('hashchange', ddOpenHash);
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', ddOpenHash); } else { ddOpenHash(); }
+}
+</script>
+</article>
+
+<article>
+<details class='dd-section' id='Applications' open>
+<summary class='dd-summary'><span class='dd-summary-title'>Applications</span> <span class='dd-count'>2</span></summary>
+<p class='dd-intro'>Interactive applications to explore the notions of the course. They run in the browser, on a phone as well as on a computer, and can be projected in class. They are in French and in English.</p>
+<div class='dd-tools'><span class='dd-hint'>Click a row to see the description and the link.</span><button type='button' class='dd-expand' aria-pressed='false' data-open='Expand all' data-close='Collapse all' onclick='ddAll(this)'>Expand all</button></div>
 <table class='dd-table dd-projects'>
 <thead><tr><th>Application</th><th class='dd-hide-sm'>Part of the course</th><th class='dd-hide-sm'>Languages</th></tr></thead><tbody>
 <tr id='SurfacesTraces' class='seminar-row dd-row' tabindex='0' role='button' aria-expanded='false' aria-controls='dd-prj-applications-0' onclick='ddToggle(this)'><td class='dd-c0'><div class='dd-proj'><img class='dd-thumb' src='images/thumbs/surfaces-traces.jpg' alt='' width='96' height='54' loading='lazy'><span class='dd-title'>Surfaces and traces</span></div></td><td class='dd-c1 dd-hide-sm'>Sections 3.1 to 3.3</td><td class='dd-c2 dd-hide-sm'>EN, FR</td></tr>
 <tr class='seminar-detail dd-detail' id='dd-prj-applications-0' hidden><td colspan='3'><div class='dd-body'><div class='misc-game'><a href='surfaces-traces.html'><img src='images/map1007/surfaces-traces-en.jpg' alt='A hyperboloid of one sheet cut by the planes x = a, y = b and z = c, with its three traces drawn on the right in their own planes: two hyperbolas and an ellipse' loading='lazy'></a><div><p>The surface of an equation in \( x \), \( y \) and \( z \), in 3D: the graph of a function \( z = f(x, y) \), a cylinder or a quadric surface of Table 3.5. Move the planes \( x = a \), \( y = b \) and \( z = c \) and follow each trace in its own plane, with its type (ellipse, hyperbola, parabola, pair of lines…). Draw the level curves \( f(x, y) = k \) of a function in the \( xy \)-plane, one or several at a time, and compare the limits of \( f \) along several paths to a point (Section 3.2). The examples of the lecture notes, of the textbook and of the workbook open with one click.</p><div class='misc-links'><a class='rd-bouton' href='surfaces-traces.html'>Open the application</a></div></div></div></div></td></tr>
+<tr id='PlanTangent' class='seminar-row dd-row dd-odd' tabindex='0' role='button' aria-expanded='false' aria-controls='dd-prj-applications-1' onclick='ddToggle(this)'><td class='dd-c0'><div class='dd-proj'><img class='dd-thumb' src='images/thumbs/plan-tangent.jpg' alt='' width='96' height='54' loading='lazy'><span class='dd-title'>Tangent plane and gradient</span></div></td><td class='dd-c1 dd-hide-sm'>Sections 4.1 to 4.5 and 9.1</td><td class='dd-c2 dd-hide-sm'>EN, FR</td></tr>
+<tr class='seminar-detail dd-detail' id='dd-prj-applications-1' hidden><td colspan='3'><div class='dd-body'><div class='misc-game'><a href='plan-tangent.html'><img src='images/map1007/plan-tangent-en.jpg' alt='The graph of a function in 3D cut by a vertical plane: the trace through a point P, a point Q on the trace and the secants PQ tending to the tangent line as Q tends to P' loading='lazy'></a><div><p>The partial derivatives built step by step (fix \( y = b \), the trace, the secants \( PQ \) tending to the tangent line as \( Q \to P \)), the tangent plane built from the tangent lines \( T_1 \) and \( T_2 \) and the Taylor approximations (a zoom on \( P \) flattens the surface onto its tangent plane), the directional derivative, built the same way, with a 2D view of the level curves, \( \nabla f \) and \( \vec{u} \), and the gradient field \( \nabla f(x, y) \) with the level curves in the \( xy \)-plane, under the graph of \( f \): seen from above, the graph flattens into a colour map. The examples of the slides and of the textbook open with one click.</p><div class='misc-links'><a class='rd-bouton' href='plan-tangent.html'>Open the application</a></div></div></div></div></td></tr>
 </tbody></table>
+<p class='dd-after'>Other applications will be added here during the term.</p>
 </details>
 <script>
 if (!window.ddToggle) {
@@ -153,7 +213,7 @@ if (!window.ddToggle) {
 </article>
 
 <script>
-    // The back links target #Applications or #Activities. MathJax typesets the formulas after
+    // The back links target #Notes, #Applications or #Activities. MathJax typesets the formulas after
     // the jump to the anchor, which shortens the text above it: bring the target section back
     // below the navbar (scroll-margin-top in style-v2.css).
     window.addEventListener('load', function () {
@@ -176,7 +236,7 @@ if (!window.ddToggle) {
           <a href="mailto:pierre-olivier.parise@uqtr.ca">pierre-olivier.parise@uqtr.ca</a><br>
           <a href="https://github.com/popa13" target="_blank" rel="noopener">GitHub</a>
         </p>
-        <p class="site-updated">Updated December 9, 2026</p>
+        <p class="site-updated">Updated December 18, 2026</p>
       </div>
     </footer>
 

@@ -72,7 +72,7 @@
   var GAME_KEYS = {
     KeyW: 1, KeyS: 1, KeyA: 1, KeyD: 1, KeyQ: 1, KeyE: 1, KeyF: 1, KeyG: 1, KeyR: 1, KeyC: 1, KeyH: 1, KeyP: 1, KeyM: 1,
     KeyX: 1, KeyZ: 1, Space: 1, ShiftLeft: 1, ShiftRight: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1,
-    Escape: 1, Enter: 1, KeyV: 1, Backspace: 1, KeyI: 1, KeyT: 1
+    Escape: 1, Enter: 1, KeyV: 1, Backspace: 1, KeyI: 1, KeyT: 1, KeyU: 1
   };
 
   // ------------------------------------------------------------------
@@ -98,8 +98,9 @@
   //  « brut »       lecture brute (ancien Firefox, manette que Chrome ne reconnaît pas) :
   //                 axes [LX, LY, LT, RX, RY, RT, croixX, croixY], boutons [A, B, X, Y, LB, RB, Back, Start, …].
   // Une source de gâchette est { a: axe, b: bouton } : l'axe s'il a déjà parlé, sinon le bouton.
-  var BTN_STD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, rs: 11, up: 12, down: 13, left: 14, right: 15 };
-  var BTN_BRUT = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 6, start: 7, rs: 10 };
+  // (ls, rs : le clic du stick gauche et celui du stick droit)
+  var BTN_STD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, ls: 10, rs: 11, up: 12, down: 13, left: 14, right: 15 };
+  var BTN_BRUT = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 6, start: 7, ls: 9, rs: 10 };
   var PROFILS = {
     'standard': 'standard (gâchettes : boutons 6 et 7)',
     'evdev-xpad': 'Firefox (gâchettes sur les axes 4 et 5)',
@@ -196,6 +197,8 @@
     this.vus = { g: false, d: false };  // manette : le stick gauche, le stick droit ont-ils déjà bougé ? (pour l'essai du menu et le diagnostic)
     this.mains = { g: 0, d: 0 };        // force de la main gauche et de la main droite (LB et RB, ou LT et RT), lissée, de 0 à 1
     this.jambes = 0;                    // disposition « stick » : flexion des jambes demandée par LB ou RB, de 0 à 1
+    this.flag = false;                  // la wing tenue d'une main, en drapeau (voir uneMain)
+    this.flagArme = false;              // ... et la main arrière a-t-elle été relâchée depuis ? (la tirer de nouveau reprend la wing)
     this.rsFiable = false;              // le stick droit (la caméra) a-t-il été vu au repos près du centre ? (voir readPad)
     this.rsFige = false;                // ... ou reste-t-il figé loin du centre (un axe mal attribué) ?
     this.gpBoutons = {};                // par manette branchée : nombre de boutons enfoncés à la lecture précédente
@@ -327,7 +330,7 @@
     this.gpProfil = appris ? 'appris' : p.nom;
     if (this.reg) {                                        // réglage à la main en cours : la manette ne commande rien d'autre
       this.reglagePas(gp, dt || 0.016);
-      n.pad = gp; n.btn = { a: false, b: false, x: false, y: false, lb: false, rb: false, back: false, start: false, rs: false, up: false, down: false, left: false, right: false };
+      n.pad = gp; n.btn = { a: false, b: false, x: false, y: false, lb: false, rb: false, back: false, start: false, ls: false, rs: false, up: false, down: false, left: false, right: false };
       return n;
     }
     n.lx = ax[p.lx] || 0; n.ly = ax[p.ly] || 0;
@@ -361,7 +364,7 @@
     n.lt = doser(st, 'lt', lt, dt || 0.016); n.rt = doser(st, 'rt', rt, dt || 0.016);
     n.ltBrut = lt; n.rtBrut = rt;                          // l'appui tel qu'il est lu, sans la rampe des gâchettes tout ou rien
     var B = p.btn;
-    n.btn = { a: bp(B.a), b: bp(B.b), x: bp(B.x), y: bp(B.y), lb: bp(B.lb), rb: bp(B.rb), back: bp(B.back), start: bp(B.start), rs: bp(B.rs),
+    n.btn = { a: bp(B.a), b: bp(B.b), x: bp(B.x), y: bp(B.y), lb: bp(B.lb), rb: bp(B.rb), back: bp(B.back), start: bp(B.start), ls: bp(B.ls), rs: bp(B.rs),
               up: false, down: false, left: false, right: false };
     // (une croix lue sur deux axes ne compte pas si le joueur a montré que ces axes sont son stick droit ou ses gâchettes)
     var croix = p.croix, q;
@@ -504,6 +507,7 @@
     if (e.KeyM) pr.mute = true;
     if (e.KeyI) pr.diag = true;
     if (e.KeyT) pr.carte = true;                           // la carte : tout le plan d'eau, de près, masquée
+    if (e.KeyU) pr.flag = true;                            // la wing à une main, en drapeau ; encore : la reprendre
     if (e.Enter || e.Space) pr.accept = true;
     if (e.Enter) pr.action = true;
     if (e.ArrowUp) pr.menuUp = true; if (e.ArrowDown) pr.menuDown = true;
@@ -602,6 +606,7 @@
       if (pr.gp_start) pr.pause = true;
       if (pr.gp_back) pr.carte = true;                     // (jusqu'à la version 4.7, Back changeait de vue, comme la croix →)
       if (pr.gp_rs && !classique) pr.camReset = true;
+      if (pr.gp_ls) pr.flag = true;                        // clic du stick gauche : la wing à une main
       if (pr.gp_lb) pr.tabPrev = true;
       if (pr.gp_rb) pr.tabNext = true;
       // caméra et aide : RB et LB en disposition classique ; ailleurs LB et RB sont les mains, et c'est la croix (→ et ←)
@@ -641,6 +646,27 @@
   // Remet à zéro les réglages mémorisés du clavier (après une chute, un départ) : assiette, carre et bordé
   FoilInput.prototype.resetStates = function () {
     this.kb.leanTrim = 0; this.kb.lean = 0; this.kb.sheetBase = 0; this.kb.roll = 0; this.kb.rollTrim = 0; this.kb.pump = 0;
+    this.flag = false; this.flagArme = false;
+  };
+
+  // La wing à une main, « en drapeau » : pour surfer une vague, le rider lâche la poignée arrière et tient la wing par
+  // la poignée du bord d'attaque ; elle suit le vent et ne tire plus.
+  //   appui    : la touche U ou le clic du stick gauche vient d'être pressé (un appui la lâche, le suivant la reprend) ;
+  //   tire     : ce que tire la main arrière, de 0 à 1 (sa gâchette ou son bouton ; au clavier, la touche E) ;
+  //   possible : le rider est debout sur sa planche (à genoux ou à l'eau, on tient la wing à deux mains).
+  // On la reprend aussi en tirant la main arrière, comme on le ferait pour repartir : il faut l'avoir relâchée depuis
+  // qu'on a lâché la wing, sans quoi la gâchette encore tenue au moment du clic la reprendrait aussitôt.
+  // Renvoie vrai tant que la wing est tenue d'une main.
+  FoilInput.prototype.uneMain = function (appui, tire, possible) {
+    if (!possible) { this.flag = false; this.flagArme = false; return false; }
+    if (appui) {
+      this.flag = !this.flag; this.flagArme = false;
+      if (this.flag) this.kb.sheetBase = 0;                // au clavier, le bordé mémorisé repart de zéro : on la reprendra ouverte
+    } else if (this.flag) {
+      if (tire < 0.2) this.flagArme = true;
+      else if (this.flagArme && tire > 0.55) { this.flag = false; this.flagArme = false; }
+    }
+    return this.flag;
   };
 
   FoilInput.prototype.rumble = function (strong, weak, ms) {

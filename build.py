@@ -709,6 +709,10 @@ def render_projects(group: str, lang: str) -> str:
     if data.get("hint"):
         L["hint"] = _get_lang_field(data.get("hint"), lang)
     items = (data.get("projects") or {}).get(group, []) or []
+    # a row whose link opens a page that is not published yet (A_VENIR) is left out
+    items = [pr for pr in items
+             if not any(ln.get("page") and Path(_get_lang_field(ln.get("page"), lang)).stem in A_VENIR
+                        for ln in (pr.get("links") or []))]
     hide_sm = {1, 2}
 
     rows: list[str] = []
@@ -927,14 +931,49 @@ STANDALONE_DIRS = [
     ("apps/atelier-preuves", "apps/atelier-preuves"),   # atelier des preuves (cours MPU1054, sections 4.2 et 4.3)
     ("apps/jeux-mpu1054", "apps/jeux-mpu1054"),   # cartes mémoire et Agents ε (cours MPU1054)
     ("apps/surfaces-traces", "apps/surfaces-traces"),   # surfaces et traces (cours MAP1007, sections 3.1 à 3.3)
+    ("apps/map1007-commun", "apps/map1007-commun"),   # code commun des applications MAP1007 (KaTeX, rendu 3D, expressions)
+    ("apps/coordonnees", "apps/coordonnees"),   # coordonnées et changements de variables (cours MAP1007, sections 6.4 et 7.2 à 7.5)
+    ("apps/champs-vectoriels", "apps/champs-vectoriels"),   # champs vectoriels et théorème de Green (cours MAP1007, sections 9.1 à 9.4)
+    ("apps/plan-tangent", "apps/plan-tangent"),   # plan tangent, gradient et Lagrange (cours MAP1007, sections 4.1 à 4.5, 5.1 et 5.3)
+    ("apps/courbes-surfaces", "apps/courbes-surfaces"),   # courbes et surfaces paramétrées (cours MAP1007, sections 8.2 à 8.4, 10.1 et 10.2)
+    ("notes/map1007", "notes/map1007"),   # notes de cours MAP1007 en diapositives, une page par chapitre (section « Notes de cours » de map1007.md)
     ("apps/wing-foil", "apps/wing-foil"),   # Wing Foil Simulation (page wing-foil.md, Divers) ; mise à jour : sh update-wing-foil.sh
 ]
+
+# Applications pas encore publiées (on y reviendra plus tard dans la session). Pour chaque nom :
+# build.py ne copie pas apps/<nom>/, ne produit pas les pages content/<lang>/<nom>.md, cache les lignes
+# des tableaux de projets qui y mènent (page du cours) et retire de public/ ce qu'une construction
+# précédente y avait laissé. Pour publier une application : retirer son nom ici, puis python3 build.py.
+A_VENIR = {
+    "coordonnees",          # MAP1007 : coordonnées et changements de variables (6.4, 7.2 à 7.5)
+    "champs-vectoriels",    # MAP1007 : champs vectoriels et théorème de Green (9.1 à 9.4)
+    "courbes-surfaces",     # MAP1007 : courbes et surfaces paramétrées (8.2 à 8.4, 10.1, 10.2)
+}
+
+
+def remove_unpublished() -> None:
+    """A_VENIR: remove from public/ the pages and the app folder left by an earlier build."""
+    for name in sorted(A_VENIR):
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):   # a plain name, never a path
+            continue
+        pages = [(OUT_DIR if lang == "en" else OUT_DIR / lang) / out_name(name, lang) for lang in LANGS]
+        for page in pages:
+            if page.is_file():
+                page.unlink()
+                print(f"Removed public/{page.relative_to(OUT_DIR)} (A_VENIR)")
+        app_dir = OUT_DIR / "apps" / name
+        if app_dir.is_dir():
+            shutil.rmtree(app_dir)
+            print(f"Removed public/apps/{name}/ (A_VENIR)")
 
 
 def copy_standalone_dirs() -> None:
     """Copy standalone app folders (HTML/CSS/JS) into public/."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for src_name, dst_name in STANDALONE_DIRS:
+        if dst_name in {f"apps/{name}" for name in A_VENIR}:
+            print(f"Skipped {src_name}/ (A_VENIR: not published yet)")
+            continue
         src = ROOT / src_name
         dst = OUT_DIR / dst_name
         if src.is_dir():
@@ -1003,6 +1042,7 @@ def build() -> None:
 
     copy_static_js()
     copy_standalone_pages()
+    remove_unpublished()
     copy_standalone_dirs()
     inject_verdelune_sound()
 
@@ -1014,6 +1054,8 @@ def build() -> None:
         # Build every .md file in that language folder
         for md_file in sorted(lang_dir.glob("*.md")):
             stem = md_file.stem
+            if stem in A_VENIR:   # not published yet (see A_VENIR)
+                continue
             render_page(lang=lang, stem=stem)
 
     write_root_redirect()

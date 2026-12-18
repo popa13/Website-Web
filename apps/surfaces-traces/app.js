@@ -5,27 +5,36 @@
    surfaces-maillage.js (maillages, traces), rendu3d.js (WebGL), catalogue.js
    (les exemples des notes, du manuel et du cahier). KaTeX écrit les formules.
 
-   Deux onglets :
-     traces  : les plans x = a, y = b, z = c, les traces dans la vue 3D et dans
-               leur plan (une vue chacune), avec leur type ;
-     niveau  : les courbes de niveau f(x, y) = k, tracées seulement dans le
-               plan xy (la carte, et le plan z = 0 de la vue 3D) ;
-     limites : les valeurs de f le long de chemins vers (a, b) (section 3.2).
+   Quatre onglets :
+     traces   : les plans x = a, y = b, z = c, les traces dans la vue 3D et dans
+                leur plan (une vue chacune), avec leur type ;
+     niveau   : les courbes de niveau f(x, y) = k, tracées seulement dans le
+                plan xy (la carte, et le plan z = 0 de la vue 3D) ;
+     limites  : les valeurs de f le long de chemins vers (a, b) (section 3.2) ;
+     cylindre : une variable est absente de l'équation ; la courbe de base glisse
+                le long de l'axe de cette variable et laisse la surface derrière
+                elle ou, case « Génératrices » cochée, une droite parallèle à cet
+                axe glisse le long de la courbe (section 3.3).
    Les vues : une en grand, les autres en colonne à droite (par défaut), en
    bandeau, en grille, côte à côte ou seule (appliquerDisposition) ; chaque
    onglet garde sa disposition (les courbes de niveau : la carte seule).
    Le panneau : l'équation, sa formule, et les exemples par section.
 
-   Paramètres d'adresse : ?lang=fr|en  ?t=traces|limites (t=niveau : les traces)
+   Paramètres d'adresse : ?lang=fr|en  ?t=traces|niveau|limites|cylindre
                           ?s=<exemple du catalogue>  ou  ?f=<équation>
                           ?a=…&b=…&c=… (plans) &p=xyz (plans affichés)
                           ?pa=…&pb=… (point) &ch=axeX,axeY,droite,… &m=… &q=… (chemins)
                           ?kx=…;…;… (plusieurs courbes, de même ky, kz)
                           ?t=niveau&k=… &kn=…;…;… (plusieurs courbes de niveau)
                           &kv=0 (la courbe f = k cachée)
+                          ?t=cylindre&cp=… (la position de la courbe) &cb=…;…
+                          (la partie construite, d'une position à l'autre)
+                          &gen=1 (une génératrice glisse le long de la courbe :
+                          cp et cb sont alors des fractions de la longueur de
+                          la courbe, de 0 à 1)
                           ?maille=0 ?transl=1 ?vue=θ,φ
                           ?dispo=colonne|bandeau|grille|cote|seule
-                          &grand=3d|x|y|z|niveaux|chemins &seconde=…
+                          &grand=3d|x|y|z|niveaux|chemins|courbe &seconde=…
                           (la disposition de l'onglet ouvert)
                           ?embed=1 (dans une page de mathopo.ca)  ?test=1 (tests)
    ============================================================================= */
@@ -47,7 +56,7 @@
   // ===========================================================================
   //  Constantes
   // ===========================================================================
-  const MODES = ['traces', 'niveau', 'limites'];
+  const MODES = ['traces', 'niveau', 'limites', 'cylindre'];
   const VARS = ['x', 'y', 'z'];
   const AUTRES = [[1, 2], [0, 2], [0, 1]];
   const COUL_PLAN = ['#C0392B', '#2563A8', '#C48F16', '#7B4BAE'];   // x = a, y = b, z = c ; f(x, y) = k
@@ -55,6 +64,12 @@
   const AXE_FAMILLE = [0, 1, 2, 2];
   const NOM_FAMILLE = ['kx', 'ky', 'kz', 'kn'];
   const COUL_CHEMIN = { axeX: '#0E8954', axeY: '#B03AA0', droite: '#E38B1F', parabole: '#2563A8', paraboleX: '#C0392B' };
+  // les chemins, dans le plan xy : leurs parties cachées par la surface (et celles de leurs flèches)
+  const STYLE_CACHE_CHEMIN = { cachee: 'tirets', tirets: 0.04, alphaCachee: 0.8, largeurCachee: 0.85, fleches: 0.8 };
+  const COUL_PLAN_XY = '#55655D';     // le plan xy de l'onglet des limites (voile et cadre)
+  // cylindres : la courbe de base restée dans son plan, la génératrice qui glisse le long de la courbe
+  const COUL_COURBE_BASE = '#33403A';
+  const COUL_GENERATRICES = COUL_PLAN[3];
   const CHEMINS = ['axeX', 'axeY', 'droite', 'parabole', 'paraboleX'];
   const EXEMPLE_DEFAUT = 'paraboloide';
   const VUE_DEFAUT = { theta: 0.62, phi: 0.42 };
@@ -81,15 +96,21 @@
       nomTraces: '<span class="long">The traces</span><span class="court">Traces</span>',
       nomNiveau: '<span class="long">Level curves</span><span class="court">Levels</span>',
       nomLimites: '<span class="long">Limits and paths</span><span class="court">Limits</span>',
+      nomCylindre: '<span class="long">Cylinders</span><span class="court">Cylinders</span>',
+      sousCylindre: '<span class="long">a sliding curve</span><span class="court">slide</span>',
       'title:ongletTraces': 'The traces in the planes x = a, y = b and z = c (key 1)',
       'title:ongletNiveau': 'The level curves f(x, y) = k, in the xy-plane (key 2)',
       'title:ongletLimites': 'The limits along paths to a point (a, b) (key 3)',
+      'title:ongletCylindre': 'A cylinder: a plane curve slides along the axis perpendicular to its plane (key 4)',
       'aria:vue3d': 'The surface in three dimensions', 'aria:vuesRapides': 'Viewpoints',
       'title:vue3dTitre': 'Perspective view (key V)', 'title:vueXYTitre': 'Top view: the xy-plane',
       'title:vueYZTitre': 'Front view: the yz-plane', 'title:vueXZTitre': 'Side view: the xz-plane',
       'aria:svgX': 'The trace in the plane x = a', 'aria:svgY': 'The trace in the plane y = b', 'aria:svgZ': 'The trace in the plane z = c',
       'aria:svgNiveaux': 'The level curves, in the xy-plane',
       'aria:svgCarte': 'The values of f along the paths', 'aria:choixChemins': 'The paths',
+      'aria:svgCylindre': 'The base curve of the cylinder, in its plane',
+      generatrices: 'Rulings',
+      'title:generatricesTitre': 'Slide a line parallel to the axis (a ruling) along the curve, instead of sliding the curve; the construction starts over (key D)',
       'title:pointLimite': 'The point (a, b) (you can also click on the surface)',
       'title:basculeX': 'Show the plane x = a (key X)', 'title:basculeY': 'Show the plane y = b (key Y)', 'title:basculeZ': 'Show the plane z = c (key Z)',
       'title:balayer': 'Sweep: the plane moves through the surface (Space)',
@@ -127,12 +148,13 @@
       btnFermer: 'Close',
       aide: `
     <h2>Surfaces and traces</h2>
-    <p>The <b>graph</b> of a function of two variables is a surface in space. To sketch it, we cut the surface with planes parallel to the coordinate planes: the curves obtained are its <b>traces</b> (or cross-sections). The application draws the surface of an equation in <span class="m">\\(x\\)</span>, <span class="m">\\(y\\)</span> and <span class="m">\\(z\\)</span>, its traces and, for a function <span class="m">\\(f(x, y)\\)</span>, its level curves and its values along paths to a point.</p>
+    <p>The <b>graph</b> of a function of two variables is a surface in space. To sketch it, we cut the surface with planes parallel to the coordinate planes: the curves obtained are its <b>traces</b> (or cross-sections). The application draws the surface of an equation in <span class="m">\\(x\\)</span>, <span class="m">\\(y\\)</span> and <span class="m">\\(z\\)</span>, its traces and, for a function <span class="m">\\(f(x, y)\\)</span>, its level curves and its values along paths to a point; it also builds a cylinder by sliding its base curve.</p>
     <ul>
       <li><b>The traces:</b> the planes <span class="m">\\(x = a\\)</span> (parallel to the <span class="m">\\(yz\\)</span>-plane), <span class="m">\\(y = b\\)</span> (parallel to the <span class="m">\\(xz\\)</span>-plane) and <span class="m">\\(z = c\\)</span> (parallel to the <span class="m">\\(xy\\)</span>-plane) cut the surface; each trace is also drawn in its own plane, in its own view (on the right, by default), with its type (ellipse, hyperbola, parabola…). In light grey: the traces for other values, as in the figures of the textbook. For the graph of a function <span class="m">\\(f\\)</span>, the trace <span class="m">\\(z = c\\)</span> is the level curve <span class="m">\\(f(x, y) = c\\)</span>, and the grey traces form the contour map. The ▶ button moves the plane through the surface.</li>
       <li><b>Several curves:</b> under each slider, this box draws the traces <span class="m">\\(x = k\\)</span> (or <span class="m">\\(y = k\\)</span>, or <span class="m">\\(z = k\\)</span>) for several values of <span class="m">\\(k\\)</span>, on the surface and in its view. The − and + buttons change the number of curves (equally spaced values); you can also type your own values, separated by semicolons, then Enter.</li>
       <li><b>Level curves:</b> for a function <span class="m">\\(z = f(x, y)\\)</span>, the level curve <span class="m">\\(f(x, y) = k\\)</span> is the set of points of the plane where <span class="m">\\(f\\)</span> takes the value <span class="m">\\(k\\)</span>. It is drawn only in the <span class="m">\\(xy\\)</span>-plane: in its own view and, in 3D, in the plane <span class="m">\\(z = 0\\)</span> (never on the surface). The slider sets <span class="m">\\(k\\)</span> (the ▶ button makes it run through the values of <span class="m">\\(f\\)</span>); <b>Several curves</b> draws the level curves for several values of <span class="m">\\(k\\)</span>: the contour map.</li>
-      <li><b>Limits and paths:</b> the values of <span class="m">\\(f\\)</span> along paths to <span class="m">\\((a, b)\\)</span> (the axes, lines, parabolas), as functions of the parameter <span class="m">\\(t\\)</span> of the path, with the limit along each path. If two paths give different limits, the limit does not exist. For a rational function, the limit along each path is computed exactly.</li>
+      <li><b>Limits and paths:</b> the values of <span class="m">\\(f\\)</span> along paths to <span class="m">\\((a, b)\\)</span> (the axes, lines, parabolas), as functions of the parameter <span class="m">\\(t\\)</span> of the path, with the limit along each path. In the 3D view, the paths are drawn in the <span class="m">\\(xy\\)</span>-plane, at the level of the axes (a path along an axis is drawn on that axis, in its colour); the curve of the same colour on the surface gives the values of <span class="m">\\(f\\)</span> along the path, and the limits are marked on the vertical line through <span class="m">\\((a, b)\\)</span>. If two paths give different limits, the limit does not exist. For a rational function, the limit along each path is computed exactly.</li>
+      <li><b>Cylinders:</b> if one of the variables <span class="m">\\(x\\)</span>, <span class="m">\\(y\\)</span> or <span class="m">\\(z\\)</span> is missing from the equation, the surface is a cylinder: for example <span class="m">\\(z = x^2\\)</span>, where <span class="m">\\(y\\)</span> is missing. Its <b>base curve</b> is drawn in its plane (here, the parabola <span class="m">\\(z = x^2\\)</span> of the <span class="m">\\(xz\\)</span>-plane); the slider slides it along the axis of the missing variable, and it leaves the surface behind it. The ▶ button slides it from one end of the window to the other, and the ↺ button erases the surface to start over. With the <b>Rulings</b> box, the curve stays in its plane and the slider slides a line parallel to that axis along the curve: this ruling in turn leaves the surface behind it (checking or unchecking the box starts the construction over). In each plane <span class="m">\\(y = k\\)</span>, the same curve is found: it is drawn in its own view (on the right, by default).</li>
     </ul>
     <h3>The views</h3>
     <ul>
@@ -143,9 +165,9 @@
     <h3>The 3D view</h3>
     <ul>
       <li>Drag = rotate, mouse wheel or pinch = zoom, double-click or <kbd>F</kbd> = reset. The <b>xy</b>, <b>yz</b> and <b>xz</b> buttons look at the surface from above, from the front or from the side.</li>
-      <li>A click on the surface moves the three planes through that point (traces tab), makes the level curve go through it (level curves tab), or moves the point <span class="m">\\((a, b)\\)</span> there (limits tab).</li>
+      <li>A click on the surface moves the three planes through that point (traces tab), makes the level curve go through it (level curves tab), moves the point <span class="m">\\((a, b)\\)</span> there (limits tab), or brings the curve there (cylinders tab, on the part already built).</li>
       <li>The hidden parts of the curves are dashed. The mesh shows traces at regular intervals.</li>
-      <li><b>Keyboard:</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>: the tab · <kbd>←</kbd> <kbd>→</kbd>: move the chosen plane (or <span class="m">\\(k\\)</span>, or <span class="m">\\(m\\)</span>) · <kbd>↑</kbd> <kbd>↓</kbd>: choose the plane · <kbd>Space</kbd>: sweep · <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd>: show a plane · <kbd>Shift</kbd> + <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> (or <kbd>K</kbd>): several curves · <kbd>K</kbd>: the level curve · <kbd>M</kbd>: mesh · <kbd>T</kbd>: translucent · <kbd>E</kbd>: same scale · <kbd>R</kbd>: rotate · <kbd>V</kbd>: 3D view · <kbd>P</kbd>: panel.</li>
+      <li><b>Keyboard:</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>: the tab · <kbd>←</kbd> <kbd>→</kbd>: move the chosen plane (or <span class="m">\\(k\\)</span>, or <span class="m">\\(m\\)</span>, or the curve or the ruling of a cylinder) · <kbd>↑</kbd> <kbd>↓</kbd>: choose the plane · <kbd>Space</kbd>: sweep · <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd>: show a plane · <kbd>Shift</kbd> + <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> (or <kbd>K</kbd>): several curves · <kbd>K</kbd>: the level curve · <kbd>D</kbd>: slide a ruling of a cylinder, or its curve · <kbd>0</kbd>: start the cylinder over · <kbd>M</kbd>: mesh · <kbd>T</kbd>: translucent · <kbd>E</kbd>: same scale · <kbd>R</kbd>: rotate · <kbd>V</kbd>: 3D view · <kbd>P</kbd>: panel.</li>
     </ul>
     <h3>Writing the equation</h3>
     <p>An equation in <span class="m">\\(x\\)</span>, <span class="m">\\(y\\)</span>, <span class="m">\\(z\\)</span>: <code>z = 4x^2 + y^2</code>, <code>x^2 + y^2/9 + z^2/4 = 1</code>, <code>x^2 + y^2 = 1</code>, <code>4x^2 - y^2 + 2z^2 + 4 = 0</code>. An expression alone in <span class="m">\\(x\\)</span> and <span class="m">\\(y\\)</span> is read as <span class="m">\\(z = f(x, y)\\)</span>, and <code>f(x, y) = …</code> is accepted too. Operations: <code>+ - * / ^</code>, parentheses, <code>sqrt</code>, <code>ln</code> (also <code>log</code>), <code>exp</code> or <code>e^</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>arctan</code>, <code>arcsin</code>, <code>|x|</code>, <code>pi</code>. The product may be implicit: <code>2xy</code>, <code>x e^y</code>, <code>3x^2 y</code>.</p>
@@ -208,9 +230,25 @@
       // courbes de niveau
       niveauxGraphe: R`Les courbes de niveau sont celles d’une fonction $z = f(x, y)$ : entrez une fonction (ou choisissez un exemple de la section 3.1).`,
       niveauVide: 'aucun point : f ne prend pas cette valeur',
+      // cylindres
+      cylindreAbsent: R`Un cylindre : une des variables $x$, $y$ ou $z$ est absente de l’équation. Entrez par exemple $z = x^2$ (ou choisissez un cylindre de la section 3.3).`,
+      cylindreIndice: R`$ {v}$ est absente de l’équation : la courbe glisse le long de l’axe des $ {v}$`,
+      cylindreIndiceDroite: R`une droite parallèle à l’axe des $ {v}$ glisse le long de la courbe`,
+      cylindreAucune: 'aucune variable n’est absente de l’équation',
+      bulleClicCylindre: 'clic : la courbe vient ici',
+      bulleClicDroite: 'clic : la droite vient ici',
+      // (la rangée du curseur : la courbe glisse le long de l'axe, ou une droite le long de la courbe)
+      titrePositionCourbe: 'La position de la courbe le long de l’axe (touches ← et →)',
+      titrePositionDroite: 'Le point de la courbe par où passe la droite (touches ← et →)',
+      ariaCurseurCourbe: 'La position de la courbe',
+      ariaCurseurDroite: 'La position de la droite le long de la courbe',
+      titreGlisserCourbe: 'Faire glisser la courbe : elle construit le cylindre (Espace)',
+      titreGlisserDroite: 'Faire glisser la droite le long de la courbe : elle construit le cylindre (Espace)',
+      titreEffacerCourbe: 'Recommencer : la courbe revient dans son plan, sans la surface (touche 0)',
+      titreEffacerDroite: 'Recommencer : la droite revient au début de la courbe, sans la surface (touche 0)',
       // la disposition des vues
       autreVue: 'À droite : {v}',
-      nomsVues: { v3d: 'la surface (3D)', vx: 'la trace x = a', vy: 'la trace y = b', vz: 'la trace z = c', vn: 'les courbes de niveau' },
+      nomsVues: { v3d: 'la surface (3D)', vx: 'la trace x = a', vy: 'la trace y = b', vz: 'la trace z = c', vn: 'les courbes de niveau', vc: 'la courbe de base' },
       vueDroite: 'La vue de droite',
     },
     en: {
@@ -261,8 +299,22 @@
       bulleClicNiveau: 'click: the level curve goes through this point',
       niveauxGraphe: R`Level curves are those of a function $z = f(x, y)$: type a function (or pick an example of Section 3.1).`,
       niveauVide: 'no point: f never takes this value',
+      cylindreAbsent: R`A cylinder: one of the variables $x$, $y$ or $z$ is missing from the equation. Type for example $z = x^2$ (or pick a cylinder of Section 3.3).`,
+      cylindreIndice: R`$ {v}$ is missing from the equation: the curve slides along the $ {v}$-axis`,
+      cylindreIndiceDroite: R`a line parallel to the $ {v}$-axis slides along the curve`,
+      cylindreAucune: 'no variable is missing from the equation',
+      bulleClicCylindre: 'click: the curve moves here',
+      bulleClicDroite: 'click: the line moves here',
+      titrePositionCourbe: 'The position of the curve along the axis (keys ← and →)',
+      titrePositionDroite: 'The point of the curve the line passes through (keys ← and →)',
+      ariaCurseurCourbe: 'The position of the curve',
+      ariaCurseurDroite: 'The position of the line along the curve',
+      titreGlisserCourbe: 'Slide the curve: it builds the cylinder (Space)',
+      titreGlisserDroite: 'Slide the line along the curve: it builds the cylinder (Space)',
+      titreEffacerCourbe: 'Start over: the curve goes back to its plane, without the surface (key 0)',
+      titreEffacerDroite: 'Start over: the line goes back to the start of the curve, without the surface (key 0)',
       autreVue: 'On the right: {v}',
-      nomsVues: { v3d: 'the surface (3D)', vx: 'the trace x = a', vy: 'the trace y = b', vz: 'the trace z = c', vn: 'the level curves' },
+      nomsVues: { v3d: 'the surface (3D)', vx: 'the trace x = a', vy: 'the trace y = b', vz: 'the trace z = c', vn: 'the level curves', vc: 'the base curve' },
       vueDroite: 'The right-hand view',
     },
   };
@@ -281,9 +333,14 @@
     vignetteCarte: $('vignette-carte'), svgCarte: $('svg-carte'), teteCarte: $('tete-carte'), etiqCarte: $('etiq2d-carte'),
     vignetteNiveaux: $('vignette-niveaux'), svgNiveaux: $('svg-niveaux'), teteNiveaux: $('tete-niveaux'), etiqNiveaux: $('etiq2d-niveaux'),
     colonneNiveau: document.querySelector('.colonne-plan[data-plan="3"]'),
+    vignetteCylindre: $('vignette-cylindre'), svgCylindre: $('svg-cylindre'), teteCylindre: $('tete-cylindre'), etiqCylindre: $('etiq2d-cylindre'),
+    colonneCylindre: document.querySelector('.colonne-cylindre'), rangeeCylindre: document.querySelector('.rangee-cylindre'),
+    lettreCylindre: $('lettre-cylindre'), varCylindre: $('var-cylindre'), curseurCylindre: $('curseur-cylindre'), valCylindre: $('val-cylindre'),
+    effacerCylindre: $('effacer-cylindre'), caseGeneratrices: $('case-generatrices'), indiceCylindre: $('indice-cylindre'),
     choixChemins: $('choix-chemins'), champPa: $('champ-pa'), champPb: $('champ-pb'), verdictCourt: $('verdict-court'),
     actifs: [0, 1, 2, 3].map((i) => $('actif-' + i)), curseurs: [0, 1, 2, 3].map((i) => $('curseur-' + i)),
-    vals: [0, 1, 2, 3].map((i) => $('val-' + i)), balayer: [0, 1, 2, 3].map((i) => $('balayer-' + i)),
+    // balayer : les plans x, y, z (0, 1, 2), la valeur k (3) et la courbe d'un cylindre (4)
+    vals: [0, 1, 2, 3].map((i) => $('val-' + i)), balayer: [0, 1, 2, 3].map((i) => $('balayer-' + i)).concat([$('balayer-cylindre')]),
     rangeesPlan: [...document.querySelectorAll('.rangee-plan[data-plan]')],
     familles: [0, 1, 2, 3].map((i) => $('famille-' + i)), reglages: [0, 1, 2, 3].map((i) => $('reglages-' + i)),
     nbFamille: [0, 1, 2, 3].map((i) => $('nb-' + i)), valeursFamille: [0, 1, 2, 3].map((i) => $('valeurs-' + i)),
@@ -317,19 +374,25 @@
     // (colonne ou bandeau) ; la vue en grand et, côte à côte, la seconde
     dispo: null, dispoAvant: null, dispoGrand: null, grand: null, seconde: null,
     limite: { a: 0, b: 0, chemins: { axeX: true, axeY: true, droite: true, parabole: false, paraboleX: false }, m: 1, p: 1 },
+    // un cylindre : la position v de la courbe le long de l'axe de la variable absente et la partie
+    // déjà construite (de lo à hi : les positions extrêmes que la courbe a atteintes) ; ou, case
+    // « Génératrices » cochée, l'abscisse u de la droite qui glisse le long de la courbe (de 0, le
+    // début de la courbe, à 1, sa fin) et la partie de la courbe déjà parcourue (de ulo à uhi)
+    cylindre: { v: 0, lo: 0, hi: 0, generatrices: false, u: 0, ulo: 0, uhi: 0 },
     points: [],
     balayage: null,
     tailles: {},
     survol: null,
     M: null,
   };
-  // par défaut : les traces et les limites en colonne, la 3D en grand ; les courbes de niveau : la carte seule
+  // par défaut : les traces, les limites et les cylindres en colonne, la 3D en grand ; les courbes de
+  // niveau : la carte seule
   const DISPOSITIONS_DEFAUT = {
-    dispo: { traces: 'colonne', niveau: 'seule', limites: 'colonne' },
-    dispoAvant: { traces: 'colonne', niveau: 'colonne', limites: 'colonne' },
-    dispoGrand: { traces: 'colonne', niveau: 'colonne', limites: 'colonne' },
-    grand: { traces: 'v3d', niveau: 'vn', limites: 'v3d' },
-    seconde: { traces: 'vz', niveau: 'v3d', limites: 'chemins' },
+    dispo: { traces: 'colonne', niveau: 'seule', limites: 'colonne', cylindre: 'colonne' },
+    dispoAvant: { traces: 'colonne', niveau: 'colonne', limites: 'colonne', cylindre: 'colonne' },
+    dispoGrand: { traces: 'colonne', niveau: 'colonne', limites: 'colonne', cylindre: 'colonne' },
+    grand: { traces: 'v3d', niveau: 'vn', limites: 'v3d', cylindre: 'v3d' },
+    seconde: { traces: 'vz', niveau: 'v3d', limites: 'chemins', cylindre: 'vc' },
   };
   function dispositionsParDefaut() {
     for (const cle in DISPOSITIONS_DEFAUT) etat[cle] = Object.assign({}, DISPOSITIONS_DEFAUT[cle]);
@@ -439,6 +502,9 @@
       }
     }
     etat.points = opts.points || [];
+    // un cylindre : la courbe de base dans son plan, rien de construit (un glissement en cours s'arrête)
+    if (etat.balayage && etat.balayage.i === 4) etat.balayage = null;
+    reinitialiserCylindre();
     // plusieurs courbes : la case reste cochée, les valeurs sont recalculées pour la nouvelle surface
     etat.familles.forEach((F) => { F.valeurs = []; F.perso = false; F.invalide = false; });
     remailler();
@@ -543,6 +609,7 @@
     if (rendu) {
       rendu.definirBoite(b, echellesAffichage());
       rendu.definirSurface(M);
+      surfaceBalayee = null;
     }
     const vide = !M || !M.indices.length;
     el.message3d.hidden = !vide;
@@ -578,21 +645,32 @@
     rendu.retirerLignes('cadre');
     rendu.retirerLignes('verticale');
     rendu.retirerLignes('niveau');
+    rendu.retirerLignes('cyl');
     rendu.retirerFleches('chemins');      // les flèches des chemins (onglet des limites seulement)
+    rendu.retirerFleches('cyl');          // le déplacement de la courbe (onglet des cylindres seulement)
+    rendu.tranche = null;                 // toute la surface (sauf un cylindre en construction)
+    // (le maillage de la surface revient, s'il avait été remplacé par la partie d'un cylindre qu'une
+    // génératrice a balayée)
+    if (surfaceBalayee && !(etat.mode === 'cylindre' && etat.cylindre.generatrices && axeCylindre() >= 0)) {
+      rendu.definirSurface(etat.M);
+      surfaceBalayee = null;
+    }
     majFamilles3D();
     etiquettes3D = [];
-    majAxes();
+    majAxes(etat.mode === 'cylindre' ? axeSousDeplacement() : axesSousChemins());
     const points = etat.points.map((q) => ({ p: q.p, couleur: '#1C1C1A', taille: 8 }));
     etat.points.forEach((q) => etiquettes3D.push({ p: q.p, html: K_(q.t), classe: 'point' }));
     if (etat.mode === 'traces') sceneTraces();
     else if (etat.mode === 'niveau') sceneNiveaux();
+    else if (etat.mode === 'cylindre') sceneCylindre(points);
     else sceneLimites(points);
     if (etat.survol && etat.survol.p) points.push({ p: etat.survol.p, couleur: '#1C1C1A', taille: 9 });
     rendu.definirPoints(points);
     rendu.demander();
   }
 
-  function majAxes() {
+  // trous[i] : des intervalles de l'axe i où il n'est pas tracé (un chemin de l'onglet des limites le recouvre)
+  function majAxes(trous) {
     const b = etat.boite;
     // les axes dépassent la boîte d'environ 8 % de la taille affichée
     const ext = [0, 1, 2].map((i) => 0.17 / rendu.echelle[i]);
@@ -601,7 +679,12 @@
     for (let i = 0; i < 3; i++) {
       const p = o.slice(), q = o.slice();
       p[i] = b.min[i]; q[i] = b.max[i] + ext[i];
-      lignes.push([p, q]);
+      let morceaux = [[p[i], q[i]]];
+      const eps = 1e-6 * (b.max[i] - b.min[i]);
+      for (const [u, v] of (trous && trous[i]) || []) {
+        morceaux = morceaux.flatMap(([s, e]) => [[s, Math.min(e, u)], [Math.max(s, v), e]]).filter(([s, e]) => e - s > eps);
+      }
+      for (const [s, e] of morceaux) { const p1 = o.slice(), q1 = o.slice(); p1[i] = s; q1[i] = e; lignes.push([p1, q1]); }
       const d = [0, 0, 0]; d[i] = ext[i] * 0.4;
       fleches.push({ pointe: q, dir: d });
       const lab = o.slice(); lab[i] = b.max[i] + ext[i] * 1.55;
@@ -829,6 +912,9 @@
   }
 
   // ---------------------------------------------------------------- limites
+  // Les chemins vers (a, b) sont tracés dans le plan xy, au niveau des axes x et y (z = 0, ou le bas ou
+  // le haut de la fenêtre si 0 n'y est pas : planXY, comme les axes) ; au-dessus (ou au-dessous) de
+  // chacun, son relevé sur la surface : les valeurs de f le long du chemin.
   function rayonChemins() {
     const b = etat.boite;
     return 0.5 * Math.min(b.max[0] - b.min[0], b.max[1] - b.min[1]);
@@ -837,50 +923,389 @@
     const c = { type: nom, m: etat.limite.m, k: etat.limite.p };
     return c;
   }
-  function sceneLimites(points) {
-    rendu.definirPlans([]);
-    const Sn = etat.S;
-    if (!(Sn.forme === 'graphe' && Sn.axe === 2)) return;
-    const b = etat.boite, { a, b: bb } = etat.limite;
-    const sol = b.min[2];
-    const r = rayonChemins();
-    const fl = [];
-    for (const nom of CHEMINS) {
-      if (!etat.limite.chemins[nom]) continue;
+  // l'étendue d'un chemin d'un côté de (a, b) (sg = ±1) : le plus grand t ≤ r tel que le point du
+  // chemin reste dans le rectangle de la fenêtre. Le chemin, ses flèches et son relevé restent ainsi
+  // dans la fenêtre, même pour une droite raide ou une parabole.
+  function etendueChemin(ch, a, bb, sg, r) {
+    const b = etat.boite;
+    const dedans = (t, tol) => {
+      const [x, y] = S.cheminPoint(ch, a, bb, sg * t);
+      const e = [0, 1].map((i) => tol * (b.max[i] - b.min[i]));
+      return x >= b.min[0] - e[0] && x <= b.max[0] + e[0] && y >= b.min[1] - e[1] && y <= b.max[1] + e[1];
+    };
+    if (!dedans(0, 1e-9)) return r;     // (a, b) hors de la fenêtre : le chemin entier (découpé au dessin)
+    const n = 200;
+    let lo = 0;
+    for (let k = 1; k <= n; k++) {
+      const t = r * k / n;
+      if (dedans(t, 0)) { lo = t; continue; }
+      let hi = t;
+      for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2; if (dedans(m, 0)) lo = m; else hi = m; }
+      return lo;
+    }
+    return r;
+  }
+  // les chemins cochés, avec leur étendue de chaque côté de (a, b) : T[0] pour t > 0, T[1] pour t < 0
+  function cheminsCoches() {
+    const { a, b: bb } = etat.limite, r = rayonChemins();
+    return CHEMINS.filter((nom) => etat.limite.chemins[nom]).map((nom) => {
       const ch = cheminParam(nom);
-      const coul = COUL_CHEMIN[nom];
-      const n = 260;
-      const auSol = [], releve = [[], []];
+      return { nom, ch, T: [etendueChemin(ch, a, bb, 1, r), etendueChemin(ch, a, bb, -1, r)] };
+    });
+  }
+  // les morceaux des axes x et y que recouvre un chemin coché (y = 0, x = 0, y = mx avec m = 0…) :
+  // le chemin y prend la place de l'axe, dans sa couleur
+  function axesSousChemins() {
+    const trous = [[], [], []];
+    if (etat.mode !== 'limites' || !estFonctionXY()) return trous;
+    const b = etat.boite, { a, b: bb } = etat.limite;
+    const o = [0, 1].map((i) => clamp(0, b.min[i], b.max[i]));
+    const tol = [0, 1].map((i) => 1e-9 * (b.max[i] - b.min[i]));
+    for (const c of cheminsCoches()) {
+      const pts = [c.T[0], 0.5 * c.T[0], 0, -0.5 * c.T[1], -c.T[1]].map((t) => S.cheminPoint(c.ch, a, bb, t));
+      for (const i of [0, 1]) {
+        // l'axe i : l'autre coordonnée vaut o[1 - i] tout le long du chemin
+        if (!pts.every((p) => Math.abs(p[1 - i] - o[1 - i]) <= tol[1 - i])) continue;
+        const v = pts.map((p) => p[i]);
+        trous[i].push([Math.min(...v), Math.max(...v)]);
+      }
+    }
+    return trous;
+  }
+  let sceneChemins = null;       // la dernière scène des chemins (pour les tests) : { z0, chemins: [{ nom, T, lignes, fleches }] }
+  function sceneLimites(points) {
+    const Sn = etat.S;
+    sceneChemins = null;
+    if (!(Sn.forme === 'graphe' && Sn.axe === 2)) { rendu.definirPlans([]); return; }
+    const b = etat.boite, { a, b: bb } = etat.limite;
+    const z0 = planXY();
+    sceneChemins = { z0, chemins: [] };
+    // le plan xy : un voile léger et son cadre (comme pour les courbes de niveau)
+    rendu.definirPlans([{ axe: 2, valeur: z0, couleur: COUL_PLAN_XY, alpha: 0.05 }]);
+    const coin = (cx, cy) => [cx ? b.max[0] : b.min[0], cy ? b.max[1] : b.min[1], z0];
+    rendu.definirLignes('cadre:limites', [[coin(0, 0), coin(1, 0), coin(1, 1), coin(0, 1), coin(0, 0)]],
+      { couleur: COUL_PLAN_XY, largeur: 1.1, alpha: 0.4, cachee: 'aucune', couper: false });
+    const r = rayonChemins(), n = 260;
+    for (const c of cheminsCoches()) {
+      const coul = COUL_CHEMIN[c.nom];
+      const dansPlan = [], releve = [[], []], fl = [];
       for (let s = 0; s < 2; s++) {
-        const sg = s ? -1 : 1;
-        const ligneSol = [];
-        for (let j = n; j >= 1; j--) {
-          const tt = sg * r * Math.pow(j / n, 1.4);
-          const [x, y] = S.cheminPoint(ch, a, bb, tt);
-          ligneSol.push([x, y, sol]);
+        const sg = s ? -1 : 1, T = c.T[s];
+        if (!(T > 1e-3 * r)) continue;
+        const ligne = [];
+        for (let j = n; j >= 0; j--) {
+          const tt = sg * T * Math.pow(j / n, 1.4);
+          const [x, y] = S.cheminPoint(c.ch, a, bb, tt);
+          ligne.push([x, y, z0]);
+          if (!j) break;                  // (a, b) lui-même : f n'y est souvent pas définie
           const z = Sn.f(x, y);
           if (finie(z) && z >= b.min[2] && z <= b.max[2]) releve[s].push([x, y, z]);
           else if (releve[s].length) { releve.push(releve[s]); releve[s] = []; }
         }
-        auSol.push(ligneSol);
-        // flèche vers le point (sur le sol), aux deux tiers du chemin
-        const t1 = sg * r * 0.42, t2 = sg * r * 0.36;
-        const p1 = S.cheminPoint(ch, a, bb, t1), p2 = S.cheminPoint(ch, a, bb, t2);
-        fl.push({ pointe: [p2[0], p2[1], sol], dir: [p2[0] - p1[0], p2[1] - p1[1], 0] });
+        dansPlan.push(ligne);
+        // une flèche vers (a, b), aux deux tiers du chemin
+        if (T > 0.05 * r) {
+          const p1 = S.cheminPoint(c.ch, a, bb, sg * T * 0.42), p2 = S.cheminPoint(c.ch, a, bb, sg * T * 0.36);
+          fl.push({ pointe: [p2[0], p2[1], z0], dir: [p2[0] - p1[0], p2[1] - p1[1], 0] });
+        }
       }
-      rendu.definirLignes('chemin:' + nom, auSol, { couleur: coul, largeur: 2.6, cachee: 'pale', couper: true, decalage: 0.001 });
-      rendu.definirLignes('releve:' + nom, releve.filter((l) => l.length > 1), { couleur: coul, largeur: 3.4, cachee: 'tirets', couper: true });
-      rendu.definirFleches('chemins:' + nom, fl.splice(0), coul, 5.5);
+      sceneChemins.chemins.push({ nom: c.nom, T: c.T, lignes: dansPlan, fleches: fl });
+      // sous la surface, le chemin et ses flèches restent visibles (en pointillé, plus pâles)
+      rendu.definirLignes('chemin:' + c.nom, dansPlan, Object.assign({ couleur: coul, largeur: 2.8, couper: true, decalage: 0.0012 }, STYLE_CACHE_CHEMIN));
+      rendu.definirLignes('releve:' + c.nom, releve.filter((l) => l.length > 1), { couleur: coul, largeur: 3.4, cachee: 'tirets', couper: true });
+      rendu.definirFleches('chemins:' + c.nom, fl, coul, 5.5, { cachee: STYLE_CACHE_CHEMIN.fleches });
       // la limite le long du chemin : un point sur la verticale
-      const res = etat.resultatsLimites && etat.resultatsLimites[nom];
+      const res = etat.resultatsLimites && etat.resultatsLimites[c.nom];
       if (res && res.valeurs) {
         for (const v of res.valeurs) if (finie(v) && v >= b.min[2] && v <= b.max[2]) points.push({ p: [a, bb, v], couleur: coul, taille: 10 });
       }
     }
-    // la verticale au-dessus de (a, b) et le point (a, b) au sol
-    rendu.definirLignes('verticale', [[[a, bb, sol], [a, bb, b.max[2]]]], { couleur: '#4D4D4D', largeur: 1.3, pointille: 0.03, cachee: 'aucune', couper: false, devant: true });
-    points.push({ p: [a, bb, sol], couleur: '#1C1C1A', taille: 9 });
-    etiquettes3D.push({ p: [a, bb, sol], html: K_(texPoint([a, bb])), classe: 'point' });
+    // la verticale au-dessus (et au-dessous) de (a, b), et le point (a, b) dans le plan xy
+    rendu.definirLignes('verticale', [[[a, bb, b.min[2]], [a, bb, b.max[2]]]], { couleur: '#4D4D4D', largeur: 1.3, pointille: 0.03, cachee: 'aucune', couper: false, devant: true });
+    points.push({ p: [a, bb, z0], couleur: '#1C1C1A', taille: 9 });
+    etiquettes3D.push({ p: [a, bb, z0], html: K_(texPoint([a, bb])), classe: 'point' });
+  }
+
+  // ---------------------------------------------------------------- cylindres
+  // Une des variables est absente de l'équation : la surface est un cylindre (section 3.3), et ses
+  // traces dans les plans perpendiculaires à l'axe de cette variable sont toutes la même courbe. Deux
+  // constructions, au choix (la case « Génératrices ») :
+  //  – la courbe de base, tracée dans le plan de coordonnées (x_i = 0), glisse le long de l'axe et
+  //    laisse la surface derrière elle : la surface n'est dessinée qu'entre les positions extrêmes
+  //    que la courbe a atteintes (etat.cylindre.lo et hi ; rendu.tranche) ;
+  //  – la courbe reste dans son plan et une droite parallèle à l'axe (une génératrice) glisse le
+  //    long de la courbe : la surface est le ruban au-dessus de la partie de la courbe déjà
+  //    parcourue (etat.cylindre.ulo et uhi ; maillerRuban remplace le maillage de la surface).
+  // L'axe du cylindre : l'indice de la variable absente (la dernière s'il en manque deux : un plan
+  // comme z = 2) ; −1 si aucune ne manque.
+  function axeCylindre() {
+    const Sn = etat.S;
+    if (!Sn || !Sn.absentes || !Sn.absentes.length) return -1;
+    return VARS.indexOf(Sn.absentes[Sn.absentes.length - 1]);
+  }
+  // le plan de la courbe de base : x_i = 0 (ou le bord de la fenêtre le plus proche de 0)
+  function baseCylindre(i) { return clamp(0, etat.boite.min[i], etat.boite.max[i]); }
+  // la construction recommence : la courbe dans son plan, la droite au début de la courbe, sans surface
+  function reinitialiserCylindre() {
+    const i = axeCylindre(), v = i < 0 ? 0 : baseCylindre(i);
+    Object.assign(etat.cylindre, { v, lo: v, hi: v, u: 0, ulo: 0, uhi: 0 });
+  }
+  // la partie construite reste dans la fenêtre (zoom) et contient le plan de base et la courbe
+  function borneCylindre() {
+    const i = axeCylindre();
+    if (i < 0) { reinitialiserCylindre(); return; }
+    const b = etat.boite, Cy = etat.cylindre, base = baseCylindre(i);
+    Cy.v = clamp(Cy.v, b.min[i], b.max[i]);
+    Cy.lo = Math.min(clamp(Cy.lo, b.min[i], b.max[i]), base, Cy.v);
+    Cy.hi = Math.max(clamp(Cy.hi, b.min[i], b.max[i]), base, Cy.v);
+    Cy.u = clamp(Cy.u, 0, 1);
+    Cy.ulo = clamp(Math.min(Cy.ulo, Cy.u), 0, 1);
+    Cy.uhi = clamp(Math.max(Cy.uhi, Cy.u), 0, 1);
+  }
+  // la courbe de base (en cache) : sa trace (lignes2D, dans les deux autres coordonnées), ses brins
+  // parcourus d'un bout à l'autre (parametrerCourbe) et les génératrices que la droite laisse
+  // derrière elle (14, régulièrement espacées le long de la courbe)
+  let cacheCourbeBase = null;
+  function courbeBase() {
+    const i = axeCylindre();
+    if (i < 0) return null;
+    const c = cacheCourbeBase;
+    if (c && c.S === etat.S && c.boite === etat.boite && c.egale === etat.egale) return c;
+    const T = G.tracePlan(etat.S, i, baseCylindre(i), etat.boite, { res: 260, n: 900 });
+    const B = { S: etat.S, boite: etat.boite, egale: etat.egale, axe: i, T, brins: parametrerCourbe(T.lignes2D, i), reperes: [] };
+    if (B.brins.length) for (let m = 0; m < 14; m++) { const u = (m + 0.5) / 14; B.reperes.push({ u, p: pointCourbe(B, u).p }); }
+    cacheCourbeBase = B;
+    return B;
+  }
+  // La courbe parcourue d'un bout à l'autre : ses brins (les polylignes de la trace), orientés et mis
+  // en ordre, avec l'abscisse de chaque point, de 0 à 1 (la longueur parcourue depuis le début de la
+  // courbe, mesurée comme à l'écran, sur la longueur totale). Un brin ouvert va de gauche à droite
+  // (ou de bas en haut) dans la vue de la courbe ; un brin fermé part de son point le plus à droite
+  // et tourne dans le sens direct ; les brins se suivent de gauche à droite.
+  function parametrerCourbe(lignes, i) {
+    const [is, it] = AUTRES[i], e = echellesAffichage(), b = etat.boite;
+    const es = e[is], et = e[it];
+    const tolS = 1e-6 * (b.max[is] - b.min[is]), tolT = 1e-6 * (b.max[it] - b.min[it]);
+    const long = (p, q) => Math.hypot((q[0] - p[0]) * es, (q[1] - p[1]) * et);
+    const brins = [];
+    for (const l of lignes) {
+      if (l.length < 2) continue;
+      let pts = l.map((p) => [p[0], p[1]]);
+      const A = pts[0], Z = pts[pts.length - 1];
+      const ferme = pts.length > 3 && Math.abs(A[0] - Z[0]) <= tolS && Math.abs(A[1] - Z[1]) <= tolT;
+      if (ferme) {
+        pts.pop();
+        let aire = 0;
+        for (let k = 0; k < pts.length; k++) { const p = pts[k], q = pts[(k + 1) % pts.length]; aire += p[0] * q[1] - q[0] * p[1]; }
+        if (aire < 0) pts.reverse();
+        let k0 = 0;
+        for (let k = 1; k < pts.length; k++) if (pts[k][0] > pts[k0][0]) k0 = k;
+        pts = pts.slice(k0).concat(pts.slice(0, k0));
+        pts.push([pts[0][0], pts[0][1]]);
+      } else if (Z[0] < A[0] - tolS || (Math.abs(Z[0] - A[0]) <= tolS && Z[1] < A[1])) pts.reverse();
+      let s0 = Infinity, t0 = Infinity, lg = 0;
+      for (let k = 0; k < pts.length; k++) {
+        if (pts[k][0] < s0) s0 = pts[k][0];
+        if (pts[k][1] < t0) t0 = pts[k][1];
+        if (k) lg += long(pts[k - 1], pts[k]);
+      }
+      if (lg > 0) brins.push({ pts, ferme, coin: [s0, t0] });
+    }
+    brins.sort((P, Q) => (Math.abs(P.coin[0] - Q.coin[0]) > tolS ? P.coin[0] - Q.coin[0] : P.coin[1] - Q.coin[1]));
+    let total = 0;
+    for (const br of brins) {
+      br.cum = new Float64Array(br.pts.length);
+      br.cum[0] = total;
+      for (let k = 1; k < br.pts.length; k++) { total += long(br.pts[k - 1], br.pts[k]); br.cum[k] = total; }
+    }
+    for (const br of brins) for (let k = 0; k < br.cum.length; k++) br.cum[k] /= total;
+    return brins;
+  }
+  // le point de la courbe d'abscisse u (de 0 à 1) : { p: [s, t], j : son brin }
+  function pointCourbe(B, u) {
+    const brins = B.brins;
+    if (!brins.length) return null;
+    u = clamp(u, 0, 1);
+    let j = 0;
+    while (j + 1 < brins.length && u > brins[j].cum[brins[j].cum.length - 1]) j++;
+    const P = brins[j].pts, c = brins[j].cum;
+    let a = 0, z = c.length - 1;
+    if (u <= c[0]) return { p: [P[0][0], P[0][1]], j };
+    if (u >= c[z]) return { p: [P[z][0], P[z][1]], j };
+    while (z - a > 1) { const m = (a + z) >> 1; if (c[m] <= u) a = m; else z = m; }
+    const d = c[z] - c[a], f = d > 0 ? (u - c[a]) / d : 0;
+    return { p: [P[a][0] + f * (P[z][0] - P[a][0]), P[a][1] + f * (P[z][1] - P[a][1])], j };
+  }
+  // la partie de la courbe entre les abscisses u0 et u1 : des polylignes de points [s, t]
+  function partieCourbe(B, u0, u1) {
+    const res = [];
+    if (!(u1 > u0)) return res;
+    for (const br of B.brins) {
+      const P = br.pts, c = br.cum, n = c.length;
+      if (c[n - 1] <= u0 || c[0] >= u1) continue;
+      const en = (k, u) => { const d = c[k + 1] - c[k], f = d > 0 ? (u - c[k]) / d : 0; return [P[k][0] + f * (P[k + 1][0] - P[k][0]), P[k][1] + f * (P[k + 1][1] - P[k][1])]; };
+      const pts = [];
+      for (let k = 0; k < n; k++) {
+        if (c[k] < u0) { if (k + 1 < n && c[k + 1] > u0) pts.push(en(k, u0)); continue; }
+        if (c[k] > u1) { if (k > 0 && c[k - 1] < u1) pts.push(en(k - 1, u1)); break; }
+        pts.push(P[k]);
+      }
+      if (pts.length >= 2) res.push(pts);
+    }
+    return res;
+  }
+  // l'abscisse du point de la courbe le plus proche de (s, t) (distance mesurée comme à l'écran)
+  function abscisseCourbe(B, s, t) {
+    const [is, it] = AUTRES[B.axe], e = echellesAffichage(), es = e[is], et = e[it];
+    let mieux = Infinity, u = 0;
+    for (const br of B.brins) {
+      const P = br.pts, c = br.cum;
+      for (let k = 0; k + 1 < P.length; k++) {
+        const dx = (P[k + 1][0] - P[k][0]) * es, dy = (P[k + 1][1] - P[k][1]) * et;
+        const px = (s - P[k][0]) * es, py = (t - P[k][1]) * et, l2 = dx * dx + dy * dy;
+        const f = l2 > 0 ? clamp((px * dx + py * dy) / l2, 0, 1) : 0;
+        const d = Math.hypot(px - f * dx, py - f * dy);
+        if (d < mieux) { mieux = d; u = c[k] + f * (c[k + 1] - c[k]); }
+      }
+    }
+    return u;
+  }
+  // Le cylindre au-dessus d'une partie de la courbe : un ruban par polyligne, d'un bout à l'autre de
+  // la fenêtre le long de l'axe. Les normales sont le gradient de l'équation, du même côté que celles
+  // du maillage de la surface (maillerImplicite : le sens du gradient ; maillerGraphe : vers les
+  // valeurs croissantes de la variable isolée, sauf pour un graphe y = f(x, z)), pour que les deux
+  // faces gardent leurs couleurs.
+  function maillerRuban(polylignes, i) {
+    const [is, it] = AUTRES[i], b = etat.boite, Sn = etat.S;
+    const a0 = b.min[i], a1 = b.max[i], base = baseCylindre(i);
+    const h = 1e-5 * Math.max(b.max[is] - b.min[is], b.max[it] - b.min[it]);
+    const q = [0, 0, 0];
+    const F = (s, t) => { q[i] = base; q[is] = s; q[it] = t; return Sn.Ffn(q[0], q[1], q[2]); };
+    const sens = Sn.forme === 'graphe' ? (Sn.axe === 1 ? -1 : 1) : 0;
+    const pos = [], nor = [], tri = [];
+    for (const l of polylignes) {
+      const n = l.length, k0 = pos.length / 3;
+      // la normale en chaque point : [dans la direction s, dans la direction t, gradient utilisable ?]
+      const N = [];
+      for (let k = 0; k < n; k++) {
+        const [s, t] = l[k];
+        let gs = (F(s + h, t) - F(s - h, t)) / (2 * h), gt = (F(s, t + h) - F(s, t - h)) / (2 * h);
+        let lg = Math.hypot(gs, gt);
+        const bon = finie(lg) && lg > 1e-12;
+        if (!bon) {
+          // (bord du domaine, point singulier) : la perpendiculaire à la polyligne
+          const A = l[Math.max(0, k - 1)], Z = l[Math.min(n - 1, k + 1)];
+          gs = Z[1] - A[1]; gt = -(Z[0] - A[0]); lg = Math.hypot(gs, gt) || 1;
+        } else if (sens && (Sn.axe === is ? gs : gt) * sens < 0) { gs = -gs; gt = -gt; }
+        N.push([gs / lg, gt / lg, bon]);
+      }
+      // une normale de secours prend le côté de sa voisine
+      for (let k = 1; k < n; k++) if (!N[k][2] && N[k][0] * N[k - 1][0] + N[k][1] * N[k - 1][1] < 0) { N[k][0] = -N[k][0]; N[k][1] = -N[k][1]; }
+      for (let k = n - 2; k >= 0; k--) if (!N[k][2] && N[k][0] * N[k + 1][0] + N[k][1] * N[k + 1][1] < 0) { N[k][0] = -N[k][0]; N[k][1] = -N[k][1]; }
+      for (let k = 0; k < n; k++) {
+        for (const a of [a0, a1]) {
+          const p = [0, 0, 0], m = [0, 0, 0];
+          p[i] = a; p[is] = l[k][0]; p[it] = l[k][1]; m[is] = N[k][0]; m[it] = N[k][1];
+          pos.push(p[0], p[1], p[2]); nor.push(m[0], m[1], m[2]);
+        }
+      }
+      // deux triangles par segment, tournés du côté de la normale (comme les faces du maillage)
+      for (let k = 0; k + 1 < n; k++) {
+        const e1 = [0, 0, 0], e2 = [0, 0, 0], m = [0, 0, 0];
+        e1[is] = l[k + 1][0] - l[k][0]; e1[it] = l[k + 1][1] - l[k][1]; e2[i] = 1;
+        m[is] = N[k][0] + N[k + 1][0]; m[it] = N[k][1] + N[k + 1][1];
+        const c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const v0 = k0 + 2 * k, v1 = v0 + 1, v2 = v0 + 2, v3 = v0 + 3;
+        if (c[0] * m[0] + c[1] * m[1] + c[2] * m[2] >= 0) tri.push(v0, v2, v1, v1, v2, v3);
+        else tri.push(v0, v1, v2, v1, v3, v2);
+      }
+    }
+    return { positions: new Float32Array(pos), normales: new Float32Array(nor), indices: new Uint32Array(tri) };
+  }
+  // la surface confiée au rendu à la place du maillage de l'équation (etat.M) : la partie du cylindre
+  // qu'une génératrice a balayée, { B, ulo, uhi, M } ; null : le maillage de l'équation
+  let surfaceBalayee = null;
+  // le point de la courbe par où passe la droite, arrondi pour l'affichage : deux décimales dans une
+  // fenêtre ordinaire (une seule, ou aucune, dans une grande fenêtre)
+  function arrondiCourbe(B, p) {
+    const [is, it] = AUTRES[B.axe], b = etat.boite;
+    return [is, it].map((j, k) => {
+      const r = b.max[j] - b.min[j], d = r >= 100 ? 0 : r >= 10 ? 1 : r >= 0.5 ? 2 : 4;
+      return +p[k].toFixed(d) + 0;                       // (+ 0 : pas de « −0 »)
+    });
+  }
+  // « (1,2 ; 1,44) » : le même point, en texte (comme texPoint)
+  function textePoint(p) {
+    const entiers = p.every((v) => Number.isInteger(+(+v).toFixed(9)));
+    return '(' + p.map((v) => fmt(v)).join(entiers || !fr() ? ', ' : ' ; ') + ')';
+  }
+  // le déplacement de la courbe, du plan de base au plan où elle est rendue : il est tracé sur l'axe
+  // de la variable absente, à la place de l'axe (majAxes)
+  function axeSousDeplacement() {
+    const trous = [[], [], []];
+    const i = axeCylindre();
+    if (etat.mode !== 'cylindre' || i < 0 || etat.cylindre.generatrices) return trous;
+    const base = baseCylindre(i), v = etat.cylindre.v;
+    if (Math.abs(v - base) > 1e-9 * (etat.boite.max[i] - etat.boite.min[i])) trous[i].push([Math.min(base, v), Math.max(base, v)]);
+    return trous;
+  }
+  function sceneCylindre(points) {
+    const i = axeCylindre();
+    if (i < 0) { rendu.definirPlans([]); return; }      // pas un cylindre : la surface entière, sans plan
+    const b = etat.boite, Cy = etat.cylindre, base = baseCylindre(i), B = courbeBase();
+    const [is, it] = AUTRES[i], coul = COUL_PLAN[i];
+    const pt = (s, tt, v) => { const p = [0, 0, 0]; p[i] = v; p[is] = s; p[it] = tt; return p; };
+    const en3D = (v) => B.T.lignes2D.map((l) => l.map(([s, tt]) => pt(s, tt, v)));
+    const cadre = (v) => [[pt(b.min[is], b.min[it], v), pt(b.max[is], b.min[it], v), pt(b.max[is], b.max[it], v), pt(b.min[is], b.max[it], v), pt(b.min[is], b.min[it], v)]];
+    if (Cy.generatrices) {
+      // ---- une droite parallèle à l'axe glisse le long de la courbe, qui reste dans son plan
+      // la surface : le ruban au-dessus de la partie de la courbe que la droite a parcourue
+      const sb = surfaceBalayee;
+      if (!sb || sb.B !== B || sb.ulo !== Cy.ulo || sb.uhi !== Cy.uhi) {
+        surfaceBalayee = { B, ulo: Cy.ulo, uhi: Cy.uhi, M: maillerRuban(partieCourbe(B, Cy.ulo, Cy.uhi), i) };
+        rendu.definirSurface(surfaceBalayee.M);
+      }
+      rendu.definirPlans([{ axe: i, valeur: base, couleur: coul, alpha: 0.16 }]);
+      rendu.definirLignes('cyl:cadre', cadre(base), { couleur: coul, largeur: 1.3, alpha: 0.6, cachee: 'aucune', couper: false });
+      rendu.definirLignes('cyl:courbe', en3D(base), { couleur: coul, largeur: 3.6, cachee: 'tirets', tirets: 0.04, couper: true });
+      etiquettes3D.push({ p: pt(b.max[is], b.max[it], base), html: K_(VARS[i] + ' = ' + nb(base)), classe: 'plan p' + i });
+      const droite = (p) => [pt(p[0], p[1], b.min[i]), pt(p[0], p[1], b.max[i])];
+      // les génératrices qu'elle laisse derrière elle, à intervalles réguliers le long de la courbe
+      const laissees = B.reperes.filter((r) => r.u >= Cy.ulo && r.u <= Cy.uhi && Cy.uhi > Cy.ulo);
+      if (laissees.length) {
+        rendu.definirLignes('cyl:gen', laissees.map((r) => droite(r.p)), { couleur: COUL_GENERATRICES, largeur: 1.5, alpha: 0.8, cachee: 'pale', couper: true });
+      }
+      // la droite, et le point de la courbe par où elle passe
+      const Q = pointCourbe(B, Cy.u);
+      if (Q) {
+        rendu.definirLignes('cyl:droite', [droite(Q.p)], { couleur: COUL_GENERATRICES, largeur: 3.8, cachee: 'tirets', tirets: 0.04, couper: true });
+        points.push({ p: pt(Q.p[0], Q.p[1], base), couleur: COUL_GENERATRICES, taille: 9 });
+      }
+      return;
+    }
+    // ---- la courbe glisse le long de l'axe
+    // la surface : seulement la partie que la courbe a déjà balayée
+    rendu.tranche = { axe: i, min: Cy.lo, max: Cy.hi };
+    // le plan où la courbe est rendue et, quand elle est ailleurs que dans son plan de base, ce plan (gris)
+    const ailleurs = Math.abs(Cy.v - base) > 1e-9 * (b.max[i] - b.min[i]);
+    const plans = [{ axe: i, valeur: Cy.v, couleur: coul, alpha: 0.16 }];
+    if (ailleurs) plans.push({ axe: i, valeur: base, couleur: COUL_PLAN_XY, alpha: 0.07 });
+    rendu.definirPlans(plans);
+    rendu.definirLignes('cyl:cadre', cadre(Cy.v), { couleur: coul, largeur: 1.3, alpha: 0.6, cachee: 'aucune', couper: false });
+    if (ailleurs) {
+      rendu.definirLignes('cyl:cadreBase', cadre(base), { couleur: COUL_PLAN_XY, largeur: 1.1, alpha: 0.4, cachee: 'aucune', couper: false });
+      rendu.definirLignes('cyl:base', en3D(base), { couleur: COUL_COURBE_BASE, largeur: 2.2, cachee: 'tirets', tirets: 0.04, couper: true });
+      etiquettes3D.push({ p: pt(b.min[is], b.max[it], base), html: K_(VARS[i] + ' = ' + nb(base)), classe: 'plan pbase' });
+      // le déplacement, sur l'axe (une flèche dans la couleur du plan)
+      const o = [0, 1, 2].map((j) => clamp(0, b.min[j], b.max[j]));
+      const p0 = o.slice(), p1 = o.slice(), d = [0, 0, 0];
+      p0[i] = base; p1[i] = Cy.v; d[i] = Math.sign(Cy.v - base) * 0.06 / rendu.echelle[i];
+      rendu.definirLignes('cyl:depl', [[p0, p1]], { couleur: coul, largeur: 3, cachee: 'tirets', tirets: 0.04, couper: false });
+      rendu.definirFleches('cyl:depl', [{ pointe: p1, dir: d }], coul, 6.5, { cachee: 0.8 });
+    }
+    // la courbe, là où elle est rendue
+    rendu.definirLignes('cyl:courbe', en3D(Cy.v), { couleur: coul, largeur: 3.6, cachee: 'tirets', tirets: 0.04, couper: true });
+    etiquettes3D.push({ p: pt(b.max[is], b.max[it], Cy.v), html: K_(VARS[i] + ' = ' + nb(Cy.v)), classe: 'plan p' + i });
   }
 
   // ---------------------------------------------------------------- étiquettes (après chaque image)
@@ -1131,6 +1556,70 @@
     return t('conique1')[c.type] || '';
   }
 
+  // ---------------------------------------------------------------- la courbe de base d'un cylindre
+  // dans son plan (les deux variables de l'équation) : la même courbe dans chaque plan x_i = k
+  function dessinerCourbeBase() {
+    const svg = el.svgCylindre, couche = el.etiqCylindre;
+    svg.innerHTML = ''; couche.innerHTML = '';
+    if (!etat.S) return;
+    const i = axeCylindre();
+    majTeteCylindre();
+    if (i < 0) {
+      const r = svg.getBoundingClientRect();
+      etiquette2D(couche, Math.max(80, r.width) / 2, Math.max(60, r.height) / 2, rendreTexte(t('cylindreAbsent')), 'vide');
+      return;
+    }
+    const [is, it] = AUTRES[i], B = courbeBase(), Cy = etat.cylindre;
+    const G2 = repere2D(svg, is, it);
+    dessinerAxes2D(svg, couche, G2, VARS[is], VARS[it]);
+    const defs = svgEl('defs', {}, svg);
+    const cp = svgEl('clipPath', { id: 'clip-cylindre' }, defs);
+    svgEl('rect', { x: G2.x0, y: G2.y0, width: G2.x1 - G2.x0, height: G2.y1 - G2.y0 }, cp);
+    const g = svgEl('g', { 'clip-path': 'url(#clip-cylindre)' }, svg);
+    if (!Cy.generatrices) {
+      if (B.T.lignes2D.length) svgEl('path', { d: chemin2D(B.T.lignes2D, G2), class: 'g-courbe p' + i }, g);
+    } else {
+      // une droite glisse le long de la courbe : toute la courbe, pâle ; la partie parcourue, en trait
+      // plein ; les génératrices laissées derrière et la droite, vues en bout : des points
+      const rond = (p, r, classe, parent) => svgEl('circle', { cx: G2.X(p[0]).toFixed(1), cy: G2.Y(p[1]).toFixed(1), r, class: classe }, parent);
+      if (B.T.lignes2D.length) svgEl('path', { d: chemin2D(B.T.lignes2D, G2), class: 'g-courbe pale p' + i }, g);
+      const faite = partieCourbe(B, Cy.ulo, Cy.uhi);
+      if (faite.length) svgEl('path', { d: chemin2D(faite, G2), class: 'g-courbe p' + i }, g);
+      if (Cy.uhi > Cy.ulo) for (const r of B.reperes) if (r.u >= Cy.ulo && r.u <= Cy.uhi) rond(r.p, 2.8, 'g-generatrice laissee', g);
+      const Q = pointCourbe(B, Cy.u);
+      if (Q) rond(Q.p, 5.5, 'g-generatrice', svg);
+    }
+    if (!B.T.lignes2D.length) {
+      const eqT = equationTraceMemo(i, baseCylindre(i));
+      const vide = eqT.conique && eqT.conique.type === 'vide';
+      etiquette2D(couche, (G2.x0 + G2.x1) / 2, (G2.y0 + G2.y1) / 2, echapper(vide ? t('traceVide') : t('traceHorsFenetre')), 'vide');
+    }
+  }
+  // l'en-tête : le plan où la courbe est rendue (sa pastille, dans la couleur du plan) ou, quand une
+  // droite glisse le long de la courbe, le point par où elle passe (ses deux coordonnées, celles des
+  // axes de la vue) ; puis le type de la courbe
+  function majTeteCylindre() {
+    const i = axeCylindre();
+    if (i < 0) {
+      el.teteCylindre.innerHTML = ''; el.teteCylindre._html = '';
+      el.vignetteCylindre.removeAttribute('data-axe');
+      return;
+    }
+    const Cy = etat.cylindre;
+    let html;
+    if (Cy.generatrices) {
+      const B = courbeBase(), Q = pointCourbe(B, Cy.u);
+      el.vignetteCylindre.dataset.axe = 'g';
+      html = Q ? '<span class="pastille-plan">' + K_(texPoint(arrondiCourbe(B, Q.p))) + '</span>' : '';
+    } else {
+      el.vignetteCylindre.dataset.axe = String(i);
+      html = '<span class="pastille-plan">' + K_(VARS[i] + ' = ' + nb(Cy.v)) + '</span>';
+    }
+    const type = typeCourbe(equationTraceMemo(i, baseCylindre(i)));
+    if (type) html += '<span class="type">' + echapper(type) + '</span>';
+    if (el.teteCylindre._html !== html) { el.teteCylindre.innerHTML = html; el.teteCylindre._html = html; }
+  }
+
   // ---------------------------------------------------------------- graphe des chemins (limites)
   // l'équation d'un chemin vers (a, b) : y = 0, y = mx, y + 1 = m(x - 2), x - 2 = p(y + 1)^2…
   function texCheminEq(nom, a, b) {
@@ -1168,6 +1657,14 @@
     });
     if (document.activeElement !== el.champPa) el.champPa.value = fmt(a, 6);
     if (document.activeElement !== el.champPb) el.champPb.value = fmt(b, 6);
+  }
+  // l'en-tête du graphe des chemins (sur plusieurs lignes) peut changer de hauteur après le dessin :
+  // une police qui arrive (KaTeX, la police du site), les boutons de la vue. Le graphe est alors
+  // redessiné sous l'en-tête : il ne doit jamais en couvrir le bas (les champs du point (a, b)).
+  function ajusterTeteCarte() {
+    if (etat.mode !== 'limites' || !etat.S || el.vignetteCarte.classList.contains('vue-cachee')) return;
+    const h = Math.max(30, el.teteCarte.offsetHeight) + 'px';
+    if (el.vignetteCarte.style.getPropertyValue('--h-tete') !== h) dessinerGrapheChemins();
   }
   // les valeurs de f le long des chemins, en fonction du paramètre t (t → 0)
   function dessinerGrapheChemins() {
@@ -1359,17 +1856,19 @@
   // ===========================================================================
   //  La disposition des vues
   //  La zone graphique est une grille (style.css) ; ces fonctions en écrivent les gabarits.
-  //  Les vues : la 3D, les trois traces (onglet des traces) ou le graphe des chemins (limites).
+  //  Les vues : la 3D, les trois traces (onglet des traces), la carte des courbes de niveau, le graphe
+  //  des chemins (limites) ou la courbe de base (cylindres).
   // ===========================================================================
   const DISPOS = ['colonne', 'bandeau', 'grille', 'cote', 'seule'];
   const TELEPHONE = window.matchMedia('(max-width: 560px)');
-  const CADRES = { traces: ['v3d', 'vx', 'vy', 'vz'], niveau: ['v3d', 'vn'], limites: ['v3d', 'chemins'] };
-  const CODE_CADRE = { v3d: '3d', vx: 'x', vy: 'y', vz: 'z', vn: 'niveaux', chemins: 'chemins' };
-  const CADRE_CODE = { '3d': 'v3d', x: 'vx', y: 'vy', z: 'vz', niveaux: 'vn', chemins: 'chemins' };
+  const CADRES = { traces: ['v3d', 'vx', 'vy', 'vz'], niveau: ['v3d', 'vn'], limites: ['v3d', 'chemins'], cylindre: ['v3d', 'vc'] };
+  const CODE_CADRE = { v3d: '3d', vx: 'x', vy: 'y', vz: 'z', vn: 'niveaux', chemins: 'chemins', vc: 'courbe' };
+  const CADRE_CODE = { '3d': 'v3d', x: 'vx', y: 'vy', z: 'vz', niveaux: 'vn', chemins: 'chemins', courbe: 'vc' };
   const LETTRE_CADRE = { vx: 'x', vy: 'y', vz: 'z' };
   const ICONE_3D = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13.6 5v6L8 14.2 2.4 11V5z M2.4 5 8 8.2 13.6 5 M8 8.2v6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
   function elCadre(v) {
-    return v === 'v3d' ? el.cons3d : v === 'chemins' ? el.vignetteCarte : v === 'vn' ? el.vignetteNiveaux : el.vignettes[{ vx: 0, vy: 1, vz: 2 }[v]];
+    return v === 'v3d' ? el.cons3d : v === 'chemins' ? el.vignetteCarte : v === 'vn' ? el.vignetteNiveaux : v === 'vc' ? el.vignetteCylindre :
+      el.vignettes[{ vx: 0, vy: 1, vz: 2 }[v]];
   }
   // la vue en grand et la seconde (côte à côte), valides pour l'onglet courant
   function cadresCourants() {
@@ -1412,7 +1911,8 @@
     } else {
       // colonne : la vue en grand à gauche, sur toute la hauteur
       visibles = [p].concat(autres);
-      cols = [autres.length > 1 ? 'minmax(0, 2.25fr)' : 'minmax(0, 1.45fr)', 'minmax(0, 1fr)'];
+      // (la 3D est aussi large pour un cylindre que pour les traces : toute la surface y tient)
+      cols = [autres.length > 1 || etat.mode === 'cylindre' ? 'minmax(0, 2.25fr)' : 'minmax(0, 1.45fr)', 'minmax(0, 1fr)'];
       lignes = autres.map((v) => [p, v]);
       hauteurs = autres.map(() => 'minmax(0, 1fr)');
     }
@@ -1532,6 +2032,7 @@
     // une vue cachée n'est pas dessinée : elle le sera quand elle reprendra de la place
     if (etat.mode === 'traces') { for (let i = 0; i < 3; i++) if (!el.vignettes[i].classList.contains('vue-cachee')) dessinerVignette(i); }
     else if (etat.mode === 'niveau') { if (!el.vignetteNiveaux.classList.contains('vue-cachee')) dessinerCarteNiveaux(); }
+    else if (etat.mode === 'cylindre') { if (!el.vignetteCylindre.classList.contains('vue-cachee')) dessinerCourbeBase(); }
     else if (!el.vignetteCarte.classList.contains('vue-cachee')) dessinerGrapheChemins();
   }
   function majTitre3D() {
@@ -1581,6 +2082,41 @@
     }
     el.colonneNiveau.classList.toggle('sans-fonction', !fonction);
     el.colonneNiveau.querySelectorAll('input, button').forEach((c) => { c.disabled = !fonction; });
+    // cylindres : la position de la courbe le long de l'axe ou, case « Génératrices » cochée, celle
+    // de la droite le long de la courbe (curseur inutilisable si aucune variable n'est absente)
+    const ic = axeCylindre(), Cy = etat.cylindre, droite = Cy.generatrices;
+    el.colonneCylindre.classList.toggle('sans-cylindre', ic < 0);
+    el.colonneCylindre.querySelectorAll('input, button').forEach((c) => { c.disabled = ic < 0; });
+    if (ic >= 0) {
+      let libelle, valeur;
+      if (droite) {
+        const [is, it] = AUTRES[ic], B = courbeBase(), Q = pointCourbe(B, Cy.u);
+        libelle = '(<i>' + VARS[is] + '</i>, <i>' + VARS[it] + '</i>) =';
+        valeur = Q ? textePoint(arrondiCourbe(B, Q.p)) : '';
+        el.curseurCylindre.value = Math.round(Cy.u * 1000);
+      } else {
+        libelle = '<i>' + VARS[ic] + '</i> =';
+        valeur = fmt(Cy.v, 3);
+        el.curseurCylindre.value = posCurseur(ic, Cy.v);
+      }
+      el.rangeeCylindre.dataset.axe = droite ? 'g' : String(ic);
+      el.lettreCylindre.className = 'bascule-plan sans-case ' + (droite ? 'k' : VARS[ic]);
+      if (el.varCylindre._html !== libelle) { el.varCylindre.innerHTML = libelle; el.varCylindre._html = libelle; }
+      el.valCylindre.textContent = valeur;
+      el.curseurCylindre.setAttribute('aria-valuetext', el.varCylindre.textContent + ' ' + valeur);
+    } else {
+      el.rangeeCylindre.removeAttribute('data-axe');
+      el.lettreCylindre.className = 'bascule-plan sans-case';
+      el.valCylindre.textContent = '';
+    }
+    el.lettreCylindre.title = t(droite ? 'titrePositionDroite' : 'titrePositionCourbe');
+    el.curseurCylindre.setAttribute('aria-label', t(droite ? 'ariaCurseurDroite' : 'ariaCurseurCourbe'));
+    el.balayer[4].title = t(droite ? 'titreGlisserDroite' : 'titreGlisserCourbe');
+    el.effacerCylindre.title = t(droite ? 'titreEffacerDroite' : 'titreEffacerCourbe');
+    el.effacerCylindre.setAttribute('aria-label', el.effacerCylindre.title);
+    el.caseGeneratrices.checked = droite;
+    const indice = ic < 0 ? t('cylindreAucune') : remplir(t(droite ? 'cylindreIndiceDroite' : 'cylindreIndice'), { v: VARS[ic] });
+    if (el.indiceCylindre._txt !== indice) { el.indiceCylindre.innerHTML = rendreTexte(indice); el.indiceCylindre._txt = indice; }
     el.curseurM.value = etat.limite.m;
     el.valM.textContent = fmt(etat.limite.m, 3);
     el.curseurP.value = etat.limite.p;
@@ -1673,10 +2209,70 @@
     if (!opts.leger) majURLDiffere();
     annoncer('k = ' + fmt(etat.niveau.k, 3));
   }
+  // la position de la courbe d'un cylindre le long de l'axe ou, case « Génératrices » cochée,
+  // l'abscisse (de 0 à 1) de la droite le long de la courbe (léger pendant un glissement) : la partie
+  // construite s'étend jusque-là
+  function changerCylindre(v, opts) {
+    opts = opts || {};
+    const i = axeCylindre();
+    if (i < 0) return;
+    const b = etat.boite, Cy = etat.cylindre;
+    if (Cy.generatrices) {
+      Cy.u = +clamp(v, 0, 1).toPrecision(9);
+      Cy.ulo = Math.min(Cy.ulo, Cy.u);
+      Cy.uhi = Math.max(Cy.uhi, Cy.u);
+    } else {
+      Cy.v = +clamp(v, b.min[i], b.max[i]).toPrecision(12);
+      Cy.lo = Math.min(Cy.lo, Cy.v);
+      Cy.hi = Math.max(Cy.hi, Cy.v);
+    }
+    if (etat.mode !== 'cylindre') return;
+    majScene();
+    majVueCylindre();
+    majCommande();
+    if (!opts.leger) majURLDiffere();
+    annoncer(el.curseurCylindre.getAttribute('aria-valuetext'));
+  }
+  // la vue de la courbe : seul l'en-tête change quand la courbe glisse ; la partie parcourue et le
+  // point changent aussi quand c'est la droite
+  function majVueCylindre() {
+    if (el.vignetteCylindre.classList.contains('vue-cachee')) return;
+    if (etat.cylindre.generatrices) dessinerCourbeBase(); else majTeteCylindre();
+  }
+  // ↺ : la courbe revient dans son plan (la droite, au début de la courbe), sans la surface
+  function effacerCylindre() {
+    arreterBalayage();
+    reinitialiserCylindre();
+    if (etat.mode !== 'cylindre') return;
+    majScene();
+    majVueCylindre();
+    majCommande();
+    majURLDiffere();
+  }
+  // la case « Génératrices » : une droite parallèle à l'axe glisse le long de la courbe (cochée), ou
+  // la courbe glisse le long de l'axe ; dans les deux sens, la construction recommence
+  function basculerGeneratrices(actif) {
+    const nouveau = actif === undefined ? !etat.cylindre.generatrices : !!actif;
+    if (nouveau !== etat.cylindre.generatrices) {
+      arreterBalayage();
+      etat.cylindre.generatrices = nouveau;
+      reinitialiserCylindre();
+      if (etat.mode === 'cylindre') { majScene(); majVues2D(); }
+    }
+    majCommande();
+    majURLDiffere();
+  }
   function changerMode(mode) {
     if (!MODES.includes(mode) || mode === etat.mode) return;
     arreterBalayage();
+    const f0 = facteurCadrage();
     etat.mode = mode;
+    // la vue recule un peu en entrant dans l'onglet des cylindres, et revient en le quittant
+    const f1 = facteurCadrage();
+    if (rendu && f1 !== f0) {
+      rendu.vue.dist = clamp(rendu.vue.dist * f1 / f0, 1.5, 40);
+      if (rendu.anim && rendu.finAnim) rendu.finAnim.dist = clamp(rendu.finAnim.dist * f1 / f0, 1.5, 40);
+    }
     majTout();
   }
   function changerLimite(champs) {
@@ -1688,21 +2284,40 @@
   }
 
   // ===========================================================================
-  //  Balayage (un plan traverse la fenêtre) et rotation
+  //  Balayage (un plan traverse la fenêtre ; la courbe d'un cylindre glisse d'un bout à l'autre) et rotation
   // ===========================================================================
   function lancerBalayage(i) {
     if (etat.balayage && etat.balayage.i === i) { arreterBalayage(); return; }
     arreterBalayage();
-    // départ de la phase qui correspond à la position actuelle (i = 3 : la valeur k des courbes de niveau)
+    // départ de la phase qui correspond à la position actuelle (i = 3 : la valeur k des courbes de
+    // niveau ; i = 4 : la courbe d'un cylindre, qui fait un seul aller-retour : le cylindre est alors
+    // construit d'un bout à l'autre de la fenêtre, et la courbe revenue à son point de départ ; ou sa
+    // génératrice, qui va au bout de la courbe)
+    if (i === 4 && axeCylindre() < 0) return;
+    if (i === 4 && etat.cylindre.generatrices) {
+      // une génératrice : elle va jusqu'au bout de la courbe et s'y arrête, le cylindre est construit
+      // (si elle y est déjà, la construction recommence)
+      const Cy = etat.cylindre;
+      if (Cy.u >= 1 - 1e-9) { reinitialiserCylindre(); changerCylindre(0, { leger: true }); }
+      etat.balayage = { i, droite: true, t0: performance.now(), depart: Cy.u, duree: Math.max(1500, (1 - Cy.u) * (REDUIT ? 12000 : 7500)), dernier: 0 };
+      animer();
+      majCommande();
+      return;
+    }
     const [lo, hi] = etendueBalayage(i);
-    const u0 = ((i === 3 ? etat.niveau.k : etat.plans[i].v) - lo) / (hi - lo);
+    const depart = i === 3 ? etat.niveau.k : i === 4 ? etat.cylindre.v : etat.plans[i].v;
+    const u0 = (depart - lo) / (hi - lo);
     const phase = Math.acos(clamp(1 - 2 * u0, -1, 1));
-    etat.balayage = { i, t0: performance.now(), phase, duree: REDUIT ? 16000 : 9000, dernier: 0 };
-    if (i === 3) etat.niveau.actif = true; else etat.plans[i].actif = true;
+    etat.balayage = { i, t0: performance.now(), phase, depart, duree: i === 4 ? (REDUIT ? 18000 : 11000) : REDUIT ? 16000 : 9000, dernier: 0 };
+    if (i === 3) etat.niveau.actif = true; else if (i < 3) etat.plans[i].actif = true;
     animer();
     majCommande();
   }
-  function etendueBalayage(i) { return i === 3 ? etendueK() : [etat.boite.min[i], etat.boite.max[i]]; }
+  function etendueBalayage(i) {
+    if (i === 3) return etendueK();
+    const j = i === 4 ? axeCylindre() : i;
+    return [etat.boite.min[j], etat.boite.max[j]];
+  }
   function arreterBalayage() {
     if (!etat.balayage) return;
     etat.balayage = null;
@@ -1723,11 +2338,28 @@
     const B = etat.balayage;
     if (B && tps - B.dernier > 45) {
       B.dernier = tps;
-      const i = B.i, [lo, hi] = etendueBalayage(i);
-      const u = 0.5 - 0.5 * Math.cos(B.phase + 2 * Math.PI * (tps - B.t0) / B.duree);
-      const pas = G.pasJoli(hi - lo, 400);
-      const v = Math.round((lo + u * (hi - lo)) / pas) * pas;
-      if (i === 3) changerNiveau(v, { leger: true }); else changerPlan(i, v, { leger: true });
+      if (B.droite) {
+        // la génératrice d'un cylindre : de son point de départ au bout de la courbe, sans à-coup
+        const tau = clamp((tps - B.t0) / B.duree, 0, 1);
+        if (axeCylindre() < 0 || !etat.cylindre.generatrices) arreterBalayage();
+        else if (tau < 1) changerCylindre(B.depart + (1 - B.depart) * (0.5 - 0.5 * Math.cos(Math.PI * tau)), { leger: true });
+        else { arreterBalayage(); changerCylindre(1); }
+      } else {
+        const i = B.i, [lo, hi] = etendueBalayage(i);
+        const u = 0.5 - 0.5 * Math.cos(B.phase + 2 * Math.PI * (tps - B.t0) / B.duree);
+        const pas = G.pasJoli(hi - lo, 400);
+        const v = Math.round((lo + u * (hi - lo)) / pas) * pas;
+        if (i === 3) changerNiveau(v, { leger: true });
+        else if (i === 4) {
+          if (tps - B.t0 < B.duree) changerCylindre(v, { leger: true });
+          else {
+            // l'aller-retour est fait : tout le cylindre, la courbe à son point de départ
+            Object.assign(etat.cylindre, { lo, hi });
+            arreterBalayage();
+            changerCylindre(B.depart);
+          }
+        } else changerPlan(i, v, { leger: true });
+      }
     }
     if (!etat.balayage && !etat.rotation) { rendu.surAnimation = null; tPrec = 0; }
   }
@@ -1751,8 +2383,12 @@
     }
     const demi = 14 * Math.PI / 180;
     const fovMin = aspect < 1 ? Math.atan(Math.tan(demi) * aspect) : demi;
-    return clamp(0.84 * r / Math.sin(fovMin), 2.5, 30);
+    return clamp(facteurCadrage() * r / Math.sin(fovMin), 2.5, 30);
   }
+  // la sphère qui contient la fenêtre déborde un peu de la vue (0,84 : la surface est plus grande, et
+  // elle n'atteint guère les coins) ; un cylindre que l'on construit va d'un bout à l'autre de la
+  // fenêtre : la vue recule un peu pour qu'il y tienne en entier
+  function facteurCadrage() { return etat.mode === 'cylindre' ? 0.94 : 0.84; }
   function vueDepart(immediat) {
     if (!rendu) return;
     const v = etat.vueParam || VUE_DEFAUT;
@@ -1779,6 +2415,7 @@
     etat.boite = n;
     for (let i = 0; i < 3; i++) etat.plans[i].v = clamp(etat.plans[i].v, n.min[i], n.max[i]);
     etat.niveau.k = clampK(etat.niveau.k);
+    borneCylindre();
     etat.familles.forEach((F) => { if (!F.perso) F.valeurs = []; });
     remailler();
   }
@@ -1844,8 +2481,10 @@
     });
     if (!ok) return false;
     if (c.onglet && !(opts && opts.garderOnglet)) {
-      // dans l'onglet des courbes de niveau, une fonction z = f(x, y) (un exemple des traces) y reste
-      if (!(etat.mode === 'niveau' && c.onglet === 'traces' && estFonctionXY())) etat.mode = c.onglet;
+      // dans l'onglet des courbes de niveau, une fonction z = f(x, y) (un exemple des traces) y reste ;
+      // de même, dans l'onglet des cylindres, un cylindre
+      const reste = (etat.mode === 'niveau' && c.onglet === 'traces' && estFonctionXY()) || (etat.mode === 'cylindre' && axeCylindre() >= 0);
+      if (!reste) etat.mode = c.onglet;
       majTout();
     }
     vueDepart(!!(opts && opts.immediat));
@@ -1881,6 +2520,18 @@
       return Sn.Ffn(p[0], p[1], p[2]);
     };
     const monde = (tt) => rendu.versMonde([0, 1, 2].map((i) => ray.origine[i] + tt * ray.dir[i]));
+    // un cylindre en construction : seulement la partie déjà dessinée (entre deux positions de la
+    // courbe, ou au-dessus de la partie de la courbe que la droite a parcourue)
+    const ic = etat.mode === 'cylindre' ? axeCylindre() : -1, Cy = etat.cylindre;
+    const tolC = ic < 0 ? 0 : 1e-9 * (b.max[ic] - b.min[ic]);
+    const Bc = ic >= 0 && Cy.generatrices ? courbeBase() : null;
+    const dessine = (p) => {
+      if (ic < 0) return true;
+      if (!Bc) return p[ic] >= Cy.lo - tolC && p[ic] <= Cy.hi + tolC;
+      if (!(Cy.uhi > Cy.ulo)) return false;
+      const u = abscisseCourbe(Bc, p[AUTRES[ic][0]], p[AUTRES[ic][1]]);
+      return u >= Cy.ulo - 1e-6 && u <= Cy.uhi + 1e-6;
+    };
     const n = 260;
     let tp = t0, gp = Gf(monde(t0));
     for (let k = 1; k <= n; k++) {
@@ -1894,7 +2545,7 @@
         }
         const p = monde((a + z) / 2);
         // une vraie racine (pas un saut)
-        if (Math.abs(Gf(p)) < 1e-3 * (1 + Math.abs(gp) + Math.abs(g))) return p;
+        if (Math.abs(Gf(p)) < 1e-3 * (1 + Math.abs(gp) + Math.abs(g)) && dessine(p)) return p;
       }
       tp = tt; gp = g;
     }
@@ -1973,8 +2624,9 @@
       majScene();
       const sep = fr() ? ' ; ' : ', ';
       const coords = '(' + p.map((v) => fmt(v, 3)).join(sep) + ')';
-      const aide = etat.mode === 'traces' ? t('bulleClic') : etat.mode === 'niveau' ? t('bulleClicNiveau') : t('bulleClicLimite');
-      montrerBulle(echapper(coords) + '<br><span class="petit">' + echapper(aide) + '</span>', e.clientX - r.left, e.clientY - r.top);
+      const aide = etat.mode === 'traces' ? t('bulleClic') : etat.mode === 'niveau' ? t('bulleClicNiveau') :
+        etat.mode === 'cylindre' ? (axeCylindre() >= 0 ? t(etat.cylindre.generatrices ? 'bulleClicDroite' : 'bulleClicCylindre') : '') : t('bulleClicLimite');
+      montrerBulle(echapper(coords) + (aide ? '<br><span class="petit">' + echapper(aide) + '</span>' : ''), e.clientX - r.left, e.clientY - r.top);
     });
   }
   function cliquer(e) {
@@ -1989,6 +2641,11 @@
     } else if (etat.mode === 'niveau') {
       // la courbe de niveau qui passe par ce point : k = f(x, y)
       if (estFonctionXY()) changerNiveau(+p[2].toPrecision(4));
+    } else if (etat.mode === 'cylindre') {
+      // la courbe vient dans le plan de ce point, ou la droite passe par ce point (sur la partie déjà
+      // construite)
+      const i = axeCylindre();
+      if (i >= 0) changerCylindre(etat.cylindre.generatrices ? abscisseCourbe(courbeBase(), p[AUTRES[i][0]], p[AUTRES[i][1]]) : arr(i, p[i]));
     } else if (etat.S.forme === 'graphe' && etat.S.axe === 2) {
       changerLimite({ a: +p[0].toPrecision(3), b: +p[1].toPrecision(3) });
     }
@@ -2034,6 +2691,19 @@
     }
     // plusieurs courbes : kx=-1;0;1 (les valeurs de la famille ; kn : les courbes de niveau)
     etat.familles.forEach((F, i) => { if (F.actif && etat.S) q.set(NOM_FAMILLE[i], valeursFamille(i).map((v) => String(+v.toPrecision(6))).join(';')); });
+    // un cylindre : cp=1.5 (la courbe), cb=-2;1.5 (la partie construite) ; ou gen=1 (une génératrice
+    // glisse le long de la courbe), cp=0.4 (son abscisse), cb=0;0.6 (la partie de la courbe parcourue)
+    if (etat.mode === 'cylindre' && axeCylindre() >= 0) {
+      const Cy = etat.cylindre, base = baseCylindre(axeCylindre()), n6 = (v) => String(+v.toPrecision(6));
+      if (Cy.generatrices) {
+        q.set('gen', '1');
+        if (Cy.u !== 0) q.set('cp', n6(Cy.u));
+        if (Cy.ulo !== 0 || Cy.uhi !== 0) q.set('cb', n6(Cy.ulo) + ';' + n6(Cy.uhi));
+      } else {
+        if (Cy.v !== base) q.set('cp', n6(Cy.v));
+        if (Cy.lo !== base || Cy.hi !== base) q.set('cb', n6(Cy.lo) + ';' + n6(Cy.hi));
+      }
+    }
     if (etat.mode === 'limites') {
       q.set('pa', String(etat.limite.a)); q.set('pb', String(etat.limite.b));
       q.set('ch', CHEMINS.filter((c) => etat.limite.chemins[c]).join(',') || '0');
@@ -2146,6 +2816,13 @@
     el.curseurs[3].addEventListener('change', () => { changerNiveau(valCurseurK(+el.curseurs[3].value)); });
     el.actifs[3].addEventListener('change', () => { etat.niveau.actif = el.actifs[3].checked; majTout(); });
     el.balayer[3].addEventListener('click', () => lancerBalayage(3));
+    // la courbe d'un cylindre : sa position, ▶ (elle glisse d'un bout à l'autre), ↺, les génératrices
+    const lireCylindre = () => (etat.cylindre.generatrices ? +el.curseurCylindre.value / 1000 : valCurseur(axeCylindre(), +el.curseurCylindre.value));
+    el.curseurCylindre.addEventListener('input', () => { if (axeCylindre() < 0) return; arreterBalayage(); changerCylindre(lireCylindre(), { leger: true }); });
+    el.curseurCylindre.addEventListener('change', () => { if (axeCylindre() >= 0) changerCylindre(lireCylindre()); });
+    el.balayer[4].addEventListener('click', () => lancerBalayage(4));
+    el.effacerCylindre.addEventListener('click', effacerCylindre);
+    el.caseGeneratrices.addEventListener('change', () => basculerGeneratrices(el.caseGeneratrices.checked));
     // la disposition des vues
     el.btnsDispo.forEach((b) => b.addEventListener('click', () => changerDisposition(b.dataset.dispo)));
     el.zone.addEventListener('click', (e) => {
@@ -2172,14 +2849,22 @@
       const c = e.target.closest('input[data-chemin]');
       if (c) { etat.limite.chemins[c.dataset.chemin] = c.checked; changerLimite({}); }
     });
-    const lirePoint = () => {
+    // le point (a, b) : appliqué sur Entrée ou en quittant le champ, et aussi après une courte pause
+    // pendant la frappe (si les deux valeurs se lisent)
+    let minutPoint = null;
+    const lirePoint = (enFrappe) => {
+      clearTimeout(minutPoint);
       const lire = (txt) => { try { const A = S.analyserSaisie(txt); return A.droite ? NaN : S.evaluer(A.gauche); } catch (_) { return NaN; } };
       const a = lire(el.champPa.value), b = lire(el.champPb.value);
-      if (finie(a) && finie(b)) changerLimite({ a: +a.toPrecision(10), b: +b.toPrecision(10) });
-      else majChoixChemins();
+      if (finie(a) && finie(b)) {
+        const pa = +a.toPrecision(10), pb = +b.toPrecision(10);
+        if (pa !== etat.limite.a || pb !== etat.limite.b) changerLimite({ a: pa, b: pb });
+        else if (!enFrappe) majChoixChemins();
+      } else if (!enFrappe) majChoixChemins();
     };
     [el.champPa, el.champPb].forEach((c) => {
-      c.addEventListener('change', lirePoint);
+      c.addEventListener('change', () => lirePoint(false));
+      c.addEventListener('input', () => { clearTimeout(minutPoint); minutPoint = setTimeout(() => lirePoint(true), 700); });
       c.addEventListener('keydown', (e) => { if (e.key === 'Enter') c.blur(); });
     });
 
@@ -2222,10 +2907,15 @@
           if (!estFonctionXY()) return;
           const [lo, hi] = etendueK();
           changerNiveau(etat.niveau.k + s * G.pasJoli(hi - lo, 40));
+        } else if (etat.mode === 'cylindre') {
+          const i = axeCylindre(), b = etat.boite;
+          if (i >= 0) changerCylindre(etat.cylindre.generatrices ? etat.cylindre.u + s * 0.02 : etat.cylindre.v + s * G.pasJoli(b.max[i] - b.min[i], 40));
         } else changerLimite({ m: +clamp(etat.limite.m + s * 0.1, -3, 3).toFixed(2) });
       };
       switch (e.key) {
-        case '1': case '2': case '3': changerMode(MODES[+e.key - 1]); break;
+        case '1': case '2': case '3': case '4': changerMode(MODES[+e.key - 1]); break;
+        case '0': if (etat.mode === 'cylindre') effacerCylindre(); break;        // le cylindre : on recommence
+        case 'd': case 'D': if (etat.mode === 'cylindre' && axeCylindre() >= 0) basculerGeneratrices(); break;   // une droite glisse, ou la courbe
         case 'ArrowLeft': e.preventDefault(); arreterBalayage(); deplacer(-1); break;
         case 'ArrowRight': e.preventDefault(); arreterBalayage(); deplacer(1); break;
         case 'ArrowUp': case 'ArrowDown':
@@ -2254,6 +2944,7 @@
           e.preventDefault();
           if (etat.mode === 'traces') lancerBalayage(etat.actif);
           else if (etat.mode === 'niveau' && estFonctionXY()) lancerBalayage(3);
+          else if (etat.mode === 'cylindre') lancerBalayage(4);
           break;
         case 'Escape': if (etat.balayage) arreterBalayage(); else quitterSeule(); break;
         case 'g': case 'G': vueSuivante(); break;
@@ -2265,7 +2956,15 @@
     });
 
     const ro = window.ResizeObserver ? new ResizeObserver(redimensionner) : null;
-    if (ro) [el.zone, el.cons3d, el.vignetteCarte, el.vignetteNiveaux].concat(el.vignettes).forEach((e) => ro.observe(e));
+    if (ro) [el.zone, el.cons3d, el.vignetteCarte, el.vignetteNiveaux, el.vignetteCylindre].concat(el.vignettes).forEach((e) => ro.observe(e));
+    if (window.ResizeObserver) new ResizeObserver(ajusterTeteCarte).observe(el.teteCarte);
+    // les polices arrivent après le premier dessin : les vues sont remises en page (la place des
+    // boutons, la hauteur des en-têtes)
+    const apresPolices = () => { tailleAvant = ''; redimensionner(); };
+    if (document.fonts) {
+      if (document.fonts.ready) document.fonts.ready.then(apresPolices);
+      if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', apresPolices);
+    }
     else window.addEventListener('resize', redimensionner);
   }
   function ouvrirAide() {
@@ -2280,7 +2979,7 @@
   let tailleAvant = '';
   function redimensionner() {
     appliquerDisposition();   // l'écran étroit (les vues s'empilent) dépend de la largeur
-    const cle = [el.zone, el.cons3d, el.vignetteCarte, el.vignetteNiveaux].concat(el.vignettes)
+    const cle = [el.zone, el.cons3d, el.vignetteCarte, el.vignetteNiveaux, el.vignetteCylindre].concat(el.vignettes)
       .map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); }).join('|');
     if (cle === tailleAvant) return;
     tailleAvant = cle;
@@ -2355,10 +3054,26 @@
     if (ch) CHEMINS.forEach((c) => { etat.limite.chemins[c] = ch.split(',').includes(c); });
     const m = num('m'); if (m !== null) etat.limite.m = clamp(m, -3, 3);
     const q = num('q'); if (q !== null) etat.limite.p = clamp(q, -3, 3);
+    // un cylindre : la position de la courbe (cp) et la partie construite (cb=lo;hi) ; avec gen=1,
+    // une génératrice glisse le long de la courbe : cp et cb sont ses abscisses (de 0 à 1)
+    if (params.get('gen') === '1') etat.cylindre.generatrices = true;
+    if (axeCylindre() >= 0) {
+      const Cy = etat.cylindre, cp = num('cp'), cb = (params.get('cb') || '').split(';').map(Number);
+      const paire = cb.length === 2 && cb.every(finie);
+      if (Cy.generatrices) {
+        if (cp !== null) Cy.u = cp;
+        if (paire) { Cy.ulo = Math.min(cb[0], cb[1]); Cy.uhi = Math.max(cb[0], cb[1]); }
+      } else {
+        if (cp !== null) Cy.v = cp;
+        if (paire) { Cy.lo = Math.min(cb[0], cb[1]); Cy.hi = Math.max(cb[0], cb[1]); }
+      }
+      borneCylindre();
+    }
     if (params.get('maille') === '0') { etat.maillage = false; el.caseMaillage.checked = false; }
     if (params.get('transl') === '1') { etat.translucide = true; el.caseTranslucide.checked = true; }
     majTout();
-    if (etat.vueParam && rendu) vueDepart(true);
+    // (l'onglet des cylindres, ouvert par l'adresse : son propre cadrage)
+    if ((etat.vueParam || etat.mode === 'cylindre') && rendu) vueDepart(true);
   }
 
   // Accès pour les tests automatisés (Playwright) et la console
@@ -2367,7 +3082,9 @@
     lancerBalayage, arreterBalayage, vuePlan, zoomerFenetre, recadrer, changerLangue, adresse, lienAPartager, pointSousPointeur,
     calculerLimites, verdictLimites, majTout, basculerFamille, changerNombreFamille, valeursAuto,
     changerDisposition, mettreEnGrand, afficherSeule, quitterSeule, changerSeconde, vueSuivante,
-    changerNiveau, etendueK, planXY,
+    changerNiveau, etendueK, planXY, axesSousChemins, sceneChemins: () => sceneChemins,
+    axeCylindre, changerCylindre, effacerCylindre, basculerGeneratrices, courbeBase, pointCourbe,
+    surfaceBalayee: () => surfaceBalayee,
   };
 
   // ===========================================================================
@@ -2398,7 +3115,7 @@
       verifier('panneau : une seule carte', document.querySelectorAll('.panneau .carte').length === 1);
       verifier('panneau : un bouton par exemple', el.exemples.querySelectorAll('.exemple').length === C.CATALOGUE.length);
       verifier('panneau : quatre groupes', el.exemples.querySelectorAll('.exemples-tete').length === 4 && /3\.1/.test(el.exemples.querySelector('.exemples-tete').textContent));
-      verifier('onglets : traces, courbes de niveau et limites', el.onglets.length === 3 && el.onglets.map((b) => b.dataset.mode).join(' ') === MODES.join(' '));
+      verifier('onglets : traces, courbes de niveau, limites et cylindres', el.onglets.length === 4 && el.onglets.map((b) => b.dataset.mode).join(' ') === MODES.join(' '));
       // 3. traces : types
       choisirExemple('ellipsoideEx3', { immediat: true });
       changerPlan(2, 1);
@@ -2434,6 +3151,26 @@
       verifier('n° 6 : chemins vers (2, −1)', /y\+1=m\(x−2\)/.test(el.choixChemins.textContent.replace(/\s+/g, '')) && /y=−1/.test(el.choixChemins.textContent.replace(/\s+/g, '')), el.choixChemins.textContent);
       choisirExemple('tab34', { immediat: true });
       verifier('tab. 3.4 : 1 et −1', el.verdictCourt.classList.contains('div'), el.verdictCourt.textContent);
+      // les chemins dans le plan xy, au niveau des axes (z = 0), et dans la fenêtre ; le long d'un axe,
+      // le chemin prend la place de l'axe
+      if (rendu) {
+        changerLimite({ chemins: { axeX: true, axeY: true, droite: true, parabole: false, paraboleX: false }, m: -3 });
+        const sc = sceneChemins, bt = etat.boite;
+        const pts = sc ? sc.chemins.flatMap((c) => c.lignes.flat().concat(c.fleches.map((f) => f.pointe))) : [];
+        verifier('tab. 3.4 : les chemins dans le plan z = 0', !!sc && sc.z0 === 0 && pts.length > 0 && pts.every((p) => p[2] === 0), sc && sc.z0);
+        const dans = (p) => p[0] >= bt.min[0] - 1e-9 && p[0] <= bt.max[0] + 1e-9 && p[1] >= bt.min[1] - 1e-9 && p[1] <= bt.max[1] + 1e-9;
+        const dr = sc && sc.chemins.find((c) => c.nom === 'droite');
+        verifier('y = −3x : le chemin et ses flèches restent dans la fenêtre', !!dr && Math.abs(dr.T[0] - 0.4) < 1e-6 && Math.abs(dr.T[1] - 0.4) < 1e-6 &&
+          dr.fleches.length === 2 && pts.every(dans), dr && dr.T.join(' ; '));
+        const tr = axesSousChemins();
+        verifier('les axes x et y cèdent la place aux chemins y = 0 et x = 0', tr[0].length === 1 && Math.abs(tr[0][0][0] + 1.2) < 1e-9 &&
+          Math.abs(tr[0][0][1] - 1.2) < 1e-9 && tr[1].length === 1 && !tr[2].length, JSON.stringify(tr));
+        choisirExemple('cahier6', { immediat: true });
+        verifier('n° 6 : chemins vers (2, −1) dans le plan z = 0, les axes entiers', sceneChemins && sceneChemins.z0 === 0 &&
+          !axesSousChemins().some((t) => t.length), JSON.stringify(axesSousChemins()));
+        choisirExemple('cahier8_32', { immediat: true });
+        verifier('n° 8 : fenêtre 0 ≤ z ≤ 20, les chemins au niveau des axes (z = 0)', sceneChemins && sceneChemins.z0 === 0, sceneChemins && sceneChemins.z0);
+      }
       // un chemin décoché : ses flèches disparaissent ; les flèches des chemins restent dans l'onglet des limites
       choisirExemple('ex32_2', { immediat: true });
       const fleches = () => [...rendu.groupesFleches.keys()].filter((n) => n.startsWith('chemins'));
@@ -2450,6 +3187,20 @@
       el.champPa.dispatchEvent(new Event('change'));
       verifier('point (1, 1/2)', etat.limite.a === 1 && etat.limite.b === 0.5, etat.limite.a + ', ' + etat.limite.b);
       verifier('point (1, 1/2) : rationnelle continue', el.verdictCourt.classList.contains('conv'), el.verdictCourt.textContent);
+      // l'en-tête du graphe des chemins grandit après le dessin (une police qui arrive) : le graphe
+      // reprend sous lui et les champs du point (a, b) restent cliquables
+      const policeLarge = document.createElement('style');
+      policeLarge.textContent = '.choix-chemin { padding: 1px 26px 1px 12px !important; } .tete-chemins { font-size: 14px !important; }';
+      document.head.appendChild(policeLarge);
+      const hAvant = el.vignetteCarte.style.getPropertyValue('--h-tete');
+      ajusterTeteCarte();
+      const rTete = el.teteCarte.getBoundingClientRect(), rGraphe = el.svgCarte.getBoundingClientRect(), rA = el.champPa.getBoundingClientRect();
+      const dansEcran = rA.top >= 0 && rA.bottom <= innerHeight && rA.left >= 0 && rA.right <= innerWidth;
+      const dessus = dansEcran ? document.elementFromPoint(rA.left + rA.width / 2, rA.top + rA.height / 2) : el.champPa;
+      verifier('point (a, b) : l’en-tête grandit, le graphe reprend sous lui', el.vignetteCarte.style.getPropertyValue('--h-tete') !== hAvant &&
+        Math.abs(rGraphe.top - rTete.bottom) < 1.5 && dessus === el.champPa, hAvant + ' → ' + el.vignetteCarte.style.getPropertyValue('--h-tete') + ' ; ' + (dessus && (dessus.id || dessus.tagName)));
+      policeLarge.remove();
+      ajusterTeteCarte();
       // une surface qui n'est pas un graphe : pas de chemins
       choisirExemple('sphere', { immediat: true });
       changerMode('limites');
@@ -2656,6 +3407,191 @@
       verifier('anglais : level curves', etat.mode === 'niveau' && /Level curves/.test(el.onglets[1].textContent) && propre(el.teteNiveaux), el.onglets[1].textContent);
       changerLangue('fr');
       basculerFamille(3, false);
+      // 10. les cylindres : la courbe de base glisse le long de l'axe de la variable absente et
+      // laisse la surface derrière elle (la case « Génératrices » décochée, quelle que soit l'adresse)
+      changerMode('traces');
+      basculerGeneratrices(false);
+      choisirExemple('cylParabolique', { immediat: true });
+      verifier('cylindres : z = x² ouvre les traces, la surface entière', etat.mode === 'traces' && (!rendu || rendu.tranche === null));
+      const dist0 = rendu ? rendu.vue.dist : 0;
+      changerMode('cylindre');
+      const Cy = etat.cylindre;
+      const pastilleC = () => { const e = el.teteCylindre.querySelector('.pastille-plan'); return e ? e.textContent.replace(/\s+/g, '') : ''; };
+      verifier('cylindres : l’onglet', etat.mode === 'cylindre' && el.onglets[3].getAttribute('aria-selected') === 'true' && /Cylindres/.test(el.onglets[3].textContent), el.onglets[3].textContent);
+      const libelleC = () => el.varCylindre.textContent.replace(/\s+/g, '');
+      verifier('cylindres : y est absente', axeCylindre() === 1 && libelleC() === 'y=' && el.rangeeCylindre.dataset.axe === '1' && /courbe/.test(el.balayer[4].title) &&
+        /axe des/.test(el.indiceCylindre.textContent) && propre(el.indiceCylindre), el.indiceCylindre.textContent);
+      verifier('cylindres : seulement le curseur de la courbe', !el.colonneCylindre.hidden && !el.curseurCylindre.disabled &&
+        document.querySelectorAll('#commande [data-pour]:not([hidden])').length === 1);
+      verifier('cylindres : la 3D et la courbe de base', (TELEPHONE.matches ? /"v3d" "vc"/ : /"v3d vc"/).test(aires()) && visible(el.cons3d) && visible(el.vignetteCylindre) &&
+        !el.vignettes.some(visible) && !visible(el.vignetteCarte) && !visible(el.vignetteNiveaux), aires());
+      verifier('cylindres : la parabole dans son plan', el.svgCylindre.querySelector('path.g-courbe.p1') && /parabole/.test(el.teteCylindre.textContent) &&
+        pastilleC() === 'y=0' && propre(el.teteCylindre) && el.vignetteCylindre.dataset.axe === '1', el.teteCylindre.textContent);
+      verifier('cylindres : au départ, rien de construit', Cy.v === 0 && Cy.lo === 0 && Cy.hi === 0);
+      if (rendu) {
+        verifier('cylindres : la courbe, sans la surface', rendu.tranche && rendu.tranche.axe === 1 && rendu.tranche.min === 0 && rendu.tranche.max === 0 &&
+          rendu.lignes.has('cyl:courbe') && !rendu.lignes.has('cyl:base') && !rendu.lignes.has('trace:1'));
+        verifier('cylindres : la vue recule un peu', Math.abs(rendu.vue.dist / dist0 - 0.94 / 0.84) < 1e-6, rendu.vue.dist / dist0);
+      }
+      const lignesC = {};
+      const definirLignesC = rendu ? rendu.definirLignes : null;
+      if (rendu) rendu.definirLignes = function (nom, lignes) { lignesC[nom] = lignes; return definirLignesC.apply(this, arguments); };
+      changerCylindre(1.5);
+      verifier('cylindres : la courbe glisse, la surface suit', Cy.v === 1.5 && Cy.lo === 0 && Cy.hi === 1.5 && pastilleC() === 'y=1,5', pastilleC());
+      if (rendu) {
+        verifier('cylindres : la partie construite', rendu.tranche.min === 0 && rendu.tranche.max === 1.5 && rendu.lignes.has('cyl:base') &&
+          rendu.lignes.has('cyl:depl') && rendu.groupesFleches.has('cyl:depl'));
+      }
+      changerCylindre(-1);
+      verifier('cylindres : de l’autre côté, la surface reste', Cy.v === -1 && Cy.lo === -1 && Cy.hi === 1.5 && (!rendu || (rendu.tranche.min === -1 && rendu.tranche.max === 1.5)));
+      if (rendu) {
+        const LC = lignesC['cyl:courbe'], LB = lignesC['cyl:base'];
+        verifier('cylindres : la même courbe dans le plan y = −1 et dans le plan de base', !!LC && !!LB && LC.length === LB.length && LC.length > 0 &&
+          LC.every((l, j) => l.every((p, k) => p[1] === -1 && LB[j][k][1] === 0 && p[0] === LB[j][k][0] && p[2] === LB[j][k][2] && Math.abs(p[2] - p[0] * p[0]) < 1e-9)));
+      }
+      const uC = adresse();
+      verifier('adresse : cylindre', /[?&]t=cylindre/.test(uC) && /[?&]cp=-1(&|$)/.test(uC) && /[?&]cb=-1%3B1\.5(&|$)/.test(uC) && !/[?&]gen=/.test(uC), uC);
+      el.curseurCylindre.value = 1000; el.curseurCylindre.dispatchEvent(new Event('input'));
+      verifier('cylindres : le curseur', Cy.v === etat.boite.max[1] && Cy.hi === etat.boite.max[1] && Cy.lo === -1, JSON.stringify(Cy));
+      lancerBalayage(4);
+      verifier('cylindres : ▶, la courbe glisse', etat.balayage && etat.balayage.i === 4 && !etat.balayage.droite && el.balayer[4].classList.contains('en-cours') && !el.balayer[1].classList.contains('en-cours'));
+      el.effacerCylindre.click();
+      verifier('cylindres : ↺, on recommence', !etat.balayage && Cy.v === 0 && Cy.lo === 0 && Cy.hi === 0 && pastilleC() === 'y=0' && (!rendu || rendu.tranche.max === 0));
+      // 11. la case « Génératrices » : la construction recommence, et le curseur fait glisser le long
+      // de la parabole (de gauche à droite) une droite parallèle à l'axe des y
+      changerCylindre(1.5);
+      el.caseGeneratrices.checked = true; el.caseGeneratrices.dispatchEvent(new Event('change'));
+      verifier('génératrices : la construction recommence', Cy.generatrices && Cy.v === 0 && Cy.lo === 0 && Cy.hi === 0 && Cy.u === 0 && Cy.ulo === 0 && Cy.uhi === 0 &&
+        (!rendu || (rendu.tranche === null && !rendu.surface && !rendu.lignes.has('cyl:base') && !rendu.groupesFleches.has('cyl:depl') && !rendu.lignes.has('cyl:gen'))));
+      verifier('génératrices : le curseur est celui de la droite', el.rangeeCylindre.dataset.axe === 'g' && libelleC() === '(x,z)=' && +el.curseurCylindre.value === 0 &&
+        /droite/.test(el.indiceCylindre.textContent) && /droite/.test(el.balayer[4].title) && /droite/.test(el.effacerCylindre.title) && /^\(.2, 4\)$/.test(el.valCylindre.textContent) &&
+        propre(el.indiceCylindre), el.valCylindre.textContent + ' | ' + el.indiceCylindre.textContent);
+      const B1 = courbeBase();
+      verifier('génératrices : la parabole est parcourue de gauche à droite', B1.brins.length === 1 && !B1.brins[0].ferme && B1.brins[0].pts[0][0] === -2 && B1.brins[0].cum[0] === 0 &&
+        Math.abs(B1.brins[0].cum[B1.brins[0].cum.length - 1] - 1) < 1e-12 && B1.reperes.length === 14);
+      changerCylindre(0.5);
+      const Q1 = pointCourbe(B1, 0.5).p;
+      verifier('génératrices : à mi-chemin, la droite passe par le sommet', Cy.u === 0.5 && Cy.ulo === 0 && Cy.uhi === 0.5 && Math.abs(Q1[0]) < 1e-3 && Math.abs(Q1[1]) < 1e-3, JSON.stringify(Q1));
+      verifier('génératrices : l’en-tête et le curseur donnent le point', el.vignetteCylindre.dataset.axe === 'g' && pastilleC() === '(0,0)' && /parabole/.test(el.teteCylindre.textContent) &&
+        propre(el.teteCylindre) && +el.curseurCylindre.value === 500 && el.valCylindre.textContent === '(0, 0)', pastilleC() + ' | ' + el.valCylindre.textContent);
+      verifier('génératrices : la vue de la courbe', !!el.svgCylindre.querySelector('path.g-courbe.pale.p1') && el.svgCylindre.querySelectorAll('path.g-courbe.p1').length === 2 &&
+        el.svgCylindre.querySelectorAll('circle.g-generatrice.laissee').length === 7 && el.svgCylindre.querySelectorAll('circle.g-generatrice:not(.laissee)').length === 1,
+        el.svgCylindre.querySelectorAll('circle.g-generatrice.laissee').length);
+      // les normales du ruban et celles du maillage de la surface : du même côté (le pire produit scalaire)
+      const accordNormales = () => {
+        const Mr = surfaceBalayee.M, M0 = etat.M, n = Mr.positions.length / 3;
+        let pire = 1;
+        for (let s = 0; s < n; s += Math.max(1, Math.floor(n / 40))) {
+          let d2 = Infinity, j0 = 0;
+          for (let j = 0; j < M0.positions.length; j += 3) {
+            const d = (M0.positions[j] - Mr.positions[3 * s]) ** 2 + (M0.positions[j + 1] - Mr.positions[3 * s + 1]) ** 2 + (M0.positions[j + 2] - Mr.positions[3 * s + 2]) ** 2;
+            if (d < d2) { d2 = d; j0 = j; }
+          }
+          pire = Math.min(pire, M0.normales[j0] * Mr.normales[3 * s] + M0.normales[j0 + 1] * Mr.normales[3 * s + 1] + M0.normales[j0 + 2] * Mr.normales[3 * s + 2]);
+        }
+        return pire;
+      };
+      if (rendu) {
+        const D = lignesC['cyl:droite'], Gn = lignesC['cyl:gen'], bo = etat.boite;
+        verifier('génératrices : la droite, parallèle à l’axe des y, d’un bout à l’autre de la fenêtre', !!D && D.length === 1 && D[0].length === 2 && D[0][0][1] === bo.min[1] &&
+          D[0][1][1] === bo.max[1] && D[0][0][0] === D[0][1][0] && D[0][0][2] === D[0][1][2] && Math.abs(D[0][0][0]) < 1e-3);
+        verifier('génératrices : celles que la droite laisse derrière elle', !!Gn && Gn.length === 7 &&
+          Gn.every((l) => l[0][0] < 0 && l[0][0] === l[1][0] && Math.abs(l[0][2] - l[0][0] * l[0][0]) < 1e-4 && l[0][1] === bo.min[1] && l[1][1] === bo.max[1]));
+        verifier('génératrices : la courbe reste dans son plan', lignesC['cyl:courbe'].every((l) => l.every((p) => p[1] === 0)) && rendu.tranche === null && !rendu.lignes.has('cyl:base'));
+        const Mr = surfaceBalayee ? surfaceBalayee.M : null;
+        let ruban = !!Mr && Mr.indices.length > 0 && !!rendu.surface && rendu.surface.n === Mr.indices.length;
+        if (ruban) {
+          for (let k = 0; k < Mr.positions.length; k += 3) {
+            const x = Mr.positions[k], y = Mr.positions[k + 1], z = Mr.positions[k + 2];
+            if (x > 1e-3 || (Math.abs(y - bo.min[1]) > 1e-6 && Math.abs(y - bo.max[1]) > 1e-6) || Math.abs(z - x * x) > 1e-4 || !(Mr.normales[k + 2] > 0) || Mr.normales[k + 1] !== 0) { ruban = false; break; }
+          }
+        }
+        verifier('génératrices : la surface au-dessus de la partie parcourue de la parabole', ruban);
+        verifier('génératrices : les normales du ruban, comme celles de la surface', accordNormales() > 0.9, accordNormales());
+      }
+      changerCylindre(0.2);
+      verifier('génératrices : la droite recule, la surface reste', Cy.u === 0.2 && Cy.ulo === 0 && Cy.uhi === 0.5 && (!rendu || (surfaceBalayee.uhi === 0.5 && lignesC['cyl:droite'][0][0][0] < -0.5)));
+      const uG = adresse();
+      verifier('adresse : génératrice', /[?&]t=cylindre/.test(uG) && /[?&]gen=1(&|$)/.test(uG) && /[?&]cp=0\.2(&|$)/.test(uG) && /[?&]cb=0%3B0\.5(&|$)/.test(uG), uG);
+      // les autres onglets : le maillage de la surface ; la construction est retrouvée au retour
+      changerMode('traces');
+      if (rendu) verifier('génératrices : la surface entière dans les traces', surfaceBalayee === null && !!rendu.surface && rendu.surface.n === etat.M.indices.length && !rendu.lignes.has('cyl:droite') && !rendu.lignes.has('cyl:gen'));
+      changerMode('cylindre');
+      verifier('génératrices : la construction est retrouvée', Cy.u === 0.2 && Cy.uhi === 0.5 && (!rendu || (!!surfaceBalayee && rendu.surface.n === surfaceBalayee.M.indices.length && rendu.lignes.has('cyl:droite'))));
+      el.curseurCylindre.value = 1000; el.curseurCylindre.dispatchEvent(new Event('input'));
+      verifier('génératrices : au bout de la courbe, tout le cylindre', Cy.u === 1 && Cy.uhi === 1 && el.valCylindre.textContent === '(2, 4)' && (!rendu || accordNormales() > 0.9), el.valCylindre.textContent);
+      lancerBalayage(4);
+      verifier('génératrices : ▶ au bout de la courbe, la construction recommence', !!etat.balayage && etat.balayage.droite === true && Cy.u === 0 && Cy.uhi === 0 && el.balayer[4].classList.contains('en-cours'));
+      lancerBalayage(4);
+      verifier('génératrices : ▶ de nouveau, la droite s’arrête', !etat.balayage && !el.balayer[4].classList.contains('en-cours'));
+      changerCylindre(0.3);
+      el.effacerCylindre.click();
+      verifier('génératrices : ↺, on recommence', Cy.u === 0 && Cy.ulo === 0 && Cy.uhi === 0 && (!rendu || !rendu.surface));
+      // un cercle : un tour dans le sens direct, à partir de son point le plus à droite
+      choisirExemple('cylAxeZ', { immediat: true });
+      const B2 = courbeBase();
+      changerCylindre(0.25);
+      const Q2 = pointCourbe(B2, 0.25).p;
+      verifier('génératrices : le cercle, un tour dans le sens direct à partir de (1, 0)', etat.mode === 'cylindre' && Cy.generatrices && B2.brins.length === 1 && B2.brins[0].ferme &&
+        Math.abs(B2.brins[0].pts[0][0] - 1) < 1e-3 && Math.abs(B2.brins[0].pts[0][1]) < 0.05 && Math.abs(Q2[0]) < 0.05 && Math.abs(Q2[1] - 1) < 1e-2 && libelleC() === '(x,y)=' &&
+        (!rendu || accordNormales() > 0.9), JSON.stringify([B2.brins[0].pts[0], Q2]));
+      choisirExemple('cylAxeX', { immediat: true });
+      changerCylindre(0.6);
+      verifier('génératrices : y² + z² = 1, une droite parallèle à l’axe des x', axeCylindre() === 0 && Cy.u === 0.6 && libelleC() === '(y,z)=' && (!rendu || accordNormales() > 0.9));
+      choisirExemple('cahier8', { immediat: true });
+      changerCylindre(1);
+      verifier('génératrices : z = sin y', axeCylindre() === 0 && Cy.uhi === 1 && (!rendu || accordNormales() > 0.9));
+      // deux brins : l'hyperbole x² − y² = 1, la branche de gauche d'abord, chacune de bas en haut
+      chargerSurface('x^2 - y^2 = 1', {}); majTout();
+      const B3 = courbeBase();
+      changerCylindre(0.75);
+      verifier('génératrices : les deux branches d’une hyperbole', B3.brins.length === 2 && B3.brins[0].pts[0][0] < 0 && B3.brins[1].pts[0][0] > 0 &&
+        B3.brins[0].pts[0][1] < B3.brins[0].pts[B3.brins[0].pts.length - 1][1] && Math.abs(B3.brins[1].cum[0] - B3.brins[0].cum[B3.brins[0].cum.length - 1]) < 1e-12 &&
+        pointCourbe(B3, 0.75).j === 1 && (!rendu || accordNormales() > 0.9), B3.brins.length);
+      changerLangue('en');
+      verifier('anglais : rulings', /line parallel to the z-axis/.test(el.indiceCylindre.textContent) && /line/.test(el.balayer[4].title) && propre(el.indiceCylindre), el.indiceCylindre.textContent);
+      changerLangue('fr');
+      // la case décochée : la construction recommence, et c'est de nouveau la courbe qui glisse
+      el.caseGeneratrices.checked = false; el.caseGeneratrices.dispatchEvent(new Event('change'));
+      verifier('génératrices décochées : la construction recommence, la courbe glisse', !Cy.generatrices && Cy.u === 0 && Cy.uhi === 0 && Cy.v === 0 && Cy.hi === 0 &&
+        el.rangeeCylindre.dataset.axe === '2' && libelleC() === 'z=' && !el.svgCylindre.querySelector('circle.g-generatrice') && !el.svgCylindre.querySelector('path.g-courbe.pale') &&
+        (!rendu || (surfaceBalayee === null && !!rendu.tranche && rendu.tranche.max === 0 && !rendu.lignes.has('cyl:droite') && !rendu.lignes.has('cyl:gen') && rendu.surface.n === etat.M.indices.length)));
+      if (rendu) rendu.definirLignes = definirLignesC;
+      // un autre cylindre reste dans l'onglet : l'axe change
+      choisirExemple('cylAxeZ', { immediat: true });
+      verifier('cylindres : x² + y² = 1 y reste, l’axe des z', etat.mode === 'cylindre' && axeCylindre() === 2 && /cercle/.test(el.teteCylindre.textContent) &&
+        el.svgCylindre.querySelector('path.g-courbe.p2') && libelleC() === 'z=' && pastilleC() === 'z=0', el.teteCylindre.textContent);
+      choisirExemple('cylAxeX', { immediat: true });
+      verifier('cylindres : y² + z² = 1, l’axe des x', etat.mode === 'cylindre' && axeCylindre() === 0 && el.svgCylindre.querySelector('path.g-courbe.p0') && libelleC() === 'x=');
+      changerCylindre(2);
+      // les autres onglets : la surface entière ; la construction est retrouvée au retour
+      changerMode('traces');
+      if (rendu) verifier('cylindres : la surface entière dans les traces', rendu.tranche === null && !rendu.lignes.has('cyl:courbe') && !rendu.groupesFleches.has('cyl:depl'));
+      changerMode('cylindre');
+      verifier('cylindres : la construction est retrouvée', Cy.v === 2 && Cy.lo === 0 && Cy.hi === 2 && (!rendu || rendu.tranche.max === 2));
+      // la fenêtre agrandie puis recadrée : la partie construite y reste
+      zoomerFenetre(1 / 1.5);
+      verifier('cylindres : la partie construite reste dans la fenêtre', Cy.hi <= etat.boite.max[0] && Cy.lo >= etat.boite.min[0] && Cy.v <= Cy.hi && Cy.lo <= 0, JSON.stringify(Cy));
+      recadrer();
+      // aucune variable absente : un message, le curseur inutilisable, la surface entière
+      choisirExemple('ellipsoideEx3', { immediat: true });
+      verifier('cylindres : un ellipsoïde ouvre les traces', etat.mode === 'traces');
+      changerMode('cylindre');
+      verifier('cylindres, aucune variable absente : message', axeCylindre() === -1 && /absente/.test(el.etiqCylindre.textContent) && el.curseurCylindre.disabled &&
+        !el.svgCylindre.querySelector('path.g-courbe') && el.colonneCylindre.classList.contains('sans-cylindre') && propre(el.etiqCylindre), el.etiqCylindre.textContent);
+      if (rendu) verifier('cylindres, aucune variable absente : la surface entière', rendu.tranche === null && !rendu.lignes.has('cyl:courbe'));
+      lancerBalayage(4);
+      verifier('cylindres, aucune variable absente : ▶ sans effet', !etat.balayage);
+      // un plan (deux variables absentes) : la dernière donne l'axe
+      chargerSurface('z = 2', {}); majTout();
+      verifier('cylindres : le plan z = 2, une droite qui glisse le long de l’axe des y', axeCylindre() === 1 && el.svgCylindre.querySelector('path.g-courbe.p1') && !el.curseurCylindre.disabled);
+      // anglais
+      changerLangue('en');
+      choisirExemple('cahier8', { immediat: true });
+      verifier('anglais : cylinders', etat.mode === 'cylindre' && /Cylinders/.test(el.onglets[3].textContent) && /x-axis/.test(el.indiceCylindre.textContent) &&
+        propre(el.teteCylindre) && propre(el.indiceCylindre) && pastilleC() === 'x=0', el.indiceCylindre.textContent);
+      changerLangue('fr');
+      dispositionsParDefaut(); majDisposition();
       changerMode('traces');
       if (langueDepart !== 'fr') changerLangue(langueDepart);
       choisirExemple(EXEMPLE_DEFAUT, { immediat: true });

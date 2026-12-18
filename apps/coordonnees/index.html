@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coordonnées et changements de variables — UQTR</title>
+<meta name="claude:search" content="Application de mathématiques (calcul à plusieurs variables) : coordonnées cylindriques et sphériques d'un point, surfaces de coordonnées, régions de l'espace et intégrales triples, transformations du plan et jacobien. On glisse des curseurs et des points dans une vue 3D et des graphes 2D. Ressemble à une figure Desmos 3D, aux couleurs vert et or.">
+<link rel="stylesheet" href="../map1007-commun/katex/katex.min.css">
+<link rel="stylesheet" href="../map1007-commun/style.css">
+<link rel="stylesheet" href="../map1007-commun/proto.css">
+<script>
+  // Intégrée dans une page de mathopo.ca (index.html?embed=1) : sans en-tête, avec la police
+  // et les gris du site (règles « .integre » à la fin de style.css).
+  if (/[?&]embed=1(&|#|$)/.test(location.search)) {
+    document.documentElement.classList.add('integre');
+    var police = document.createElement('link');
+    police.rel = 'stylesheet';
+    police.href = 'https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(police);
+    // Sur un écran étroit, l'application défile comme une page : la page du site
+    // ajuste la hauteur du cadre à celle de l'application.
+    if (window.parent !== window) {
+      var envoyer = function () {
+        parent.postMessage({ type: 'mathopo:hauteur', hauteur: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+      };
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.ResizeObserver) new ResizeObserver(envoyer).observe(document.body);
+        envoyer();
+      });
+      window.addEventListener('load', envoyer);
+    }
+  }
+</script>
+<style>
+  .titre-graphe .katex { font-size: 1em; }
+  .fiche-coord { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 3px 8px; align-items: baseline; font-size: 13px; }
+  .fiche-coord .tete { font-size: 11.5px; color: var(--texte-2); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+  .fiche-coord .val { overflow-x: auto; scrollbar-width: none; }
+  .fiche-coord .val .katex { font-size: 1.1em; }
+  .fiche-coord .actif { color: var(--vert-fonce); }
+  .saisie-pt { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 5px; align-items: center; margin-top: 4px; }
+  .saisie-pt .lib { font-size: 12.5px; color: var(--texte-2); white-space: nowrap; }
+  .saisie-pt .lib .katex { font-size: 1.02em; color: var(--texte); }
+  .surf-ligne { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 2px 8px; align-items: start; padding: 6px 0; border-top: 1px dashed var(--bord); }
+  .surf-ligne:first-of-type { border-top: 0; }
+  .surf-ligne .pastille-c { margin-top: 4px; }
+  .surf-ligne .nom { font-size: 13px; color: var(--texte-2); }
+  .surf-ligne .eq .katex { font-size: 1.06em; }
+  .note-morph { font-size: 12px; color: var(--texte-2); }
+  /* quatre onglets : les noms courts plus tôt */
+  @container zone (max-width: 900px) { .onglet-nom .long { display: none; } .onglet-nom .court { display: inline; } }
+</style>
+</head>
+<body>
+
+<header class="entete">
+  <img src="../map1007-commun/logo-uqtr.png" alt="UQTR" class="logo">
+  <div class="titre">
+    <h1>Coordonnées et changements de variables</h1>
+    <p class="sous-titre">Coordonnées cylindriques et sphériques, surfaces de coordonnées, régions et intégrales triples, transformations du plan et jacobien (sections 6.4 et 7.2 à 7.5).</p>
+  </div>
+  <nav class="actions">
+    <button id="btn-aide" class="btn" type="button" title="Aide">?&nbsp;Aide</button>
+    <button id="btn-panneau" class="btn masque-etroit" type="button" aria-pressed="true" title="Afficher ou masquer le panneau (touche P)">Panneau</button>
+    <button id="btn-plein-ecran" class="btn" type="button" title="Plein écran">⛶<span class="libelle">&nbsp;Plein écran</span></button>
+  </nav>
+</header>
+
+<main class="principal">
+  <section class="zone-graphe proto" id="zone" data-dispo="duo" style="--nb-onglets: 4" aria-label="Les vues">
+    <div class="entete-zone">
+      <div class="onglets" role="tablist" aria-label="Ce que l’on étudie">
+        <button class="onglet" role="tab" type="button" data-mode="point" aria-selected="true" title="Les coordonnées d’un point (touche 1)">
+          <span class="onglet-nom"><span class="long">Le point</span><span class="court">Point</span></span>
+          <span class="onglet-formule"><span class="m long" id="formule-point">(r, \theta, z)</span><span class="m court">P</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="surfaces" aria-selected="false" title="Les surfaces de coordonnées (touche 2)">
+          <span class="onglet-nom"><span class="long">Surfaces de coordonnées</span><span class="court">Surfaces</span></span>
+          <span class="onglet-formule"><span class="m long" id="formule-surfaces">r = a,\ \theta = b,\ z = c</span><span class="m court">= \text{cte}</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="regions" aria-selected="false" title="Les régions et les intégrales triples (touche 3)">
+          <span class="onglet-nom"><span class="long">Régions et intégrales</span><span class="court">Régions</span></span>
+          <span class="onglet-formule"><span class="m long">\iiint_E f\,dV</span><span class="m court">\iiint</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="plan" aria-selected="false" title="Les transformations du plan et le jacobien (touche 4)">
+          <span class="onglet-nom"><span class="long">Transformations du plan</span><span class="court">Plan</span></span>
+          <span class="onglet-formule"><span class="m long">(u, v) \mapsto (x, y)</span><span class="m court">\mathcal{J}</span></span>
+        </button>
+      </div>
+      <div class="segment" id="systeme" role="group" aria-label="Le système de coordonnées">
+        <button type="button" data-valeur="cyl" aria-pressed="true" title="Coordonnées cylindriques (touche C)">Cylindriques</button>
+        <button type="button" data-valeur="sph" aria-pressed="false" title="Coordonnées sphériques (touche S)">Sphériques</button>
+      </div>
+    </div>
+
+    <div class="vue3d-conteneur case-A" id="c3d">
+      <canvas class="vue3d" id="canvas3d" role="img" aria-label="La vue en trois dimensions"></canvas>
+      <div class="etiquettes" aria-hidden="true"></div>
+      <div class="titre-graphe" id="titre-3d"></div>
+      <div class="outils-3d">
+        <div class="vues-rapides" role="group" aria-label="Points de vue">
+          <button type="button" class="btn mini" data-vue="3d" title="Vue en perspective (touche V)">3D</button>
+          <button type="button" class="btn mini" data-vue="xy" title="Vue de dessus : le plan xy">xy</button>
+          <button type="button" class="btn mini" data-vue="xz" title="Vue de côté : le plan xz">xz</button>
+        </div>
+      </div>
+      <p id="message-3d" class="message-3d" hidden></p>
+    </div>
+    <div class="vignette case-A" id="v-uv" hidden>
+      <div class="vignette-tete" id="tete-uv"></div>
+      <svg class="graphe2d" role="img" aria-label="La région dans le plan uv"></svg>
+      <div class="etiquettes" aria-hidden="true"></div>
+    </div>
+    <div class="vignette case-B" id="v-dessus">
+      <div class="vignette-tete" id="tete-dessus"></div>
+      <svg class="graphe2d" role="img" aria-label="Vue de dessus : le plan xy"></svg>
+      <div class="etiquettes" aria-hidden="true"></div>
+    </div>
+    <div class="vignette case-C" id="v-demi">
+      <div class="vignette-tete" id="tete-demi"></div>
+      <svg class="graphe2d" role="img" aria-label="Le demi-plan vertical qui contient le point"></svg>
+      <div class="etiquettes" aria-hidden="true"></div>
+    </div>
+    <div class="vignette case-B" id="v-coupe" hidden>
+      <div class="vignette-tete" id="tete-coupe"></div>
+      <svg class="graphe2d" role="img" aria-label="La coupe de la région par un demi-plan"></svg>
+      <div class="etiquettes" aria-hidden="true"></div>
+    </div>
+    <div class="vignette case-B" id="v-xy" hidden>
+      <div class="vignette-tete" id="tete-xy"></div>
+      <svg class="graphe2d" role="img" aria-label="L’image de la région dans le plan xy"></svg>
+      <div class="etiquettes" aria-hidden="true"></div>
+    </div>
+
+    <div class="commande" id="commande"></div>
+
+    <div class="barre-outils">
+      <div class="groupe-btn">
+        <button id="btn-recadrer" class="btn" type="button" title="Revenir à la vue de départ (double-clic, touche F)">Recadrer</button>
+      </div>
+      <label class="bascule" title="Les courbes de grille sur les surfaces (touche M)"><input id="case-maillage" type="checkbox" checked><span>Maillage</span></label>
+      <label class="bascule" id="bascule-translucide" title="Le solide translucide (touche T)"><input id="case-translucide" type="checkbox"><span>Translucide</span></label>
+      <label class="bascule" title="Rotation automatique (touche R)"><input id="case-rotation" type="checkbox"><span>Rotation</span></label>
+    </div>
+    <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  </section>
+
+  <aside class="panneau" id="panneau">
+
+    <!-- ===== Le point ===== -->
+    <section class="carte" data-pour="point surfaces">
+      <h2>Le point <span class="m">P</span></h2>
+      <div class="fiche-coord" id="fiche-coord"></div>
+      <div class="saisie-pt">
+        <span class="lib m">(x,y,z)</span>
+        <input class="saisie-courte" id="sx" type="text" spellcheck="false" autocomplete="off" aria-label="x">
+        <input class="saisie-courte" id="sy" type="text" spellcheck="false" autocomplete="off" aria-label="y">
+        <input class="saisie-courte" id="sz" type="text" spellcheck="false" autocomplete="off" aria-label="z">
+        <span class="lib m" id="lib-curv">(r,\theta,z)</span>
+        <input class="saisie-courte" id="s1" type="text" spellcheck="false" autocomplete="off" aria-label="première coordonnée">
+        <input class="saisie-courte" id="s2" type="text" spellcheck="false" autocomplete="off" aria-label="deuxième coordonnée">
+        <input class="saisie-courte" id="s3" type="text" spellcheck="false" autocomplete="off" aria-label="troisième coordonnée">
+      </div>
+      <p class="indice">Tapez des valeurs exactes (<code>2sqrt(3)</code>, <code>7pi/4</code>), puis Entrée. On peut aussi glisser le point dans les vues 2D.</p>
+      <p id="erreur-pt" class="erreur" hidden></p>
+    </section>
+
+    <section class="carte" data-pour="point">
+      <h2>Le calcul</h2>
+      <ol class="etapes" id="etapes"></ol>
+    </section>
+
+    <section class="carte" data-pour="surfaces" hidden>
+      <h2>Les trois surfaces</h2>
+      <div id="liste-surfaces"></div>
+      <p class="indice" id="indice-surfaces"></p>
+    </section>
+
+    <!-- ===== Régions ===== -->
+    <section class="carte" data-pour="regions" hidden>
+      <h2>La région <span class="m">\tilde{E}</span></h2>
+      <div class="champs" id="champs-region"></div>
+      <p id="erreur-region" class="erreur" hidden></p>
+    </section>
+    <section class="carte" data-pour="regions" hidden>
+      <h2>L’intégrale triple</h2>
+      <label class="champ-terme"><span class="m" style="white-space:nowrap">f(x,y,z) =</span><input id="champ-f3" type="text" spellcheck="false" autocomplete="off" value="1"></label>
+      <p id="erreur-f3" class="erreur" hidden></p>
+      <div class="formule" id="formule-region"></div>
+      <div class="resultat" id="resultat-region"></div>
+    </section>
+
+    <!-- ===== Plan ===== -->
+    <section class="carte" data-pour="plan" hidden>
+      <h2>La transformation <span class="m">T</span></h2>
+      <div class="champs">
+        <span class="lib m">x =</span><input id="champ-tx" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">y =</span><input id="champ-ty" type="text" spellcheck="false" autocomplete="off">
+      </div>
+      <p id="erreur-t" class="erreur" hidden></p>
+      <div class="formule" id="formule-jacobien"></div>
+    </section>
+    <section class="carte" data-pour="plan" hidden>
+      <h2>La région <span class="m">\tilde{D}</span></h2>
+      <div class="champs" id="champs-plan"></div>
+      <p id="erreur-plan" class="erreur" hidden></p>
+      <label class="champ-terme" style="margin-top:8px"><span class="m" style="white-space:nowrap">f(x,y) =</span><input id="champ-f2" type="text" spellcheck="false" autocomplete="off" value="1"></label>
+      <p id="erreur-f2" class="erreur" hidden></p>
+      <div class="formule" id="formule-plan"></div>
+      <div class="resultat" id="resultat-plan"></div>
+      <p class="indice" id="indice-cellule"></p>
+    </section>
+
+    <section class="carte">
+      <h2>Exemples</h2>
+      <div id="exemples"></div>
+    </section>
+
+    <p class="pied">Coordonnées et changements de variables · UQTR · P.-O. Parisé · 2026</p>
+  </aside>
+</main>
+
+<dialog id="aide">
+  <div class="aide-corps">
+    <h2>Coordonnées et changements de variables</h2>
+    <ul>
+      <li><b>Le point :</b> les coordonnées cylindriques <span class="m">(r, \theta, z)</span> ou sphériques <span class="m">(\rho, \theta, \phi)</span> d’un point, avec leur construction en 3D, la vue de dessus (l’angle <span class="m">\theta</span>) et le demi-plan vertical qui contient le point (la hauteur <span class="m">z</span> ou l’angle <span class="m">\phi</span>). Le calcul est fait comme dans les diapositives, en valeurs exactes quand c’est possible. On prend <span class="m">0 \le \theta < 2\pi</span> et <span class="m">0 \le \phi \le \pi</span>.</li>
+      <li><b>Surfaces de coordonnées :</b> les surfaces où une coordonnée est constante (cylindre <span class="m">r = a</span>, demi-plan <span class="m">\theta = b</span>, plan <span class="m">z = c</span> ; sphère <span class="m">\rho = a</span>, cône <span class="m">\phi = c</span>) et leurs équations cartésiennes. Elles se coupent au point <span class="m">P</span>, et deux d’entre elles se coupent le long d’une courbe de coordonnée.</li>
+      <li><b>Régions et intégrales :</b> une région décrite par des bornes en coordonnées cylindriques ou sphériques (les bornes peuvent dépendre des autres variables), sa coupe par un demi-plan <span class="m">\theta = \theta_0</span>, et l’intégrale triple avec le jacobien (<span class="m">r</span> ou <span class="m">\rho^2 \sin\phi</span>). Le curseur <b>Ẽ → E</b> déforme la boîte de l’espace des coordonnées en la région de l’espace <span class="m">xyz</span>.</li>
+      <li><b>Transformations du plan :</b> une transformation <span class="m">x = x(u, v)</span>, <span class="m">y = y(u, v)</span>, l’image de la grille et de la région, le jacobien et l’aire d’une petite cellule (glisser le point dans le plan <span class="m">uv</span>).</li>
+      <li><b>Vue 3D :</b> glisser = tourner, molette = rapprocher, double-clic = recadrer. <b>Clavier :</b> <kbd>1</kbd>–<kbd>4</kbd> l’onglet, <kbd>C</kbd> / <kbd>S</kbd> le système, <kbd>Espace</kbd> animer, <kbd>F</kbd> recadrer, <kbd>R</kbd> rotation, <kbd>M</kbd> maillage, <kbd>T</kbd> translucide, <kbd>P</kbd> panneau.</li>
+    </ul>
+    <div class="rangee droite"><button class="btn primaire" type="button" data-fermer>Fermer</button></div>
+  </div>
+</dialog>
+
+<script src="../map1007-commun/katex/katex.min.js"></script>
+<script src="../map1007-commun/expr.js"></script>
+<script src="../map1007-commun/geometrie.js"></script>
+<script src="../map1007-commun/rendu3d.js"></script>
+<script src="../map1007-commun/cadre.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

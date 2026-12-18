@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Champs vectoriels et théorème de Green — UQTR</title>
+<meta name="claude:search" content="Application de mathématiques (calcul vectoriel) : un champ de vecteurs du plan dessiné par des flèches et un écoulement de particules, le travail le long d'une courbe paramétrée et la question « ce champ est-il conservatif ? » avec deux chemins, le rotationnel et un potentiel. Ressemble à une figure Desmos de champ de vecteurs, aux couleurs vert et or.">
+<link rel="stylesheet" href="../map1007-commun/katex/katex.min.css">
+<link rel="stylesheet" href="../map1007-commun/style.css">
+<link rel="stylesheet" href="../map1007-commun/proto.css">
+<script>
+  // Intégrée dans une page de mathopo.ca (index.html?embed=1) : sans en-tête, avec la police
+  // et les gris du site (règles « .integre » à la fin de style.css).
+  if (/[?&]embed=1(&|#|$)/.test(location.search)) {
+    document.documentElement.classList.add('integre');
+    var police = document.createElement('link');
+    police.rel = 'stylesheet';
+    police.href = 'https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(police);
+    // Sur un écran étroit, l'application défile comme une page : la page du site
+    // ajuste la hauteur du cadre à celle de l'application.
+    if (window.parent !== window) {
+      var envoyer = function () {
+        parent.postMessage({ type: 'mathopo:hauteur', hauteur: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+      };
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.ResizeObserver) new ResizeObserver(envoyer).observe(document.body);
+        envoyer();
+      });
+      window.addEventListener('load', envoyer);
+    }
+  }
+</script>
+<style>
+  .vignette.champ { overflow: hidden; }
+  #particules { position: absolute; left: 0; right: 0; bottom: 0; top: var(--h-tete, 30px); width: 100%; height: calc(100% - var(--h-tete, 30px)); pointer-events: none; }
+  .verdict { margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; }
+  .verdict.oui { background: var(--vert-pale); border-left: 4px solid var(--vert); }
+  .verdict.non { background: var(--rouge-clair); border-left: 4px solid var(--rouge); }
+  .verdict .katex { font-size: 1.06em; }
+  .deux-w { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .deux-w > div { padding: 6px 8px; border-radius: 8px; background: #FBFAF6; border-left: 4px solid var(--c); overflow-x: auto; }
+  .deux-w .katex { font-size: 1.08em; }
+  .barre-outils .groupe-btn .btn { min-width: 32px; }
+  /* onglet 1 : la légende des couleurs (la norme de F) ; onglet 3 : W₁ et W₂ dans l'en-tête de la vue */
+  .legende-norme { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texte-2); }
+  .legende-norme .katex { font-size: 1.04em; color: var(--texte); }
+  .barre-norme { display: inline-block; width: 96px; height: 9px; border-radius: 5px; }
+  .w-chemin { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
+  .w-chemin .katex { font-size: 1.04em; }
+</style>
+</head>
+<body>
+
+<header class="entete">
+  <img src="../map1007-commun/logo-uqtr.png" alt="UQTR" class="logo">
+  <div class="titre">
+    <h1>Champs vectoriels et théorème de Green</h1>
+    <p class="sous-titre">Champs de vecteurs du plan, intégrales curvilignes (le travail d’une force le long d’une courbe), champs conservatifs et théorème de Green (sections 9.1 à 9.4).</p>
+  </div>
+  <nav class="actions">
+    <button id="btn-aide" class="btn" type="button" title="Aide">?&nbsp;Aide</button>
+    <button id="btn-panneau" class="btn masque-etroit" type="button" aria-pressed="true" title="Afficher ou masquer le panneau (touche P)">Panneau</button>
+    <button id="btn-plein-ecran" class="btn" type="button" title="Plein écran">⛶<span class="libelle">&nbsp;Plein écran</span></button>
+  </nav>
+</header>
+
+<main class="principal">
+  <section class="zone-graphe proto" id="zone" data-dispo="un" style="--nb-onglets: 4" aria-label="Les vues">
+    <div class="entete-zone">
+      <div class="onglets" role="tablist" aria-label="Ce que l’on étudie">
+        <button class="onglet" role="tab" type="button" data-mode="champ" aria-selected="true" title="Le champ de vecteurs (touche 1)">
+          <span class="onglet-nom"><span class="long">Le champ</span><span class="court">Champ</span></span>
+          <span class="onglet-formule"><span class="m long">\vec{F} = P\,\vec{\imath} + Q\,\vec{\jmath}</span><span class="m court">\vec{F}</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="travail" aria-selected="false" title="Le travail le long d’une courbe (touche 2)">
+          <span class="onglet-nom"><span class="long">Le travail</span><span class="court">Travail</span></span>
+          <span class="onglet-formule"><span class="m long">W = \int_C \vec{F}\cdot d\vec{r}</span><span class="m court">W</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="conservatif" aria-selected="false" title="Le champ est-il conservatif ? (touche 3)">
+          <span class="onglet-nom"><span class="long">Conservatif ?</span><span class="court">Conservatif</span></span>
+          <span class="onglet-formule"><span class="m long">\tfrac{\partial P}{\partial y} = \tfrac{\partial Q}{\partial x}\ ?</span><span class="m court">\nabla f</span></span>
+        </button>
+        <button class="onglet" role="tab" type="button" data-mode="green" aria-selected="false" title="Le théorème de Green (touche 4)">
+          <span class="onglet-nom"><span class="long">Théorème de Green</span><span class="court">Green</span></span>
+          <span class="onglet-formule"><span class="m long">\oint_C = \iint_D</span><span class="m court">\oint_C</span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="vignette case-A champ" id="v-champ">
+      <div class="vignette-tete" id="tete-champ"></div>
+      <svg class="graphe2d" role="img" aria-label="Le champ de vecteurs"></svg>
+      <canvas id="particules" aria-hidden="true"></canvas>
+      <div class="etiquettes" aria-hidden="true"></div>
+    </div>
+
+    <div class="commande" id="commande"></div>
+
+    <div class="barre-outils">
+      <div class="groupe-btn">
+        <button id="btn-zoom-moins" class="btn" type="button" title="Agrandir la fenêtre (−)">−</button>
+        <button id="btn-zoom-plus" class="btn" type="button" title="Réduire la fenêtre (+)">+</button>
+        <button id="btn-recadrer" class="btn" type="button" title="Revenir à la fenêtre de départ (touche F)">Recadrer</button>
+      </div>
+      <label class="bascule" title="Des particules entraînées par le champ (touche E)"><input id="case-ecoulement" type="checkbox" checked><span>Écoulement</span></label>
+      <label class="bascule" title="Les flèches du champ (touche V)"><input id="case-fleches" type="checkbox" checked><span>Flèches</span></label>
+      <label class="bascule" id="bascule-rot" title="La couleur de fond : le rotationnel ∂Q/∂x − ∂P/∂y (rouge positif, bleu négatif)"><input id="case-rot" type="checkbox" checked><span>Rotationnel</span></label>
+      <label class="bascule" id="bascule-cellules" title="La circulation de petites cellules de D : antihoraire (rouge) si le rotationnel est positif" hidden><input id="case-cellules" type="checkbox" checked><span>Cellules</span></label>
+      <label class="bascule" id="bascule-pot" title="Les courbes de niveau d’un potentiel f (si F = ∇f)"><input id="case-pot" type="checkbox" checked><span>Potentiel</span></label>
+    </div>
+  </section>
+
+  <aside class="panneau" id="panneau">
+    <section class="carte">
+      <h2>Le champ <span class="m">\vec{F}</span></h2>
+      <div class="champs">
+        <span class="lib m">P(x,y) =</span><input id="champ-p" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">Q(x,y) =</span><input id="champ-q" type="text" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="apercu-terme" id="apercu-f"></div>
+      <p id="erreur-f" class="erreur" hidden></p>
+      <div data-pour="champ"><p class="indice" id="sonde"></p></div>
+    </section>
+
+    <section class="carte" data-pour="travail" hidden>
+      <h2>La courbe <span class="m">C</span></h2>
+      <div class="champs">
+        <span class="lib m">x(t) =</span><input id="champ-xt" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">y(t) =</span><input id="champ-yt" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">t</span><div class="ligne-bornes"><input id="champ-ta" type="text" spellcheck="false" autocomplete="off"><span class="rel m">\le t \le</span><input id="champ-tb" type="text" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <p id="erreur-c" class="erreur" hidden></p>
+      <div class="formule" id="formule-travail"></div>
+      <div class="resultat" id="resultat-travail"></div>
+    </section>
+
+    <section class="carte" data-pour="conservatif" hidden>
+      <h2>Deux chemins de <span class="m">A</span> à <span class="m">B</span></h2>
+      <div class="deux-w" id="deux-w"></div>
+      <div id="verdict-chemins"></div>
+      <p class="indice">Glissez <span class="m">A</span>, <span class="m">B</span> et les points de contrôle des chemins. Un champ conservatif donne le même travail sur tous les chemins qui ont les mêmes extrémités.</p>
+    </section>
+    <section class="carte" data-pour="conservatif" hidden>
+      <h2>Le test des dérivées</h2>
+      <div class="formule" id="formule-test"></div>
+      <div id="verdict-test"></div>
+    </section>
+
+    <section class="carte" data-pour="green" hidden>
+      <h2>La courbe fermée <span class="m">C</span></h2>
+      <div class="segment dans-carte" id="green-type" role="group" aria-label="La forme de la courbe">
+        <button type="button" data-valeur="param" aria-pressed="true">Courbe paramétrée</button>
+        <button type="button" data-valeur="poly" aria-pressed="false">Polygone</button>
+      </div>
+      <div class="champs" id="green-param">
+        <span class="lib m">x(t) =</span><input id="gx" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">y(t) =</span><input id="gy" type="text" spellcheck="false" autocomplete="off">
+        <span class="lib m">t</span><div class="ligne-bornes"><input id="ga" type="text" spellcheck="false" autocomplete="off"><span class="rel m">\le t \le</span><input id="gb" type="text" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <div class="champs" id="green-poly" hidden>
+        <span class="lib">Sommets</span><input id="gpoly" type="text" spellcheck="false" autocomplete="off" title="Les sommets dans l’ordre de parcours, séparés par des points-virgules">
+      </div>
+      <p id="erreur-green" class="erreur" hidden></p>
+      <div class="formule" id="resultat-green"></div>
+    </section>
+
+    <section class="carte">
+      <h2>Exemples</h2>
+      <div id="exemples"></div>
+    </section>
+    <p class="pied">Champs vectoriels et théorème de Green · UQTR · P.-O. Parisé · 2026</p>
+  </aside>
+</main>
+
+<dialog id="aide">
+  <div class="aide-corps">
+    <h2>Champs vectoriels et théorème de Green</h2>
+    <ul>
+      <li><b>Le champ :</b> les flèches représentent <span class="m">\vec{F}(x, y)</span> avec leur point initial en <span class="m">(x, y)</span>. Le curseur <b>flèches</b> règle leur nombre (sur la hauteur de la vue) ; leur longueur est proportionnelle à <span class="m">\|\vec{F}\|</span> (mise à l’échelle) ou la même pour toutes (<b>Même longueur</b>). Leur couleur donne <span class="m">\|\vec{F}\|</span> : du vert pâle (petite norme) au vert foncé (grande norme), selon la légende en haut à droite. Ces réglages valent pour les quatre onglets. L’écoulement montre des particules entraînées par le champ. Un clic place la sonde, qui donne <span class="m">\vec{F}</span> en ce point.</li>
+      <li><b>Le travail :</b> une particule parcourt la courbe <span class="m">C : \vec{r}(t)</span>. En vert, les parties où <span class="m">\vec{F}\cdot\vec{T} > 0</span> (la force aide le mouvement), en rouge celles où <span class="m">\vec{F}\cdot\vec{T} < 0</span>. Le panneau donne l’intégrande <span class="m">\vec{F}(\vec{r}(t))\cdot\vec{r}\,'(t)</span>, le travail <span class="m">W</span> et, au point où est la particule, le travail accumulé <span class="m">W(t)</span>.</li>
+      <li><b>Conservatif ? :</b> le travail sur deux chemins de <span class="m">A</span> à <span class="m">B</span> (<span class="m">W_1</span> sur le chemin vert, <span class="m">W_2</span> sur le chemin doré, au-dessus de l’image et dans le panneau ; on glisse <span class="m">A</span>, <span class="m">B</span> et les points de contrôle), le rotationnel <span class="m">\partial Q/\partial x - \partial P/\partial y</span> en couleur de fond et, si <span class="m">\vec{F} = \nabla f</span>, les courbes de niveau du potentiel <span class="m">f</span> (le travail vaut alors <span class="m">f(B) - f(A)</span>).</li>
+      <li><b>Théorème de Green :</b> pour une courbe fermée simple <span class="m">C</span> parcourue dans le sens antihoraire, <span class="m">\oint_C P\,dx + Q\,dy = \iint_D \left(\frac{\partial Q}{\partial x} - \frac{\partial P}{\partial y}\right) dA</span>. La couleur de fond de <span class="m">D</span> est le rotationnel ; les petites cellules tournent dans le sens antihoraire quand il est positif : leurs circulations s’annulent à l’intérieur et il ne reste que la circulation le long de <span class="m">C</span>. Le panneau compare la circulation et l’intégrale double.</li>
+      <li><b>Vue :</b> molette = zoom, glisser le fond = déplacer (onglets 2 et 3). <b>Clavier :</b> <kbd>1</kbd>–<kbd>4</kbd> l’onglet, <kbd>Espace</kbd> animer, <kbd>E</kbd> écoulement, <kbd>V</kbd> flèches, <kbd>F</kbd> recadrer, <kbd>P</kbd> panneau.</li>
+    </ul>
+    <div class="rangee droite"><button class="btn primaire" type="button" data-fermer>Fermer</button></div>
+  </div>
+</dialog>
+
+<script src="../map1007-commun/katex/katex.min.js"></script>
+<script src="../map1007-commun/expr.js"></script>
+<script src="../map1007-commun/geometrie.js"></script>
+<script src="../map1007-commun/cadre.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
