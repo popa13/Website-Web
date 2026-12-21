@@ -111,6 +111,34 @@ projects:
         - url: notes/map1007/chapitre-3.html?mode=presentation
           label: {en: "Presentation mode", fr: "Mode présentation"}
 
+    - id: Chapitre4
+      title: {en: "Chapter 4 – Derivatives of functions of several variables", fr: "Chapitre 4 – Les dérivées des fonctions de plusieurs variables"}
+      kind: {en: "Sections 4.1 to 4.5", fr: "Sections 4.1 à 4.5"}
+      languages: [fr]
+      thumb: images/thumbs/map1007-notes-chapitre-4.jpg
+      image: images/map1007/notes-chapitre-4.jpg
+      alt:
+        en: "Four slides of the notes of Chapter 4: the secant lines PQ that tend to the tangent lines T₁ and T₂, whose slopes are the partial derivatives, and the title page (Section 4.1); a tangent plane and the two tangent lines it contains (Section 4.2); the directional derivative, largest in the direction of the gradient (Section 4.4)"
+        fr: "Quatre diapositives des notes du chapitre 4 : les sécantes PQ qui tendent vers les tangentes T₁ et T₂, dont les pentes sont les dérivées partielles, et la page titre (section 4.1) ; un plan tangent et les deux tangentes qu’il contient (section 4.2) ; la dérivée directionnelle, maximale dans la direction du gradient (section 4.4)"
+      text:
+        en: >-
+          Section 4.1: partial derivatives<br>
+          Section 4.2: tangent planes and linear approximations<br>
+          Section 4.3: the chain rule<br>
+          Section 4.4: directional derivatives and the gradient vector<br>
+          Section 4.5: Taylor approximations in two variables
+        fr: >-
+          Section 4.1 : dérivées partielles<br>
+          Section 4.2 : plans tangents et approximations linéaires<br>
+          Section 4.3 : règle de dérivation en chaîne<br>
+          Section 4.4 : dérivées directionnelles et vecteur gradient<br>
+          Section 4.5 : approximations de Taylor en deux variables
+      links:
+        - url: notes/map1007/chapitre-4.html?mode=lecture
+          label: {en: "Read the notes", fr: "Lire les notes"}
+        - url: notes/map1007/chapitre-4.html?mode=presentation
+          label: {en: "Presentation mode", fr: "Mode présentation"}
+
   # ---------------- applications ----------------
   applications:
 

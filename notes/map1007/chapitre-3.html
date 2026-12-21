@@ -363,7 +363,7 @@ body.repos, body.repos .w canvas { cursor: none; }
   .outils a.retour { padding: 0 8px; }
 }
 /* écran étroit (téléphone tenu à la verticale) : la barre tient sur la largeur */
-@media (max-width: 470px) {
+@media (max-width: 560px) {
   .outils { left: 6px; right: 6px; bottom: 8px; justify-content: space-between; padding-left: 4px; padding-right: 4px; }
   .outils [data-a="plein"], .outils .sep, .outils [data-a="impr"] span { display: none; }
   .outils { gap: 2px; }
@@ -371,6 +371,23 @@ body.repos, body.repos .w canvas { cursor: none; }
   .outils .modes button { padding: 0 6px; min-width: 30px; }
   .outils a.retour { padding: 0 6px; }
 }
+/* téléphone étroit (moins de 400 px) : boutons un peu plus serrés, pour que le menu déployé tienne avec son
+   bouton de plus ; sous 348 px (rare), sans le bouton d'aide (la touche ? reste) */
+@media (max-width: 400px) {
+  .outils { gap: 1px; padding-left: 3px; padding-right: 3px; }
+  .outils button { min-width: 31px; padding-left: 4px; padding-right: 4px; }
+  .outils .modes { padding: 1px; }
+  .outils .modes button { min-width: 29px; padding: 0 5px; }
+  .outils a.retour { padding: 0 5px; }
+}
+@media (max-width: 347px) {
+  .outils [data-a="aide"] { display: none; }
+}
+/* le menu replié : un petit carré dans le coin ; il n'en reste que le bouton qui le déploie */
+.outils.repliee { left: auto; padding: 0; gap: 0; }
+.outils.repliee > :not([data-a="menu"]) { display: none; }
+.outils.repliee > [data-a="menu"] { width: 44px; height: 44px; padding: 0; border-radius: 10px; }
+.outils.repliee > [data-a="menu"] svg { width: 21px; height: 21px; }
 /* mise en page d'impression vue à l'écran : une barre pour revenir aux diapositives */
 .barre-impr { display: none; }
 body.impression .barre-impr {
@@ -2118,12 +2135,37 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     presentation: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11.5" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg>',
     lecture: '<svg viewBox="0 0 24 24"><path d="M6.5 3.5h8l3 3v14h-11z"/><path d="M9.5 10h5M9.5 13.5h5M9.5 17h3.5"/></svg>',
     retour: '<svg viewBox="0 0 24 24"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>',
+    // menu : trois traits ; replier : une flèche qui pousse le menu vers son coin
+    menu: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg>',
+    replier: '<svg viewBox="0 0 24 24"><path d="M4 12h11M11 7.5l4.5 4.5-4.5 4.5M19.5 5.5v13"/></svg>',
   };
   const TITRES = {
     presentation: { prec: 'Étape précédente (←)', suiv: 'Étape suivante (→)' },
     lecture: { prec: 'Diapositive précédente (←)', suiv: 'Diapositive suivante (→)' },
   };
   let outils;
+  // Le menu (la barre d'outils) se replie en un petit carré, dans son coin. Son dernier bouton, une flèche,
+  // le replie ; il ne reste alors que ce bouton, qui le déploie. Au repos, la barre disparaît et revient
+  // comme avant, dans la forme où elle était. Au départ : repliée sur un téléphone ou une tablette
+  // (écran tactile : la barre y tombe sur la figure dès qu'on y touche), déployée ailleurs ; ensuite,
+  // le dernier choix fait, que le navigateur garde d'une visite à l'autre quand il le permet.
+  const CLE_MENU = 'notes-diapositives.menu';
+  function menuAuDepart() {
+    let v = null;
+    try { v = window.localStorage.getItem(CLE_MENU); } catch (e) { /* stockage refusé : on fait sans */ }
+    if (v === 'replie' || v === 'deploye') return v === 'replie';
+    return !!(window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches);
+  }
+  Deck.menuReplie = false;
+  Deck.replierMenu = function (oui, retenir) {
+    Deck.menuReplie = !!oui;
+    outils.classList.toggle('repliee', Deck.menuReplie);
+    const b = $('[data-a="menu"]', outils), nom = Deck.menuReplie ? 'Afficher le menu' : 'Replier le menu';
+    b.innerHTML = Deck.menuReplie ? ICONES.menu : ICONES.replier;
+    b.title = nom; b.setAttribute('aria-label', nom); b.setAttribute('aria-expanded', String(!Deck.menuReplie));
+    if (retenir !== false) { try { window.localStorage.setItem(CLE_MENU, Deck.menuReplie ? 'replie' : 'deploye'); } catch (e) { /* idem */ } }
+  };
+
   function construireOutils() {
     outils = creer('nav', 'outils');
     outils.setAttribute('aria-label', 'Navigation');
@@ -2145,8 +2187,11 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       '<span class="sep"></span>' +
       '<button type="button" data-a="impr" title="Imprimer ou enregistrer en PDF (P)">' + ICONES.impr + '<span>PDF</span></button>' +
       '<button type="button" data-a="plein" title="Plein écran (F)">' + ICONES.plein + '</button>' +
-      '<button type="button" data-a="aide" title="Aide (?)">?</button>';
+      '<button type="button" data-a="aide" title="Aide (?)">?</button>' +
+      '<span class="sep"></span>' +
+      '<button type="button" data-a="menu"></button>';
     document.body.appendChild(outils);
+    Deck.replierMenu(menuAuDepart(), false);
     outils.addEventListener('click', function (e) {
       const b = e.target.closest('button');
       if (!b) return;
@@ -2166,7 +2211,8 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       '<tr><td><kbd>P</kbd></td><td>imprimer ou enregistrer en PDF</td></tr>' +
       '</table>' +
       '<p><b>Deux modes</b>, à choisir dans la barre d’outils. <i>Présentation</i> : le contenu de chaque diapositive apparaît étape par étape, comme en classe. <i>Lecture</i> : chaque diapositive est affichée au complet, et les flèches passent d’une diapositive à l’autre.</p>' +
-      '<p><b>Figures interactives.</b> Glisser pour tourner une figure 3D. Dans son coin supérieur droit, un bouton l’agrandit sur toute la diapositive et un autre replace la vue (un double-clic aussi). Les étiquettes « Voir le graphe » et « Voir l’animation » ouvrent la figure de l’exemple sans quitter les notes.</p>' +
+      '<p><b>Figures interactives.</b> Glisser pour tourner une figure 3D. Dans son coin supérieur droit, un bouton l’agrandit sur toute la diapositive et un autre replace la vue (un double-clic aussi). Les étiquettes « Voir le graphe », « Voir des chemins » et « Voir l’animation » ouvrent une figure sans quitter les notes.</p>' +
+      '<p><b>Menu.</b> La flèche au bout de la barre d’outils la replie en un petit carré, dans le coin de l’écran ; un clic sur ce carré la déploie. Sur un téléphone ou une tablette, elle est repliée au départ.</p>' +
       '<div class="actions"><button type="button" class="principal" data-fermer>Fermer</button></div></div>');
     aide.id = 'fen-aide';
     const impr = creer('div', 'voile', '<div class="fenetre" role="dialog" aria-label="Imprimer">' +
@@ -2203,6 +2249,7 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     else if (a === 'mode-lecture') Deck.choisirMode('lecture');
     else if (a === 'impr') $('#fen-impr').classList.add('ouvert');
     else if (a === 'aide') $('#fen-aide').classList.add('ouvert');
+    else if (a === 'menu') Deck.replierMenu(!Deck.menuReplie);
     else if (a === 'plein') {
       if (document.fullscreenElement) document.exitFullscreen();
       else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
