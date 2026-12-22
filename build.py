@@ -930,6 +930,7 @@ STANDALONE_DIRS = [
     ("apps/series-taylor", "apps/series-taylor"),   # séries de Taylor (cours MPU1054)
     ("apps/atelier-preuves", "apps/atelier-preuves"),   # atelier des preuves (cours MPU1054, sections 4.2 et 4.3)
     ("apps/jeux-mpu1054", "apps/jeux-mpu1054"),   # cartes mémoire et Agents ε (cours MPU1054)
+    ("apps/reprise-mpu1054", "apps/reprise-mpu1054"),   # reprise d'examen MPU1054 (dans aucun menu : adresse donnée à l'étudiante)
     ("apps/surfaces-traces", "apps/surfaces-traces"),   # surfaces et traces (cours MAP1007, sections 3.1 à 3.3)
     ("apps/map1007-commun", "apps/map1007-commun"),   # code commun des applications MAP1007 (KaTeX, rendu 3D, expressions)
     ("apps/coordonnees", "apps/coordonnees"),   # coordonnées et changements de variables (cours MAP1007, sections 6.4 et 7.2 à 7.5)
