@@ -166,6 +166,8 @@ public/apps/atelier-preuves/
 public/apps/essence/
 # Wing Foil Simulation : même principe, build.py copie apps/wing-foil/ dans public/apps/wing-foil/.
 public/apps/wing-foil/
+# Mondial 4 Roues : même principe, build.py copie apps/mondial-4-roues/ dans public/apps/mondial-4-roues/.
+public/apps/mondial-4-roues/
 # Surfaces et traces (MAP1007) : même principe, build.py copie apps/surfaces-traces/ dans public/apps/surfaces-traces/.
 public/apps/surfaces-traces/
 # Notes de cours MAP1007 (diapositives, une page par chapitre) : même principe, build.py copie notes/map1007/ dans public/notes/map1007/.

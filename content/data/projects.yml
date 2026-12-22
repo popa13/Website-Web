@@ -183,6 +183,21 @@ projects:
       links:
         - {label: {en: "Open", fr: "Ouvrir"}, page: wing-foil.html}
 
+    - id: Mondial4Roues
+      title: "Mondial 4 Roues"
+      kind: {en: "Racing game", fr: "Jeu de course"}
+      languages: [fr]
+      thumb: images/thumbs/mondial-4-roues.jpg
+      image: apps/mondial-4-roues/captures/fiche.jpg
+      alt:
+        en: "Mondial 4 Roues: two quad bikes in the air over a red dirt jump, in a green valley"
+        fr: "Mondial 4 Roues : deux 4 roues dans les airs au-dessus d’un saut de terre rouge, dans une vallée verte"
+      text:
+        en: "A 3D quad bike race on seven tracks inspired by real places, from Tennessee to the dunes of Morocco and the ice of Valcourt: jumps, drifts, nitro, eight riders at every start, and split-screen races for up to four players. Plays in the browser, with a controller or a keyboard; the game is in French."
+        fr: "Une course de 4 roues en 3D sur sept circuits inspirés de lieux réels, du Tennessee aux dunes du Maroc et à la glace de Valcourt : des sauts, des dérapages, de la nitro, huit pilotes à chaque départ et jusqu’à quatre joueurs sur le même écran. Se joue dans le navigateur, à la manette ou au clavier."
+      links:
+        - {label: {en: "Open", fr: "Ouvrir"}, page: mondial-4-roues.html}
+
 
   # ---------------- hobbies ----------------
   hobbies:
