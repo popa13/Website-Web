@@ -6,53 +6,36 @@
  *   roll   -1..1  (+ = carre à droite / tribord)
  *   sheet   0..1  (main arrière : 0 = lâchée, ~0,85 = puissance max, 1 = sur-bordé)
  *   crouch  0..1  (flexion des jambes ; relâcher = pousser)
- *   wingFA -1..1  (+ = wing vers le nez)
- *   wingLat -1..1 (+ = wing vers la droite de l'écran ; clavier et disposition classique)
- *   wingUp -1..1  (+ = wing plus haute) quand la disposition la donne directement, sinon null (le jeu la tire de wingLat)
+ *   wingFA -1..1  (+ = wing vers le nez) ; au clavier. À la manette, le rider s'en charge (voir gestes)
+ *   wingLat -1..1 (+ = wing plus haute) ; au clavier
+ *   wingUp -1..1  (+ = wing plus haute) : à la manette, elle suit les mains ; null au clavier
  *   flip, feet, action : niveaux (bouton tenu) ; pressed.xxx : fronts montants
  *   action = remonter sur la planche / se lever / se remettre à genoux (Entrée, bouton A)
- *   camX, camY -1..1 : le stick droit, pour la caméra (+ = vers la droite, vers le bas) ; 0 au clavier, en disposition
- *                  classique (le stick droit y place la wing) et tant que le stick droit n'a pas été vu au repos
- *   lt, rt  0..1 : appui lu sur les gâchettes, pour l'affichage (null au clavier et en disposition classique)
- *   mg, md  0..1 : force de la main gauche et de la main droite (LT et RT, ou LB et RB selon la disposition), pour
- *                  l'affichage (null de même)
- *   grip 0..1 : part de la force des bras que les mains engagent (voir GRIP_MIN, GRIP_DEUX) ; null au clavier et en
- *               disposition classique, où le rider engage tout
+ *   camX, camY -1..1 : le stick droit, pour la caméra (+ = vers la droite, vers le bas) ; 0 au clavier et tant que le
+ *                  stick droit n'a pas été vu au repos
+ *   lt, rt  0..1 : appui lu sur les gâchettes, pour l'affichage (null au clavier)
+ *   mg, md  0..1 : force de la main gauche (LT) et de la main droite (RT), pour l'affichage (null au clavier)
+ *   grip 0..1 : part de la force des bras que les mains engagent (voir GRIP_MIN, GRIP_DEUX) ; null au clavier, où le
+ *               rider engage tout
  *
- * Quatre dispositions de manette (opts.padLayout) :
- *   'stick' (celle du jeu par défaut) : la planche au stick gauche, les mains aux gâchettes, la caméra au stick droit.
- *         Stick gauche ↑ ↓   le poids du rider vers l'avant (le foil descend) ou vers l'arrière (il monte), quels que
- *                  soient la position et le pied devant. Relâché : la planche vole à plat.
- *         Stick gauche ← →   la carre, pour tourner. Chaque axe a sa propre zone morte : tenir la carre ne penche pas
- *                  la planche, et pousser le stick vers le haut ne la fait pas tourner.
- *                  (Dans la version 4.5, le poids était au stick droit ; depuis la 4.6, le stick droit est la caméra.)
- *         LT, RT   la main gauche, la main droite tirent sur la wing, et chacune se dose : la force d'une main suit sa
- *                  gâchette. La main arrière la ferme, la main avant l'ouvre (voir 'corps' : mêmes tenues, mêmes rôles
- *                  selon le côté de la wing) ; à mi-course, la main arrière donne à peu près la mi-puissance.
- *         LB, RB   l'un ou l'autre : les jambes fléchissent (relâcher = pousser), pour pomper la planche. Jambes
- *                  fléchies, les deux mains ensemble ferment la wing à fond : tout serrer puis tout relâcher pompe.
- *         Stick droit : la caméra, qui tourne autour du rider ; un clic du stick la recentre.
- *   'corps' (sans opts.padLayout) : la manette est le corps du rider. Les gâchettes sont ses pieds, les boutons du
- *       haut ses mains, la gauche à gauche.
- *         LT, RT   le poids sur le pied gauche, sur le pied droit. Le pied avant fait descendre le foil, le pied
- *                  arrière le fait monter : en regular (pied gauche devant, opts.pied = +1), LT descend et RT monte ;
- *                  en goofy (opts.pied = −1), c'est l'inverse. Les deux ensemble, à fond : les jambes fléchissent.
- *         LB, RB   la main gauche, la main droite tirent sur la wing. La main arrière la ferme : elle prend le vent et
- *                  tire ; la main avant l'ouvre et la monte au-dessus de la tête : elle se vide. Wing à tribord
- *                  (opts.cote = +1), la main arrière est la droite (RB) ; wing à bâbord, c'est la gauche (LB).
- *                  Quatre tenues, donc : aucune main (tenue minimale, WING_MIN : le vent porte la wing, elle tire à
- *                  peine), main arrière seule (pleine puissance, WING_MAX), les deux (traction moyenne, WING_C), main
- *                  avant seule (wing vide, au-dessus de la tête). LB et RB sont des boutons tout ou rien : la force de
- *                  chaque main monte et retombe en quelques centièmes de seconde, et c'est la simulation qui borne la
- *                  vitesse des bras. Des appuis répétés de la main arrière : pomper la wing. Jambes fléchies
- *                  (LT + RT), les deux mains ensemble la ferment à fond : on pompe en serrant tout, puis en relâchant tout.
- *         Stick gauche ← → : la carre, pour tourner. Stick droit : la caméra.
- *   'gachettes' : les mêmes commandes avec des rôles fixes, quels que soient la position et le côté de la wing : LT fait
- *       monter le foil (pied arrière), RT le fait descendre (pied avant) ; RB est la main arrière, LB la main avant.
- *   'classique' : stick gauche = pieds et carre, gâchette droite = border, gâchette gauche = fléchir, stick droit =
- *       position de la wing.
- * Dans toutes les dispositions : pressed.carte (touche T, bouton Back) fait défiler la carte (js/hud.js).
- * Pour les écrans de l'histoire (js/recit.js) : pressed.tabPrev / tabNext (Q / E, LB / RB) changent d'onglet,
+ * La manette : la planche au stick gauche, les mains aux gâchettes, la caméra au stick droit. C'est la seule disposition
+ * depuis la version 7.1 (les versions 4.4 à 7.0 en proposaient d'autres).
+ *   Stick gauche ↑ ↓   le poids du rider vers l'avant (le foil descend) ou vers l'arrière (il monte), quels que soient la
+ *            position et le pied devant. Relâché : la planche vole à plat.
+ *   Stick gauche ← →   la carre, pour tourner. Chaque axe a sa propre zone morte : tenir la carre ne penche pas la
+ *            planche, et pousser le stick vers le haut ne la fait pas tourner.
+ *   LT, RT   la main gauche, la main droite tirent sur la wing, et chacune se dose. La main arrière la ferme : elle prend
+ *            le vent et tire ; la main avant l'ouvre et la monte au-dessus de la tête : elle se vide. Wing à tribord
+ *            (opts.cote = +1), la main arrière est la droite (RT) ; wing à bâbord, c'est la gauche (LT). Quatre tenues,
+ *            donc, fondues entre elles : aucune main (tenue minimale, WING_MIN : le vent porte la wing, elle tire à
+ *            peine), main arrière seule (pleine puissance, WING_MAX), les deux (traction moyenne, WING_C), main avant
+ *            seule (wing vide, au-dessus de la tête).
+ *   LB, RB   l'un ou l'autre : les jambes fléchissent (relâcher = pousser), pour pomper la planche. Jambes fléchies, les
+ *            deux mains ensemble ferment la wing à fond : tout serrer puis tout relâcher pompe.
+ *   Stick droit : la caméra, qui tourne autour du rider ; un clic du stick la recentre.
+ *   X, Y : changer de mains, de pieds. Clic du stick gauche : la wing dans une main. Croix → : changer de vue ; ← : l'aide.
+ *   Back (et la touche T) : la carte (js/hud.js).
+ * Pour les écrans (js/ui.js, js/tour.js, js/versus.js) : pressed.tabPrev / tabNext (Q / E, LB / RB) changent d'étape,
  *   pressed.stickUp / stickDown / stickLeft / stickRight : le stick gauche utilisé comme une croix.
  *
  * Lecture de la manette : selon le navigateur et la façon dont elle est branchée, la même manette n'arrive pas de la
@@ -159,7 +142,7 @@
   ];
   var CLE_LIENS = 'foilgame.manette';
   function etapesDe(quoi) { return quoi === 'stick' ? [ETAPES[2], ETAPES[3]] : (quoi === 'gachettes' ? [ETAPES[0], ETAPES[1]] : ETAPES); }
-  // Les mains aux boutons LB et RB : bordé de la wing selon les mains qui tirent.
+  // Les mains à LT et RT : bordé de la wing selon les mains qui tirent.
   //   aucune : 0,25, tenue minimale (sur l'eau, la planche avance au pas ; en vol, elle se repose en une dizaine de secondes) ;
   //   les deux : 0,58 (la wing tire normalement, bas de la zone verte de l'instrument) ;
   //   la main arrière seule : 0,86 (puissance maximale, haut de la zone verte) ; la main avant seule : 0 (wing vide).
@@ -167,9 +150,9 @@
   // dans l'eau), elle monte au-dessus de la tête quand la main avant l'ouvre ; en tenue minimale, elle est à mi-chemin.
   var WING_MIN = 0.25, WING_C = 0.58, WING_MAX = 0.86;
   var UP_MIN = 0.9 * (1 - WING_MIN / WING_C), UP_ARR = -0.3, UP_AV = 0.9;
-  // Force d'une main : elle monte en quelques centièmes de seconde quand on enfonce son bouton, et retombe en 0,15 s
-  // quand on le relâche : le bras se détend, il ne lâche pas la poignée. C'est ce qui fait que des appuis répétés de la
-  // main arrière pompent la wing (elle ne se vide pas entre deux coups) ; tenu relâché, le bouton la rend pour de bon.
+  // Force d'une main : elle monte en quelques centièmes de seconde quand on enfonce sa gâchette, et retombe en 0,15 s
+  // quand on la relâche : le bras se détend, il ne lâche pas la poignée. C'est ce qui fait que des appuis répétés de la
+  // main arrière pompent la wing (elle ne se vide pas entre deux coups) ; tenue relâchée, la gâchette la rend pour de bon.
   var TAU_TIRE = 0.04, TAU_LACHE = 0.15;
   // Part de la force des bras engagée dans chaque tenue (la simulation ouvre la wing dès que sa traction la dépasse) :
   // sans tirer, un cinquième, si bien que la tenue minimale reste minimale par tous les vents ; les deux mains, 60 % ;
@@ -178,8 +161,13 @@
   // Par vent léger, c'est le bordé de la tenue qui limite ; par vent soutenu, cette part.
   var GRIP_MIN = 0.2, GRIP_DEUX = 0.6;
 
-  function FoilInput(target) {
+  // source : d'où viennent les commandes. Sans elle, le clavier et la dernière manette touchée (un seul joueur). En Versus, un FoilInput par
+  // joueur : { pad: n }, la manette de rang n et rien d'autre ; { clavier: true }, le clavier seul.
+  function FoilInput(target, source) {
     var self = this;
+    this.source = source || null; this.ecoutes = [];
+    // le rôle des mains, lissé (voir naviguer) ; temps depuis le dernier vol ; le bouton d'action a-t-il été relâché ?
+    this.coteW = 1; this.horsVol = 9; this.actArme = false;
     this.keys = {};
     this.keyEdges = {};
     this.device = 'keyboard';
@@ -195,8 +183,8 @@
     this.reg = null;                    // réglage à la main en cours
     this.kb = { lean: 0, leanTrim: 0, roll: 0, rollTrim: 0, sheetBase: 0, pump: 0, crouch: 0, fa: 0, lat: 0 };
     this.vus = { g: false, d: false };  // manette : le stick gauche, le stick droit ont-ils déjà bougé ? (pour l'essai du menu et le diagnostic)
-    this.mains = { g: 0, d: 0 };        // force de la main gauche et de la main droite (LB et RB, ou LT et RT), lissée, de 0 à 1
-    this.jambes = 0;                    // disposition « stick » : flexion des jambes demandée par LB ou RB, de 0 à 1
+    this.mains = { g: 0, d: 0 };        // force de la main gauche (LT) et de la main droite (RT), lissée, de 0 à 1
+    this.jambes = 0;                    // flexion des jambes demandée par LB ou RB, de 0 à 1
     this.flag = false;                  // la wing tenue d'une main, en drapeau (voir uneMain)
     this.flagArme = false;              // ... et la main arrière a-t-elle été relâchée depuis ? (la tirer de nouveau reprend la wing)
     this.rsFiable = false;              // le stick droit (la caméra) a-t-il été vu au repos près du centre ? (voir readPad)
@@ -208,7 +196,9 @@
     this.enabled = true;
     try { this.liens = JSON.parse(root.localStorage.getItem(CLE_LIENS) || '{}') || {}; } catch (err) { this.liens = {}; }
 
-    target.addEventListener('keydown', function (e) {
+    function ecoute(quoi, f) { target.addEventListener(quoi, f); self.ecoutes.push([target, quoi, f]); }
+    if (source && source.pad !== undefined) { this.device = 'gamepad'; this.gpIndex = source.pad; return; }
+    ecoute('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       var tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
@@ -219,12 +209,16 @@
       self.keys[e.code] = true;
       self.device = 'keyboard';
     });
-    target.addEventListener('keyup', function (e) { self.keys[e.code] = false; });
-    target.addEventListener('blur', function () { self.keys = {}; });
+    ecoute('keyup', function (e) { self.keys[e.code] = false; });
+    ecoute('blur', function () { self.keys = {}; });
+    if (source) return;
     // (une manette qui se branche ne prend la main que s'il n'y en avait pas : voir manette())
-    target.addEventListener('gamepadconnected', function (e) { if (self.gpIndex < 0) self.gpIndex = e.gamepad.index; });
-    target.addEventListener('gamepaddisconnected', function (e) { if (self.gpIndex === e.gamepad.index) self.gpIndex = -1; });
+    ecoute('gamepadconnected', function (e) { if (self.gpIndex < 0) self.gpIndex = e.gamepad.index; });
+    ecoute('gamepaddisconnected', function (e) { if (self.gpIndex === e.gamepad.index) self.gpIndex = -1; });
   }
+
+  // n'écoute plus la page (un joueur du mode Versus qui s'en va)
+  FoilInput.prototype.fermer = function () { this.ecoutes.forEach(function (e) { e[0].removeEventListener(e[1], e[2]); }); this.ecoutes = []; };
 
   // Les manettes que le navigateur annonce (tableau, avec des trous)
   FoilInput.prototype.manettes = function () {
@@ -240,7 +234,9 @@
   // laquelle on a enfoncé un bouton : une manette qui se contente d'apparaître, ou dont un bouton reste collé, ne
   // prend pas la main à celle qui joue.
   FoilInput.prototype.manette = function () {
+    if (this.source && this.source.clavier) return null;
     var pads = this.manettes(), gp = null, i, j, n, b, avant;
+    if (this.source) { gp = pads[this.source.pad]; return gp && gp.connected ? gp : null; }
     for (i = 0; i < pads.length; i++) {
       if (!pads[i] || !pads[i].connected) { delete this.gpBoutons[i]; continue; }
       b = pads[i].buttons || []; n = 0;
@@ -265,7 +261,7 @@
     this.raw.buttons = []; for (i = 0; i < b.length; i++) this.raw.buttons.push(Math.round(bv(i) * 100) / 100);
     var cle = gp.index + '|' + this.gpName;
     var st = this.etats[cle];
-    if (!st) { st = this.etats[cle] = { vu: {}, conv: {}, z: {}, droit23: false, vivant23: false, vivant45: false, hid: false, hidb: false, gachB: false, parleB6: false, parleB7: false, prem6: 0, prem7: 0, tMi: 0, tNul: 0, difPrec: null, suitN: 0, suitV: 0, t45: 0, t67: 0, sorti45: false, parle4: false, parle5: false, c45: 0, analog: { lt: false, rt: false }, sauts: { lt: 0, rt: 0 }, prec: { lt: 0, rt: 0 }, lisse: { lt: 0, rt: 0 } }; this.vus = { g: false, d: false }; }
+    if (!st) { st = this.etats[cle] = { vu: {}, conv: {}, z: {}, droit23: false, vivant23: false, vivant45: false, hid: false, hidb: false, gachB: false, parleB6: false, parleB7: false, prem6: 0, prem7: 0, tMi: 0, tNul: 0, difPrec: null, difMin: 0, difMax: 0, suitN: 0, prec67: null, tFixe: 0, tSur: 0, surB: false, t45: 0, t67: 0, sorti45: false, parle4: false, parle5: false, c45: 0, analog: { lt: false, rt: false }, sauts: { lt: 0, rt: 0 }, prec: { lt: 0, rt: 0 }, lisse: { lt: 0, rt: 0 } }; this.vus = { g: false, d: false }; }
     // Huit axes et une disposition « standard » : Firefox sous Linux (les axes que la manette a en plus des deux sticks
     // sont ajoutés à la suite, dans l'ordre du noyau, et un axe qui n'a encore rien envoyé vaut 0). Deux familles :
     //  - la manette a les axes RX et RY : son stick droit est sur les axes 2 et 3, ses gâchettes sur les axes 4 et 5 ou,
@@ -275,9 +271,12 @@
     //    un Firefox récent, sur les boutons 6 et 7 (voir « evdev-hid-b » plus haut), les axes 4 et 5 restant muets.
     // Ce qui tranche, par ordre de force :
     //  - les axes 2 ou 3 ont bougé : ils existent, c'est le stick droit (un axe absent reste à 0 pour toujours) ;
+    //  - les boutons 6 et 7 sont à mi-course pendant que les axes 6 et 7 sont à −1 : un stick au repos et deux gâchettes
+    //    au repos ; aucune manette de la première famille ne donne cela. Le stick droit est sur ces boutons, pour de bon ;
     //  - les boutons 6 et 7, dont l'un au moins a parlé, reposent ensemble à 0 une demi-seconde (un stick ne tient pas
-    //    dans un coin, et quand on le pousse ses deux axes parlent), ou l'axe 7 suit leur différence pendant qu'elle
-    //    varie (un axe « RT − LT ») : deux gâchettes, première famille, pour de bon ;
+    //    dans un coin, et quand on le pousse ses deux axes parlent), ou l'axe 7 suit leur différence sur plus d'un tiers
+    //    de sa course (un axe « RT − LT ») : deux gâchettes, première famille ; sauf si ces boutons, ensuite, reposent
+    //    sans bouger à mi-course une seconde entière : c'était bien un stick ;
     //  - axes 2 à 5 muets, et : la toute première valeur de chacun des boutons 6 et 7 est proche de 0,5 (un stick
     //    quitte son centre ; une gâchette part de 0) ; ou ils sont ensemble à mi-course (entre 0,44 et 0,56) un dixième
     //    de seconde (un stick au repos : deux doigts ne tiennent pas deux gâchettes si près de leur milieu) ; ou ils
@@ -290,6 +289,10 @@
     // Version 4.6 : une gâchette tenue à mi-course pendant que l'autre n'avait encore rien envoyé (elle vaut 0) passait
     // pour « un stick revenu au centre » et verrouillait la mauvaise lecture ; et aucune décision ne se corrigeait.
     // Version 4.7 : le stick droit donné par les boutons 6 et 7 n'était pas lu du tout.
+    // Version 7.1 : avec LT tenue vers le quart de sa course, le stick droit à fond vers la droite passait pour deux
+    // gâchettes, pour de bon : l'axe 7 (LT) valait alors la différence des deux boutons, et le tremblement du pouce
+    // suffisait à faire croire qu'il la suivait. Le jeu lisait ensuite le stick droit comme les deux mains, et la
+    // caméra ne répondait plus. Il faut maintenant que l'axe l'accompagne sur une vraie course, et l'erreur se corrige.
     if ((ax[2] || 0) !== 0 || (ax[3] || 0) !== 0) st.vivant23 = true;      // (noté pour toute manette : le diagnostic le dit)
     if (ax.length >= 8) {
       var dts = dt || 0.016, a4 = ax[4] || 0, a5 = ax[5] || 0, a6 = ax[6] || 0, a7 = ax[7] || 0, b6 = bv(6) || 0, b7 = bv(7) || 0;
@@ -307,18 +310,26 @@
           suit7 = unB && Math.abs(a7 - (b7 - b6)) < 0.06;
       st.tMi = (muets && deuxB && b6 > 0.44 && b6 < 0.56 && b7 > 0.44 && b7 < 0.56) ? st.tMi + dts : 0;
       st.tNul = (unB && b6 < 0.02 && b7 < 0.02) ? st.tNul + dts : 0;
-      // (l'axe 7 suit la différence des deux boutons : il faut qu'il la suive pendant qu'elle varie, sur trois images au
-      // moins et sans saut, pour que ce ne soit pas une coïncidence entre une gâchette tenue et un stick poussé)
-      var dif = b7 - b6, pasD = st.difPrec === null ? 0 : Math.abs(dif - st.difPrec);
-      if (!suit7) { st.suitN = 0; st.suitV = 0; }
-      else if (pasD > 0.004 && pasD < 0.34) { st.suitN++; st.suitV += pasD; }
+      // (l'axe 7 suit la différence des deux boutons : on ne le croit que s'il l'accompagne, sans la quitter ni sauter, sur
+      // plus d'un tiers de sa course. Une gâchette tenue et un stick poussé peuvent tomber sur la même valeur, pas y rester
+      // ensemble pendant qu'elle change)
+      var dif = b7 - b6;
+      if (!suit7 || st.difPrec === null || Math.abs(dif - st.difPrec) > 0.34) { st.suitN = 0; st.difMin = dif; st.difMax = dif; }
+      else { st.suitN++; st.difMin = Math.min(st.difMin, dif); st.difMax = Math.max(st.difMax, dif); }
       st.difPrec = dif;
-      if ((st.suitN >= 3 && st.suitV > 0.3) || st.tNul > (deuxB ? 0.5 : 0.3)) st.gachB = true;
+      // un stick au repos et deux gâchettes au repos : la seconde famille, à coup sûr
+      st.tSur = (muets && deuxB && b6 > 0.4 && b6 < 0.6 && b7 > 0.4 && b7 < 0.6 && a6 <= -0.98 && a7 <= -0.98) ? st.tSur + dts : 0;
+      if (st.tSur > 0.1) st.surB = true;
+      if (!st.hidb && st.suitN >= 3 && st.difMax - st.difMin > 0.35 || st.tNul > (st.hidb ? 1.2 : (deuxB ? 0.5 : 0.3))) st.gachB = true;
+      // deux doigts ne tiennent pas deux gâchettes près de leur milieu une seconde sans bouger du tout : c'est un stick
+      st.tFixe = (st.prec67 && b6 === st.prec67[0] && b7 === st.prec67[1] && muets && deuxB && b6 > 0.46 && b6 < 0.54 && b7 > 0.46 && b7 < 0.54) ? st.tFixe + dts : 0;
+      st.prec67 = [b6, b7];
+      if (st.surB || st.tFixe > 1) st.gachB = false;
       var fin6 = Math.abs(a6) > 0.04 && Math.abs(a6) < 0.96, fin7 = Math.abs(a7) > 0.04 && Math.abs(a7) < 0.96 && !suit7;
       if (st.vivant23 || st.gachB) { st.droit23 = true; st.hid = false; st.hidb = false; }
       else {
         if (st.vivant45) st.hidb = false;
-        else if (st.tMi > 0.1 || (st.hid && unB) || (deuxB && st.prem6 > 0.3 && st.prem6 < 0.7 && st.prem7 > 0.3 && st.prem7 < 0.7)) st.hidb = true;
+        else if (st.surB || st.tFixe > 1 || st.tMi > 0.1 || (st.hid && unB) || (deuxB && st.prem6 > 0.3 && st.prem6 < 0.7 && st.prem7 > 0.3 && st.prem7 < 0.7)) st.hidb = true;
         if (st.t67 > 0.25 || st.hidb) { st.hid = true; st.droit23 = false; }
         else if (!st.droit23 && !st.hid) {
           if (fin6 || fin7 || st.c45 > 0.4) st.hid = true;
@@ -480,13 +491,11 @@
     return [x * k, y * k];
   }
   function gachette(v) { return clamp((v - 0.04) / 0.92, 0, 1); }
-  // un seul axe d'un stick, avec sa zone morte (disposition « stick » : le poids et la carre, chacun sur son axe du stick gauche)
+  // un seul axe d'un stick, avec sa zone morte (le poids et la carre, chacun sur son axe du stick gauche)
   function axe(v, dz) { var a = Math.abs(v || 0); return a < dz ? 0 : (v < 0 ? -1 : 1) * Math.min(1, (a - dz) / (1 - dz)); }
 
-  // opts.padLayout : disposition de la manette, 'stick' (celle du jeu), 'corps' (sans indication), 'gachettes' ou 'classique' (voir en tête)
   // opts.cote : côté de la wing, +1 à tribord (la main arrière est la droite), −1 à bâbord, entre les deux pendant un
-  //             changement de mains (défaut : +1) ; opts.pied : +1 pied gauche devant (regular), −1 pied droit devant
-  //             (goofy), entre les deux pendant un changement de pieds (défaut : +1). Disposition « corps » seulement.
+  //             changement de mains (défaut : +1).
   // opts.genoux : 1 à genoux, 0 debout (défaut). À genoux, fermer la wing ne la baisse pas : son bout traînerait dans l'eau.
   // opts.leanPersistent : au clavier, W/S règlent une assiette mémorisée (modes sans maintien de hauteur)
   // opts.rollPersistent : au clavier, A/D règlent une carre mémorisée (en vol, quand c'est la carre qui tient le cap) ;
@@ -494,8 +503,7 @@
   FoilInput.prototype.poll = function (dt, opts) {
     opts = opts || {};
     var k = this.keys, kb = this.kb, o = this.out, pr = {}, e = this.keyEdges, name;
-    var pad = this.readPad(dt), classique = opts.padLayout === 'classique', poids = opts.padLayout === 'stick',
-        corps = !classique && !poids && opts.padLayout !== 'gachettes', cam = [0, 0];
+    var pad = this.readPad(dt), cam = [0, 0];
 
     // ----- fronts montants clavier
     if (e.KeyF) pr.flip = true;
@@ -546,55 +554,32 @@
     var g = null, M = this.mains;
     if (pad) {
       var L = stick(pad.lx, pad.ly, 0.14), R = stick(pad.rx, pad.ry, 0.18), bt = pad.btn;
-      if (classique) {
-        M.g = 0; M.d = 0;
-        g = { lean: expo(-L[1], 1.5), roll: expo(L[0], 1.5), sheet: clamp((pad.rt - 0.03) / 0.94, 0, 1), crouch: clamp((pad.lt - 0.05) / 0.9, 0, 1), lt: null, rt: null,
-              mg: null, md: null, grip: null, wingFA: -R[1], wingLat: R[0], wingUp: null };
-      } else {
-        // Les pieds aux gâchettes. C'est la différence des deux appuis qui penche la planche : le pied avant fait
-        // descendre le foil, le pied arrière le fait monter. Disposition « corps » : LT est le pied gauche, RT le pied
-        // droit, et opts.pied dit lequel est devant. Disposition « gachettes » : LT est toujours le pied arrière.
-        // Les deux ensemble, au-delà de la mi-course : les jambes fléchissent (pomper la planche) ; la flexion suit la
-        // part commune des deux appuis, et tant qu'on pompe, un petit écart entre les deux doigts ne penche pas la planche.
-        var lt = gachette(pad.lt), rt = gachette(pad.rt), pompe, d, cibG, cibD, carre = expo(L[0], 1.5);
-        if (poids) {
-          // Disposition « stick » : toute la planche au stick gauche. Son axe vertical porte le poids (vers le haut :
-          // sur le pied avant, le foil descend ; vers le bas : sur le pied arrière, il monte), sans rien qui dépende
-          // de la position ; son axe horizontal, la carre. Chaque axe a sa propre zone morte (18 % et 14 % de la
-          // course) et aucun ne dépend de l'autre : tenir la carre ne penche pas la planche, pousser le stick vers
-          // le haut ne change pas la carre. Les jambes fléchissent quand on enfonce LB ou RB, et poussent quand on
-          // le relâche. Les mains sont aux gâchettes : la force de chacune se dose.
-          this.jambes = approach(this.jambes, (bt.lb || bt.rb) ? 1 : 0, 10, 10, dt);
-          pompe = this.jambes; d = -axe(pad.ly, 0.18); carre = expo(axe(pad.lx, 0.14), 1.5);
-          // (des gâchettes tout ou rien donnent des mains tout ou rien, comme les boutons LB et RB de la version 4.4 : la
-          // rampe qui sert à doser un pied étoufferait les coups de pompe ; la main a déjà sa propre détente)
-          cibG = gachette(pad.ltBrut === undefined ? pad.lt : pad.ltBrut); cibD = gachette(pad.rtBrut === undefined ? pad.rt : pad.rtBrut);
-        } else {
-          var pied = corps ? clamp(opts.pied === undefined ? 1 : opts.pied, -1, 1) : -1, dz;
-          pompe = clamp((Math.min(lt, rt) - 0.5) / 0.35, 0, 1); d = pied * (lt - rt); dz = 0.45 * pompe;
-          d = Math.abs(d) > dz ? (d > 0 ? 1 : -1) * (Math.abs(d) - dz) / (1 - dz) : 0;
-          cibG = bt.lb ? 1 : 0; cibD = bt.rb ? 1 : 0; this.jambes = 0;
-        }
-        // Les mains (voir en tête) : aux boutons LB et RB, ou aux gâchettes en disposition « stick ». La force de chaque
-        // main suit sa commande, vite quand elle tire, plus lentement quand elle se détend ; la main arrière est celle
-        // du côté de la queue : la droite quand la wing est à tribord (opts.cote = +1), la gauche à bâbord.
-        // Disposition « gachettes » : RB est toujours la main arrière.
-        M.g += (cibG - M.g) * (1 - Math.exp(-dt / (cibG > M.g ? TAU_TIRE : TAU_LACHE)));
-        M.d += (cibD - M.d) * (1 - Math.exp(-dt / (cibD > M.d ? TAU_TIRE : TAU_LACHE)));
-        var cote = (corps || poids) ? clamp(opts.cote === undefined ? 1 : opts.cote, -1, 1) : 1;
-        var arr = 0.5 * ((1 + cote) * M.d + (1 - cote) * M.g), av = 0.5 * ((1 - cote) * M.d + (1 + cote) * M.g);
-        // quatre tenues, fondues entre elles : aucune main, main arrière seule, les deux, main avant seule.
-        // Jambes fléchies (LT et RT serrées ensemble), les deux mains qui tirent ne retiennent plus la wing à
-        // mi-ouverture : elles la ramènent à fond, comme la main arrière seule. C'est le coup de pompe, et l'on peut
-        // donc pomper en serrant tout et en relâchant tout, sans se demander quelle main est derrière.
-        var k0 = (1 - av) * (1 - arr), kArr = arr * (1 - av) + pompe * av * arr, kDeux = (1 - pompe) * av * arr, kAv = av * (1 - arr);
-        g = { lean: expo(clamp(d, -1, 1), 1.5), roll: carre, crouch: pompe, lt: lt, rt: rt, mg: M.g, md: M.d, grip: GRIP_MIN * (k0 + kAv) + kArr + GRIP_DEUX * kDeux,
-              sheet: WING_MIN * k0 + WING_MAX * kArr + WING_C * kDeux,
-              wingUp: UP_MIN * k0 + UP_ARR * (1 - clamp(opts.genoux || 0, 0, 1)) * kArr + UP_AV * kAv, wingFA: 0, wingLat: 0 };
-        // Le stick droit est libre dans ces trois dispositions : c'est la caméra (vers la droite, vers le bas : positifs),
-        // dès qu'on peut s'y fier (voir readPad). Un clic du stick la recentre.
-        if (pad.rsFiable === true) cam = [expo(R[0], 1.5), expo(R[1], 1.5)];
-      }
+      // Toute la planche au stick gauche. Son axe vertical porte le poids (vers le haut : sur le pied avant, le foil
+      // descend ; vers le bas : sur le pied arrière, il monte), sans rien qui dépende de la position ; son axe
+      // horizontal, la carre. Chaque axe a sa propre zone morte (18 % et 14 % de la course) et aucun ne dépend de
+      // l'autre. Les jambes fléchissent quand on enfonce LB ou RB, et poussent quand on le relâche.
+      this.jambes = approach(this.jambes, (bt.lb || bt.rb) ? 1 : 0, 10, 10, dt);
+      var pompe = this.jambes, d = -axe(pad.ly, 0.18), carre = expo(axe(pad.lx, 0.14), 1.5), lt = gachette(pad.lt), rt = gachette(pad.rt);
+      // Les mains aux gâchettes (voir en tête) : la force de chacune suit la sienne, vite quand elle tire, plus lentement
+      // quand elle se détend ; la main arrière est celle du côté de la queue : la droite quand la wing est à tribord
+      // (opts.cote = +1), la gauche à bâbord. (Des gâchettes tout ou rien donnent des mains tout ou rien : leur appui est
+      // pris tel qu'il est lu, sans la rampe de doser, qui étoufferait les coups de pompe.)
+      var cibG = gachette(pad.ltBrut === undefined ? pad.lt : pad.ltBrut), cibD = gachette(pad.rtBrut === undefined ? pad.rt : pad.rtBrut);
+      M.g += (cibG - M.g) * (1 - Math.exp(-dt / (cibG > M.g ? TAU_TIRE : TAU_LACHE)));
+      M.d += (cibD - M.d) * (1 - Math.exp(-dt / (cibD > M.d ? TAU_TIRE : TAU_LACHE)));
+      var cote = clamp(opts.cote === undefined ? 1 : opts.cote, -1, 1);
+      var arr = 0.5 * ((1 + cote) * M.d + (1 - cote) * M.g), av = 0.5 * ((1 - cote) * M.d + (1 + cote) * M.g);
+      // quatre tenues, fondues entre elles : aucune main, main arrière seule, les deux, main avant seule.
+      // Jambes fléchies, les deux mains qui tirent ne retiennent plus la wing à mi-ouverture : elles la ramènent à fond,
+      // comme la main arrière seule. C'est le coup de pompe, et l'on peut donc pomper en serrant tout et en relâchant
+      // tout, sans se demander quelle main est derrière.
+      var k0 = (1 - av) * (1 - arr), kArr = arr * (1 - av) + pompe * av * arr, kDeux = (1 - pompe) * av * arr, kAv = av * (1 - arr);
+      g = { lean: expo(clamp(d, -1, 1), 1.5), roll: carre, crouch: pompe, lt: lt, rt: rt, mg: M.g, md: M.d, grip: GRIP_MIN * (k0 + kAv) + kArr + GRIP_DEUX * kDeux,
+            sheet: WING_MIN * k0 + WING_MAX * kArr + WING_C * kDeux,
+            wingUp: UP_MIN * k0 + UP_ARR * (1 - clamp(opts.genoux || 0, 0, 1)) * kArr + UP_AV * kAv, wingFA: 0, wingLat: 0 };
+      // Le stick droit est la caméra (vers la droite, vers le bas : positifs), dès qu'on peut s'y fier (voir readPad).
+      // Un clic du stick la recentre.
+      if (pad.rsFiable === true) cam = [expo(R[0], 1.5), expo(R[1], 1.5)];
       g.flip = bt.x; g.feet = bt.y; g.action = bt.a;
       var pb = this.gpPrev;
       for (name in bt) { if (bt[name] && !pb[name]) pr['gp_' + name] = true; }
@@ -605,13 +590,12 @@
       if (pr.gp_a) { pr.accept = true; pr.action = true; }
       if (pr.gp_start) pr.pause = true;
       if (pr.gp_back) pr.carte = true;                     // (jusqu'à la version 4.7, Back changeait de vue, comme la croix →)
-      if (pr.gp_rs && !classique) pr.camReset = true;
+      if (pr.gp_rs) pr.camReset = true;
       if (pr.gp_ls) pr.flag = true;                        // clic du stick gauche : la wing à une main
       if (pr.gp_lb) pr.tabPrev = true;
       if (pr.gp_rb) pr.tabNext = true;
-      // caméra et aide : RB et LB en disposition classique ; ailleurs LB et RB sont les mains, et c'est la croix (→ et ←)
-      if (classique) { if (pr.gp_rb) pr.camera = true; if (pr.gp_lb) pr.help = true; }
-      else { if (pr.gp_right) pr.camera = true; if (pr.gp_left) pr.help = true; }
+      if (pr.gp_right) pr.camera = true;                   // la croix : changer de vue (→), l'aide (←)
+      if (pr.gp_left) pr.help = true;
       if (pr.gp_up) { pr.menuUp = true; pr.windUp = true; }
       if (pr.gp_down) { pr.menuDown = true; pr.windDown = true; }
       if (pr.gp_left) pr.menuLeft = true;
@@ -623,10 +607,10 @@
       if (cy !== sp[1] && cy) pr[cy > 0 ? 'stickDown' : 'stickUp'] = true;
       this.stickPrev = [cx, cy];
       // (le stick droit ne compte que si l'on peut s'y fier : mal lu, il ne doit pas retenir la main au clavier)
-      var active = Math.abs(L[0]) > 0.05 || Math.abs(L[1]) > 0.05 || ((classique || pad.rsFiable === true) && (Math.abs(R[0]) > 0.05 || Math.abs(R[1]) > 0.05)) || pad.lt > 0.09 || pad.rt > 0.09;
+      var active = Math.abs(L[0]) > 0.05 || Math.abs(L[1]) > 0.05 || (pad.rsFiable === true && (Math.abs(R[0]) > 0.05 || Math.abs(R[1]) > 0.05)) || pad.lt > 0.09 || pad.rt > 0.09;
       for (name in bt) if (bt[name]) active = true;
       if (active) this.device = 'gamepad';
-    } else { M.g = 0; M.d = 0; this.jambes = 0; if (this.device === 'gamepad') this.device = 'keyboard'; }
+    } else { M.g = 0; M.d = 0; this.jambes = 0; if (this.device === 'gamepad' && !(this.source && this.source.pad !== undefined)) this.device = 'keyboard'; }
 
     if (this.device === 'gamepad' && g) {
       o.lean = g.lean; o.roll = g.roll; o.sheet = g.sheet; o.crouch = g.crouch;
@@ -643,16 +627,50 @@
     return o;
   };
 
+  // ------------------------------------------------------------------
+  // Un joueur sur l'eau : lire ses commandes, puis en faire les gestes du rider
+  // ------------------------------------------------------------------
+  // o : { net : le rider vient d'être posé, actif : il navigue }. Rend les commandes (voir poll).
+  // La main arrière est celle du côté de la queue, donc la droite quand la wing est à tribord, la gauche quand elle est à bâbord. Ce rôle
+  // suit les changements de mains en un tiers de seconde, en passant par zéro : la wing ne saute pas d'une commande à son contraire.
+  FoilInput.prototype.naviguer = function (sim, dt, o) {
+    this.horsVol = sim.tel.flying ? 0 : this.horsVol + dt;
+    if (o.net || !o.actif) this.coteW = sim.sigma;
+    else this.coteW = this.coteW < sim.sigma ? Math.min(sim.sigma, this.coteW + 6 * dt) : Math.max(sim.sigma, this.coteW - 6 * dt);
+    // au clavier, la carre reste où on l'a mise quand c'est elle qui tient le cap (en vol, Réaliste et Expert)
+    return this.poll(dt, { leanPersistent: sim.assist.trimK === 0 && !!o.actif, rollPersistent: sim.assist.rollTrimK === 0 && !!o.actif && this.horsVol < 1.5,
+                           cote: this.coteW, genoux: sim.tel.kn || 0 });
+  };
+  // Remplit ctl, ce que reçoit la simulation, à partir des commandes lues.
+  FoilInput.prototype.gestes = function (sim, ctl) {
+    var o = this.out, t = sim.tel, pad = this.device === 'gamepad', debout = t.posture === 'stand' && !sim.crashed;
+    ctl.lean = o.lean; ctl.roll = o.roll; ctl.sheet = o.sheet; ctl.crouch = o.crouch; ctl.grip = o.grip;
+    // La wing le long de la planche. À la manette, aucune commande ne la place : sur l'eau, où c'est elle qui fait tourner la planche, le rider
+    // la déplace de lui-même quand le joueur demande à tourner au stick gauche (vers le nez pour abattre, vers la queue pour lofer) ; en vol,
+    // elle reste au milieu et c'est la carre qui tourne.
+    ctl.wingFA = o.wingFA + (pad ? 0.5 * o.roll * sim.sigma * (1 - (t.foil || 0)) : 0);
+    // hauteur de la wing : à la manette, donnée par les mains (elle monte quand la main avant l'ouvre, descend un peu quand la main arrière la
+    // ferme) ; au clavier, → = plus haute, ← = plus basse
+    ctl.wingUp = (o.wingUp !== null && o.wingUp !== undefined) ? o.wingUp : o.wingLat;
+    ctl.flip = o.flip; ctl.feet = o.feet;
+    // La wing dans une main, « en drapeau » (touche U, clic du stick gauche) : un appui la lâche, un autre la reprend. On la reprend aussi en
+    // tirant la main arrière : sa gâchette à la manette, la touche E au clavier.
+    ctl.flag = this.uneMain(!!this.pressed.flag && debout, pad ? (this.coteW >= 0 ? o.md : o.mg) : (this.keys.KeyE ? 1 : 0), debout);
+    // le bouton d'action ne compte qu'après avoir été relâché une fois (il a pu servir à lancer la partie)
+    if (!o.action) this.actArme = true;
+    ctl.action = this.actArme && o.action;
+  };
+
   // Remet à zéro les réglages mémorisés du clavier (après une chute, un départ) : assiette, carre et bordé
   FoilInput.prototype.resetStates = function () {
     this.kb.leanTrim = 0; this.kb.lean = 0; this.kb.sheetBase = 0; this.kb.roll = 0; this.kb.rollTrim = 0; this.kb.pump = 0;
-    this.flag = false; this.flagArme = false;
+    this.flag = false; this.flagArme = false; this.actArme = false;
   };
 
   // La wing à une main, « en drapeau » : pour surfer une vague, le rider lâche la poignée arrière et tient la wing par
   // la poignée du bord d'attaque ; elle suit le vent et ne tire plus.
   //   appui    : la touche U ou le clic du stick gauche vient d'être pressé (un appui la lâche, le suivant la reprend) ;
-  //   tire     : ce que tire la main arrière, de 0 à 1 (sa gâchette ou son bouton ; au clavier, la touche E) ;
+  //   tire     : ce que tire la main arrière, de 0 à 1 (sa gâchette ; au clavier, la touche E) ;
   //   possible : le rider est debout sur sa planche (à genoux ou à l'eau, on tient la wing à deux mains).
   // On la reprend aussi en tirant la main arrière, comme on le ferait pour repartir : il faut l'avoir relâchée depuis
   // qu'on a lâché la wing, sans quoi la gâchette encore tenue au moment du clic la reprendrait aussitôt.

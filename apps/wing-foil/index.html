@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wing Foil Simulation</title>
-<meta name="description" content="Simulateur de wing foil dans le navigateur : physique du foil, de la planche et de la wing, départ à genoux, houle, plans d'eau, et un mode histoire avec ses défis. Clavier ou manette.">
+<meta name="description" content="Simulateur de wing foil dans le navigateur : physique du foil, de la planche et de la wing, départ à genoux, houle, six lieux réels, un Tour du monde avec ses défis, ses courses et ses Grands Prix, et un mode Versus de deux à quatre joueurs. Clavier ou manette.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
-<div id="histoire" hidden></div>
+<!-- Le Tour du monde (js/tour.js) et le mode Versus (js/versus.js) construisent leurs écrans ici -->
+<div id="tour" class="ui" hidden></div>
+<div id="versus" class="ui" hidden></div>
 
-<!-- L'écran d'accueil : l'illustration, le titre et les trois entrées du jeu (js/game.js, « écran d'accueil ») -->
+<!-- L'écran d'accueil : l'illustration, le titre, les trois modes de jeu et les réglages (js/game.js, « écran d'accueil ») -->
 <div id="accueil">
   <div class="acc-marque"><svg viewBox="0 0 54 34" aria-hidden="true"><path d="M0 27C16 23 20 -5 52 3 29 5 29 36 0 27M14 32C32 31 34 8 53 10 38 15 38 37 14 32"/></svg>mathopo</div>
   <div class="acc-outils">
@@ -22,9 +24,10 @@
   <div class="acc-bloc">
     <div class="acc-logo" role="heading" aria-level="1"><span class="acc-titre">WING FOIL</span><span class="acc-sous">SIMULATION</span></div>
     <nav class="acc-menu" aria-label="Menu principal">
-      <button id="accLibre" class="acc-choix actif" type="button" title="Sur l'eau tout de suite, avec les réglages en cours"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plein" d="M5 4v16l15-8z"/></svg>Navigation libre</button>
-      <button id="accHistoire" class="acc-choix" type="button" title="Une saison à Anse-au-Vent : le hameau à pied, la boutique d'Odile, les défis de la baie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16"/></svg>Mode histoire</button>
-      <button id="accReglages" class="acc-choix" type="button" title="Plan d'eau, vent, mer, matériel, pilotage, manette, affichage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Réglages</button>
+      <button id="accLibre" class="acc-choix actif" type="button" title="Choisis un lieu et navigue comme tu veux : six endroits réels, et trois plans d'eau pour t'entraîner"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plein" d="M5 4v16l15-8z"/></svg><span>Libre<small>Un lieu, le vent, et toi</small></span></button>
+      <button id="accTour" class="acc-choix" type="button" title="Sept étapes : des défis, des courses contre des rivaux, des Grands Prix, et du matériel à débloquer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>Tour du monde<small>Défis, courses, Grands Prix</small></span></button>
+      <button id="accVersus" class="acc-choix" type="button" title="De deux à quatre joueurs sur le même écran, une manette chacun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3.5M5 4.5c4-2 7 2 14 0v9c-7 2-10-2-14 0"/><path d="M5 9c4-2 7 2 14 0M12 5v9"/></svg><span>Versus<small>De 2 à 4 joueurs</small></span></button>
+      <button id="accReglages" class="acc-choix" type="button" title="Vent, mer, matériel, pilotage, manette, affichage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span>Réglages</span></button>
     </nav>
   </div>
   <div class="acc-pied">
@@ -32,7 +35,15 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 5 5v1a3 3 0 0 1-5.4 1.8L15.5 14h-7l-1.1 1.8A3 3 0 0 1 2 14v-1a5 5 0 0 1 5-5z"/><path d="M7 10.2v2.6M5.7 11.5h2.6M16.3 10.6h.01M18.2 12.4h.01"/></svg><span id="accManette">Manette</span>
     <span class="acc-aide"><kbd>↑</kbd> <kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> ou <kbd>A</kbd> pour valider</span>
   </div>
-  <div class="acc-version">Version 5.1</div>
+  <div class="acc-version">Version 7.1</div>
+</div>
+
+<!-- « Où vas-tu naviguer ? » : la carte du monde et les destinations (js/destinations.js construit tout) -->
+<div id="destinations" hidden></div>
+
+<!-- L'écran d'attente : le temps de charger le relief d'une destination et de construire son décor -->
+<div id="attente" hidden>
+  <div class="att-bloc"><span class="att-vers">En route vers</span><span id="attLieu" class="att-lieu"></span><span id="attSpot" class="att-spot"></span><span class="att-barre"><i></i></span><span id="attMot" class="att-mot"></span></div>
 </div>
 
 <div id="menu" class="overlay" hidden>
@@ -40,7 +51,7 @@
     <header>
       <div>
         <h1 id="menuTitle">Wing Foil Simulation</h1>
-        <p class="sub" id="menuSub">Version 5.1</p>
+        <p class="sub" id="menuSub">Version 7.1</p>
       </div>
       <div class="headBtns">
         <button id="btnFull" class="ghost" type="button">Plein écran</button>
@@ -69,11 +80,10 @@
         <p class="hint" id="physHint"></p>
 
         <div class="row" data-row>
-          <span class="lab">Plan d'eau</span>
+          <span class="lab">Destination</span>
           <div class="segs">
-            <button class="nav seg" data-set="spot" data-val="lagon" type="button">Lagon</button>
-            <button class="nav seg" data-set="spot" data-val="baie" type="button">Baie</button>
-            <button class="nav seg" data-set="spot" data-val="large" type="button">Large</button>
+            <b id="destNom" class="dest"></b>
+            <button id="btnDest" class="nav" type="button">Changer</button>
           </div>
         </div>
         <p class="hint" id="spotHint"></p>
@@ -140,16 +150,6 @@
           </div>
         </div>
         <p class="hint" id="startHint"></p>
-        <div class="row" data-row>
-          <span class="lab">Manette</span>
-          <div class="segs">
-            <button class="nav seg" data-set="manette" data-val="stick" type="button">Planche au stick gauche</button>
-            <button class="nav seg" data-set="manette" data-val="corps" type="button">Pieds aux gâchettes</button>
-            <button class="nav seg" data-set="manette" data-val="gachettes" type="button">LT monte · RT descend</button>
-            <button class="nav seg" data-set="manette" data-val="classique" type="button">Classique</button>
-          </div>
-        </div>
-        <p class="hint" id="padLayoutHint"></p>
         <div class="row" data-row>
           <span class="lab">Conseils</span>
           <div class="segs">
@@ -259,7 +259,6 @@
       <div class="row actions" data-row>
         <button id="btnPlay" class="nav primary" type="button">Naviguer</button>
         <button id="btnRestart" class="nav ghost" type="button" hidden>Repartir du début</button>
-        <button id="btnStory" class="nav story" type="button" title="Une saison à Anse-au-Vent : le hameau à pied, la boutique d'Odile, les défis de la baie">Mode histoire</button>
         <button id="btnAccueil" class="nav ghost" type="button" title="Retour à l'écran d'accueil">Accueil</button>
       </div>
       <p class="pad"><span id="padInfo">Manette : appuie sur un bouton pour qu'elle soit détectée.</span>
@@ -283,11 +282,20 @@
 <script src="js/physics.js"></script>
 <script src="js/input.js"></script>
 <script src="js/spots.js"></script>
+<script src="js/lieux.js"></script>
 <script src="js/village.js"></script>
-<script src="js/histoire.js"></script>
+<script src="js/defis.js"></script>
+<script src="js/pilote.js"></script>
+<script src="js/formes.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/decor.js"></script>
 <script src="js/render.js"></script>
 <script src="js/hud.js"></script>
-<script src="js/recit.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/course.js"></script>
+<script src="js/tour.js"></script>
+<script src="js/versus.js"></script>
+<script src="js/destinations.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

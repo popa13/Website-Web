@@ -1,0 +1,509 @@
+/*
+ * FoilShaders — les programmes de la carte graphique (GLSL). js/render.js les compile et leur donne leurs valeurs.
+ * ------------------------------------------------------------------
+ * Écrits en GLSL ES 1.00 ; en WebGL 2, js/render.js les traduit en 3.00 (in, out, texture). Tout l'éclairage se calcule en lumière
+ * linéaire ; la conversion pour l'écran se fait à la fin (FS_FINAL), ou à la sortie de chaque programme quand le rendu est direct (DIRECT).
+ *
+ * Drapeaux : HQ rendu complet ; DIRECT pas d'image intermédiaire ; OMBRES ombres portées du rider ; CUBE8 ciel gardé sur 8 bits ;
+ * INST géométrie répétée ; TEXV textures lisibles par les sommets ; LIEU une destination réelle (fond, rivage, abri).
+ */
+(function (root) {
+  'use strict';
+  var NONDE = 7;                      // 3 ondes de houle + 4 ondes de clapot (comme le moteur physique)
+
+  var COMMUN = [
+    '#define PI 3.14159265',
+    'vec3 lin(vec3 c){ return c*(c*(c*0.305306011 + 0.682171111) + 0.012522878); }',
+    'vec3 ecran(vec3 c){ c = max(c, 0.0); return max(1.055*pow(c, vec3(0.4166667)) - 0.055, 0.0); }',
+    // courbe de film (approximation d\'ACES par K. Narkowicz) : les hautes lumières se tassent au lieu de saturer
+    'vec3 film(vec3 x){ return clamp((x*(2.51*x + 0.03))/(x*(2.43*x + 0.59) + 0.14), 0.0, 1.0); }',
+    'float carre(float x){ return x*x; }'
+  ].join('\n');
+  var SORTIE = [
+    '#ifdef DIRECT',
+    'uniform float uExpo;',
+    'void sortie(vec3 c, float a){ gl_FragColor = vec4(ecran(film(c*uExpo)), a); }',
+    '#else',
+    'void sortie(vec3 c, float a){ gl_FragColor = vec4(min(max(vec3(0.0), c), vec3(48.0)), a); }',
+    '#endif'
+  ].join('\n');
+
+  // ------------------------------------------------------------------
+  // L'air. Diffusion simple de la lumière du soleil par l'air (Rayleigh) et la brume (Mie), avec une part de diffusions multiples ;
+  // épaisseurs optiques verticales uTR et uTM (r, v, b). La même fonction est écrite dans js/render.js pour la lumière ambiante.
+  // ------------------------------------------------------------------
+  var CIEL = [
+    'uniform vec3 uSol; uniform vec3 uTR; uniform vec3 uTM; uniform vec3 uTv; uniform float uEo;',
+    'float masse(float s){ return 1.0/(s + 0.15*pow(max(93.885 - degrees(acos(clamp(s, 0.0, 1.0))), 0.5), -1.253)); }',
+    'vec3 ciel(vec3 d){',
+    '  float s = max(d.y, 0.0), mu = dot(d, uSol), g = 0.76;',
+    '  vec3 t = uTR + uTM, ext = 1.0 - exp(-t*masse(s));',
+    '  float pr = 0.0596831*(1.0 + mu*mu), pm = 0.1193662*(1.0 - g*g)/(2.0 + g*g)*(1.0 + mu*mu)/pow(1.0 + g*g - 2.0*g*mu, 1.5);',
+    '  vec3 di = (uTR*pr + uTM*(mix(0.92, 0.55, smoothstep(0.0, 0.6, s))*min(pm, 1.6)))/t, ms = vec3(0.043, 0.053, 0.073)*mix(uTR/t, vec3(1.0), 0.45);',
+    '  return uEo*mix(pow(uTv, vec3(0.70)), pow(uTv, vec3(0.45)), smoothstep(0.0, 0.5, s))*(di + ms)*ext;',
+    '}'
+  ].join('\n');
+  // lecture du ciel cuit dans un cube (avec nuages), et perspective aérienne : au loin, les choses prennent la couleur de l'horizon
+  var AIR = [
+    CIEL,
+    'uniform samplerCube uCiel; uniform vec3 uBr;',
+    '#ifdef GL3',
+    '#define cubeNiv(t, d, n) textureLod(t, d, n)',
+    '#else',
+    '#define cubeNiv(t, d, n) textureCube(t, d, n)',
+    '#endif',
+    '#ifdef CUBE8',
+    'vec3 lireCube(vec4 c){ return c.rgb*c.rgb*4.0; }',
+    '#else',
+    'vec3 lireCube(vec4 c){ return c.rgb; }',
+    '#endif',
+    'vec3 brume(vec3 c, vec3 d, float dist, float y){',
+    '  float h = max(y, 1.0)/1500.0, k = (1.0 - exp(-h))/h;',
+    '  vec3 f = exp(-uBr*(dist*k));',
+    '  return c*f + ciel(normalize(vec3(d.x, 0.015 + 0.5*max(d.y, 0.0), d.z)))*(1.0 - f);',
+    '}'
+  ].join('\n');
+
+  // ombres portées par le rider, la wing et la planche (carte d'ombre) ; ailleurs, 1
+  var OMBRE = [
+    '#ifdef OMBRES',
+    'uniform highp sampler2DShadow uOmb; uniform mat4 uOmbM; uniform float uOmbPx;',
+    'float ombre(vec3 p, float biais){',
+    '  vec3 q = (uOmbM*vec4(p, 1.0)).xyz*0.5 + 0.5;',
+    '  vec2 b = abs(q.xy - 0.5); if (max(b.x, b.y) > 0.495) return 1.0;',
+    '  q.z = min(q.z, 0.9995) - biais; float s = 0.0;',
+    '  for (int i = 0; i < 4; i++) { float a = float(i)*1.5708 + 0.6; s += texture(uOmb, vec3(q.xy + vec2(cos(a), sin(a))*uOmbPx, q.z)); }',
+    '  return (s + texture(uOmb, q))/5.0;',
+    '}',
+    '#else',
+    'float ombre(vec3 p, float biais){ return 1.0; }',
+    '#endif'
+  ].join('\n');
+
+  // ------------------------------------------------------------------
+  // Objets : décors, rider, matériel. uMat = (reflet, rugosité, translucidité, grain)
+  // ------------------------------------------------------------------
+  var VS_OBJ = [
+    'attribute vec3 aPos; attribute vec3 aNor; attribute vec4 aCol;',
+    '#ifdef INST',
+    'attribute vec4 aI0; attribute vec4 aI1;',                    // (x, y, z, taille), (cos, sin de la rotation, teinte, lumière du soleil)
+    '#endif',
+    'uniform mat4 uVP; uniform mat4 uModel; uniform vec4 uTint; uniform vec3 uVent;',
+    'varying vec3 vNor; varying vec4 vCol; varying vec3 vW; varying vec3 vObj; varying float vVis;',
+    COMMUN,
+    'void main(){',
+    '  vec3 p = aPos, n = aNor; vCol = vec4(lin(aCol.rgb), aCol.a)*uTint; vObj = aPos; vVis = 1.0;',
+    '#ifdef INST',
+    '  p.xz += uVent.xy*p.y*p.y*0.0035*sin(uVent.z*1.7 + aI0.x*0.13 + aI0.z*0.09);',      // les arbres bougent un peu dans le vent
+    '  p = vec3(p.x*aI1.x - p.z*aI1.y, p.y, p.x*aI1.y + p.z*aI1.x)*aI0.w + aI0.xyz; n = vec3(n.x*aI1.x - n.z*aI1.y, n.y, n.x*aI1.y + n.z*aI1.x);',
+    '  vCol.rgb *= mix(vec3(0.92, 1.02, 1.04), vec3(1.58, 1.44, 1.12), aI1.z); vVis = aI1.w;',
+    '#endif',
+    '  vec4 w = uModel*vec4(p, 1.0); vW = w.xyz; vNor = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz)*n; gl_Position = uVP*w;',
+    '}'
+  ].join('\n');
+  var FS_OBJ = [
+    'varying vec3 vNor; varying vec4 vCol; varying vec3 vW; varying vec3 vObj; varying float vVis;',
+    'uniform vec3 uEsol; uniform vec3 uHaut; uniform vec3 uBas; uniform vec3 uCam; uniform vec4 uMat; uniform vec3 uEauR;',
+    'uniform float uWaterY; uniform float uUnlit; uniform sampler2D uTex;',
+    '#ifdef HQ',
+    'uniform samplerCube uEnv;',
+    '#endif',
+    COMMUN, SORTIE, AIR, OMBRE,
+    'void main(){',
+    '  vec3 tc = uCam - vW; float dist = length(tc); vec3 V = tc/max(dist, 0.001);',
+    '  vec3 n = normalize(vNor);',
+    '#ifndef INST',
+    '#ifdef GL3',                                                                            // la face vue : celle que montre la géométrie, dans quelque sens qu\'elle ait été décrite
+    '  vec3 ng = cross(dFdx(vW), dFdy(vW)); if (dot(ng, V) < 0.0) ng = -ng; if (dot(n, ng) < 0.0) n = -n;',
+    '#else',
+    '  if (dot(n, V) < -0.05) n = -n;',
+    '#endif',
+    '  if (uMat.w > 0.0) { vec3 g = texture2D(uTex, vObj.xz*1.7 + vObj.y*0.9).rga - 0.5; n = normalize(n + uMat.w*g); }',      // le grain : néoprène, toile froissée
+    '  vec3 vc = max(vCol.rgb, vec3(0.0)), teinte = vc; if (uMat.w < 0.0) { vec2 q = vObj.xz + vObj.y*vec2(0.71, 0.43); float pr = clamp(1.2 - dist/160.0, 0.0, 1.0); teinte *= 1.0 - uMat.w*(0.9*(texture2D(uTex, q*0.027).a - 0.5) + pr*(0.7*(texture2D(uTex, q*0.19).a - 0.5) + 0.7*(texture2D(uTex, q*1.31 + 0.37).a - 0.5))); }',      // matières brutes : herbe, bois, crépi
+    '#else',
+    '  if (dot(n, V) < -0.2) n = -n; vec3 vc = max(vCol.rgb, vec3(0.0)), teinte = vc;',
+    '#endif',
+    '  float nl = dot(n, uSol), om = ombre(vW + n*0.012 + uSol*(0.09*uMat.z), 0.0012)*vVis;',
+    '  vec3 amb = mix(uBas, uHaut, 0.5 + 0.5*n.y);',
+    '  vec3 lum = amb + uEsol*(max(nl, 0.0)*om);',
+    '  vec3 c = teinte*lum;',
+    '  c += vc*sqrt(vc)*uEsol*(uMat.z*max(-nl, 0.0)*om);',                        // lumière à travers la toile
+    '  float sous = clamp((uWaterY - vW.y)*0.9, 0.0, 1.0), lui = 1.0 - 0.85*clamp(sous*12.0, 0.0, 1.0);',      // sous l\'eau, ni reflets ni éclats
+    '  float nv = max(dot(n, V), 0.0), F = 0.04 + 0.96*pow(max(1.0 - nv, 0.0), 5.0);',
+    '  vec3 H = normalize(uSol + V); float nh = max(dot(n, H), 0.0), a2 = carre(carre(uMat.y)), D = a2/(PI*carre(nh*nh*(a2 - 1.0) + 1.0));',
+    '  c += uEsol*(min(D, 30.0)*0.25*PI*uMat.x*0.045*step(0.0, nl)*om/max(nv*0.6 + 0.4, 0.1))*(lui*smoothstep(0.0, 0.1, nl));',
+    '#ifdef HQ',
+    '  vec3 R = reflect(-V, n); c += lireCube(cubeNiv(uEnv, vec3(R.x, abs(R.y), R.z), 0.6 + 6.0*uMat.y))*(F*uMat.x*lui)*(0.35 + 0.65*step(0.0, R.y));',
+    '#else',
+    '  c += amb*(F*uMat.x*lui);',
+    '#endif',
+    '  c = mix(c, vc, uUnlit);',
+    '  c = mix(c, c*vec3(0.25, 0.62, 0.68) + uEauR*(uEsol*0.7 + uHaut), sous*0.85*(1.0 - uUnlit));',                                 // et la couleur se perd
+    '  c = brume(c, -V, dist, max(vW.y, uCam.y));',
+    '  sortie(c, vCol.a);',
+    '}'
+  ].join('\n');
+  // l'ombre portée : seule la profondeur compte
+  var VS_OMB = 'attribute vec3 aPos; uniform mat4 uVP; uniform mat4 uModel; void main(){ gl_Position = uVP*(uModel*vec4(aPos, 1.0)); }';
+  var FS_OMB = 'void main(){ gl_FragColor = vec4(1.0); }';
+
+  // ------------------------------------------------------------------
+  // L'eau
+  // ------------------------------------------------------------------
+  // uWk[i] = (kx, kz, phase à l'origine de rendu, amplitude) ; i < 3 : houle, sinon clapot. uFond : profondeur, part de houle, part de vent, soleil.
+  var ONDES = [
+    'uniform vec4 uWk[' + NONDE + ']; uniform vec4 uFoR;',                                        // uFoR : coin (x, z) de la carte des fonds, 1/côté, en repère du rendu
+    '#if defined(LIEU) && defined(TEXV)',
+    'uniform sampler2D uFond;',
+    'vec2 parts(vec2 s){ float h = texture2D(uFond, clamp((s - uFoR.xy)*uFoR.z, 0.001, 0.999)).g*1.275; return vec2(h, 0.45 + 0.55*min(h, 1.0)); }',
+    '#else',
+    'vec2 parts(vec2 s){ return vec2(1.0); }',
+    '#endif',
+    'float eta(vec2 s){',
+    '  float d = length(s), fs = clamp(1.0 - (d - 150.0)/260.0, 0.0, 1.0), fc = clamp(1.0 - d/170.0, 0.0, 1.0), y = 0.0; vec2 k = parts(s)*vec2(fs, fc);',
+    '  for (int i = 0; i < ' + NONDE + '; i++) y += uWk[i].w*cos(uWk[i].x*s.x + uWk[i].y*s.y + uWk[i].z)*(i < 3 ? k.x : k.y);',
+    '  return y;',
+    '}'
+  ].join('\n');
+  var VS_EAU = [
+    'attribute vec2 aGrid;',
+    'uniform mat4 uVP; uniform vec2 uOrigin; uniform vec2 uGr;',
+    'varying vec3 vRel; varying vec2 vAbs;',
+    ONDES,
+    'void main(){',
+    '  vec2 a = abs(aGrid), s = sign(aGrid)*uGr.x*(exp(uGr.y*a) - 1.0);',                         // maille proportionnelle à la distance
+    '  vRel = vec3(s.x, eta(s), s.y); vAbs = s + uOrigin; gl_Position = uVP*vec4(vRel, 1.0);',
+    '}'
+  ].join('\n');
+  var FS_EAU = [
+    'varying vec3 vRel; varying vec2 vAbs;',
+    'uniform sampler2D uTex; uniform sampler2D uVag; uniform sampler2D uFondF; uniform samplerCube uEnv;',
+    'uniform vec3 uCam; uniform vec3 uEsol; uniform vec3 uHaut; uniform float uTime; uniform float uPix; uniform float uEnvT;',
+    'uniform vec4 uWk[' + NONDE + ']; uniform vec4 uFoR; uniform float uSwA; uniform float uFoam; uniform float uCaps;',
+    'uniform vec2 uWind; uniform float uW0; uniform float uGust;',
+    'uniform vec3 uEauR; uniform vec3 uEauK; uniform vec3 uEauF; uniform vec3 uEauS; uniform float uCorail;',
+    'uniform vec4 uShA; uniform vec4 uShB; uniform vec4 uFoil;',                              // uFoil : du mât, là où il perce la surface, à l\'endroit où l\'on voit le foil au travers
+    COMMUN, SORTIE, AIR, OMBRE,
+    'void main(){',
+    '  vec2 p = vAbs, r = vRel.xz; float t = uTime;',
+    '  vec3 tc = uCam - vRel; float dist = length(tc); vec3 V = tc/dist; vec2 vh = V.xz/max(length(V.xz), 1e-4);',
+    '#ifdef LIEU',
+    '  vec4 fo = texture2D(uFondF, clamp((r - uFoR.xy)*uFoR.z, 0.001, 0.999));',
+    '  float prof = fo.r*fo.r*33.0 - 1.0, kh = fo.g*1.275, kv = fo.b, vis = fo.a;',
+    '#else',
+    '  float prof = 40.0, kh = 1.0, kv = 1.0, vis = 1.0;',
+    '#endif',
+    '  float kc = 0.45 + 0.55*min(kh, 1.0);',
+    '  // un pixel couvre une ellipse sur l\'eau, étirée dans le sens du regard : les ondes plus petites qu\'elle deviennent de la rugosité',
+    '  float px = dist*uPix, pl = px/max(V.y, 0.015);',
+    '  vec2 g = vec2(0.0); float hs = 0.0, s2 = 0.0;',
+    '  for (int i = 0; i < ' + NONDE + '; i++) {',
+    '    vec2 k = uWk[i].xy; float ar = dot(k, r) + uWk[i].z, a = uWk[i].w*(i < 3 ? kh : kc), e = carre(dot(k, vh)*pl) + carre((k.x*vh.y - k.y*vh.x)*px), f = exp(-0.22*e);',
+    '    g -= a*sin(ar)*f*k; s2 += 0.5*a*a*dot(k, k)*(1.0 - f*f); if (i < 3) hs += a*cos(ar);',
+    '  }',
+    '  float swl = uSwA*kh, hn = uSwA > 0.01 ? hs/uSwA : 0.0;',
+    '  // risées : plaques plus ridées, donc plus sombres, qui descendent le vent (les mêmes que dans la physique)',
+    '  vec2 perp = vec2(uWind.y, -uWind.x), q = vec2(dot(p, uWind), dot(p, perp)); float uu = q.x - 0.6*uW0*t;',
+    '  float gn = 0.55*sin(0.021*uu + 1.3)*cos(0.013*q.y + 0.7) + 0.30*sin(0.047*uu + 0.011*q.y + 2.1) + 0.15*sin(0.110*uu - 0.050*q.y + 4.0);',
+    '  float gust = clamp(gn*uGust*6.0, -1.0, 1.0), f1 = 0.56*texture2D(uTex, vec2(0.966*q.x - 0.259*q.y, 0.259*q.x + 0.966*q.y)*vec2(0.0171, 0.0433) + vec2(0.21, 0.63)).a + 0.44*texture2D(uTex, vec2(0.921*q.x + 0.391*q.y, -0.391*q.x + 0.921*q.y)*vec2(0.0067, 0.0151) + vec2(0.71, 0.13)).a;',
+    '  float U = uW0*kv*(1.0 + 0.22*gust), w = clamp(U/9.5, 0.10, 1.5)*(0.72 + 0.50*f1);',
+    '  // vaguelettes : la même texture d\'ondes à trois ou quatre échelles, chacune à sa vitesse ; les pentes se somment. Une échelle plus fine que',
+    '  // ce qu\'un pixel couvre s\'efface (k1 à k4) : ses pentes deviennent de la rugosité, sinon l\'eau grésillerait au loin.',
+    '  vec2 q2 = vec2(0.94*q.x - 0.34*q.y, 0.34*q.x + 0.94*q.y), q3 = vec2(0.88*q.x + 0.47*q.y, -0.47*q.x + 0.88*q.y);',
+    '  float k1 = 1.0/(1.0 + carre(pl*1.5)), k2 = 1.0/(1.0 + carre(pl*0.45)), k3 = 1.0/(1.0 + carre(pl*5.0)), k4 = 1.0/(1.0 + carre(pl*0.13));',
+    '  vec4 br2 = texture2D(uTex, q*0.23 + vec2(0.5, 0.17)), br3 = texture2D(uTex, q*0.97);',
+    '  vec2 a1 = texture2D(uVag, q/8.7 - vec2(t*0.172, 0.0), 0.6).rg - 0.5, a2 = texture2D(uVag, q3/29.0 - vec2(t*0.092, 0.0) + 0.37, 0.6).rg - 0.5;',
+    '  vec2 sl = a1*(0.46*k1) + vec2(0.88*a2.x - 0.47*a2.y, 0.47*a2.x + 0.88*a2.y)*(0.40*k2);',
+    '#ifdef HQ',
+    '  vec2 a3 = texture2D(uVag, q2/2.6 - vec2(t*0.33, 0.0) + 0.11 + 0.20*br2.rg, 0.6).rg - 0.5, a4 = texture2D(uVag, q/97.0 - vec2(t*0.052, 0.0) + 0.71, 0.6).rg - 0.5;',
+    '  sl += vec2(0.94*a3.x + 0.34*a3.y, -0.34*a3.x + 0.94*a3.y)*(0.50*k3) + a4*(0.20*k4);',
+    '  float pres = clamp(1.3 - pl*13.0, 0.0, 1.0);',                                            // tout près, de fines rides
+    '  if (pres > 0.0) { vec2 a5 = texture2D(uVag, q3/0.93 - vec2(t*0.55, 0.0) + 0.53 + 0.22*br3.rg + 0.25*br2.rg).rg - 0.5; sl += vec2(0.88*a5.x - 0.47*a5.y, 0.47*a5.x + 0.88*a5.y)*(0.46*pres); }',
+    '#endif',
+    '  g += (uWind*sl.x + perp*sl.y)*w;',
+    '  s2 += 0.0010 + 0.00022*U + w*w*(0.0130*(1.0 - k3*k3) + 0.0112*(1.0 - k1*k1) + 0.0086*(1.0 - k2*k2) + 0.0020*(1.0 - k4*k4));',
+    '  vec3 n = normalize(vec3(-g.x, 1.0, -g.y)); float nv = dot(n, V);',
+    '  if (nv < 0.03) { n = normalize(n + V*(0.03 - nv)); nv = 0.03; }',
+    '  // (une facette vue par la tranche est cachée par la vague d\'avant : l\'angle utile ne descend pas à zéro)',
+    '  float sg = sqrt(s2), nve = 0.5*(nv + sqrt(nv*nv + 0.04 + 0.30*V.y*V.y)), F = 0.02 + 0.98*pow(max(1.0 - nve, 0.0), 5.0*exp(-2.2*sg))/(1.0 + 12.0*s2);',
+    '  vec3 R = reflect(-V, n); R.y = abs(R.y); R = normalize(R + vec3(0.0, sg*1.15*(1.0 - V.y), 0.0));',
+    '  vec3 ref = lireCube(cubeNiv(uEnv, R, clamp(log2(uEnvT*sg*0.62), 0.0, 5.5)));',
+    '  // ombres : relief (cuite dans la carte), puis rider, wing et planche',
+    '#ifdef OMBRES',
+    '  float om = vis*ombre(vRel, 0.0006);',
+    '#else',
+    '  float om = vis*(1.0 - max(uShA.w*(1.0 - smoothstep(uShA.z*0.35, uShA.z, length(r - uShA.xy))), uShB.w*(1.0 - smoothstep(uShB.z*0.35, uShB.z, length(r - uShB.xy)))));',
+    '#endif',
+    '  vec3 E = uEsol*(max(uSol.y, 0.05)*0.97*mix(om, vis, 0.42)) + uHaut;',
+    '  // le corps de l\'eau : ce que renvoient la mer profonde et, là où elle est mince, le fond',
+    '  vec3 corps = uEauR*E;',
+    '#ifndef LIEU',
+    '  if (uCorail > 0.0) { float ta = 0.5*texture2D(uTex, p*0.0083 + 0.31).a + 0.3*texture2D(uTex, p*0.029).a + 0.2*texture2D(uTex, p*0.11 + 0.5).a; corps *= mix(vec3(1.0), mix(vec3(0.42, 0.62, 0.74), vec3(1.75, 1.28, 1.10), smoothstep(0.34, 0.66, ta)), uCorail*clamp(1.15 - dist/2600.0, 0.0, 1.0)); }',
+    '#endif',
+    '  float f3 = br3.a, f2 = br2.a;',
+    '#ifdef LIEU',
+    '  float hd = max(prof + vRel.y, 0.0);',
+    '  if (hd < 22.0) {',
+    '    float b1 = texture2D(uTex, p*0.0091 + 0.31).a, b2 = texture2D(uTex, p*0.047).a, b3 = texture2D(uTex, p*0.21 + 0.5).a, bm = 0.45*b1 + 0.33*b2 + 0.22*b3;',
+    '    vec3 fd = uEauF*(0.66 + 0.68*b2)*(0.86 + 0.28*b3); fd = mix(fd, uEauF*vec3(0.20, 0.28, 0.22), smoothstep(0.52, 0.62, bm)*uCorail*smoothstep(0.35, 1.0, hd));',
+    '    float ca = 1.0 - abs(texture2D(uVag, p*0.19 + vec2(t*0.021, t*0.013)).b + texture2D(uVag, p.yx*0.23 - vec2(t*0.017, t*0.024)).b - 1.0)*3.4;',      // caustiques
+    '    fd *= 1.0 + 0.62*om*exp(-0.35*hd)*smoothstep(0.05, 0.5, hd)*(max(ca, -0.2) - 0.25)*clamp(1.0 - dist/160.0, 0.0, 1.0);',
+    '    vec3 T = exp(-uEauK*(2.35*hd)); corps = corps*(1.0 - T) + fd*E*T*0.80;',
+    '  }',
+    '#endif',
+    '  // la lumière traverse les crêtes quand on regarde vers le soleil, et les faces tournées vers l\'œil s\'éclairent',
+    '  float contre = pow(max(dot(-V, uSol), 0.0), 3.0), face = max(dot(n.xz, V.xz), 0.0);',
+    '  corps += uEauS*uEsol*om*(contre*(0.10 + 0.55*smoothstep(-0.2, 1.0, hn)*min(1.0, swl*2.2) + 0.9*length(g)) + 0.34*face + 0.030*smoothstep(0.35, 0.8, f1));',
+    '  corps *= 1.0 - 0.20*gust;',
+    '  vec3 c = corps*(1.0 - F) + ref*vec3(0.80, 0.93, 1.0)*(F*mix(0.62, 1.0, vis));',
+    '  // le soleil : éclats sur les facettes proches, traînée lisse au loin (densité des pentes de la mer, Cox et Munk)',
+    '  vec3 H = normalize(uSol + V); float nh = max(dot(n, H), 0.05), nh2 = nh*nh, D = exp((nh2 - 1.0)/(nh2*s2))/(PI*s2*nh2*nh2);',
+    '  float fs = 0.02 + 0.98*pow(clamp(1.0 - dot(V, H), 0.0, 1.0), 5.0);',
+    '  c += uEsol*PI*min(D*fs*0.25/max(nv, 0.10), 16.0)*om;',
+    '  // écume : moutons allongés dans le lit du vent, crêtes de la houle, brisants sur les hauts-fonds, frange du rivage',
+    '  float th = mix(0.785, 0.672, uCaps*clamp(kv*1.15 - 0.15, 0.0, 1.0)*(0.75 + 0.25*kc)), fm = 0.40*f1 + 0.35*f2 + 0.25*f3 + 0.10*uFoam*kh*smoothstep(0.55, 1.0, hn) + 0.03*gust;',
+    '  float f4 = texture2D(uTex, vec2(0.83*p.x - 0.56*p.y, 0.56*p.x + 0.83*p.y)*0.61 + 0.29).a, f5 = texture2D(uTex, vec2(0.42*p.x + 0.91*p.y, -0.91*p.x + 0.42*p.y)*1.37 + 0.77).a;',
+    '  float fil = 1.0 - smoothstep(0.02, 0.17, abs(f4 - f5)), dent = 0.34*f4 + 0.30*f5 + 0.36*fil;',
+    '  float ec = smoothstep(th, th + 0.085, fm)*smoothstep(0.30, 0.62, dent)*clamp(1.0 - dist/1600.0, 0.0, 1.0);',
+    '  float cr = smoothstep(0.66, 1.10, hn)*smoothstep(0.56, 0.78, 0.55*f2 + 0.45*texture2D(uTex, q*vec2(0.031, 0.071) + 0.4).a)*uFoam*kh;',
+    '  ec = max(ec, smoothstep(0.62 - 0.62*cr, 1.02 - 0.62*cr, dent + 0.10)*min(1.0, cr*1.6));',
+    '#ifdef LIEU',
+    '  float bris = smoothstep(0.42, 0.80, 2.0*swl/max(prof, 0.25))*step(0.12, swl);',               // la vague casse quand sa hauteur approche celle de l'eau
+    '  float avant = smoothstep(0.15, 0.95, hn + 0.35*(f2 - 0.5));',
+    '  ec = max(ec, bris*clamp(avant*(0.45 + 1.1*dent) + 0.60*smoothstep(0.42, 0.68, 0.50*f2 + 0.50*dent + 0.10*hn), 0.0, 1.0));',
+    '  float bord = clamp(1.0 - hd/0.55, 0.0, 1.0), va = 0.5 + 0.5*sin(t*0.75 - hd*5.0 + 6.28*texture2D(uTex, p*0.011).a);',
+    '  ec = max(ec, smoothstep(0.30, 0.95, bord*(0.62 + 0.55*va) + 0.75*(dent - 0.45))*0.92*clamp(1.0 - dist/2600.0, 0.0, 1.0));',
+    '#endif',
+    '  float nl = max(dot(n, uSol), 0.0); vec3 mousse = vec3(0.70, 0.735, 0.75)*(uEsol*(0.25 + 0.75*nl)*om + uHaut)*(0.60 + 0.56*f5);',
+    '  c = mix(c, mousse, clamp(ec, 0.0, 1.0)*0.94);',
+    '  c = brume(c, -V, dist, uCam.y);',
+    '  // transparente au-dessus du foil seulement ; dessous, un fond de la couleur de l\'eau (fondEau, dans render.js)',
+    '  vec2 fa = uFoil.zw - uFoil.xy, fb = r - uFoil.xy; float df = length(fb - fa*clamp(dot(fb, fa)/max(dot(fa, fa), 1e-4), 0.0, 1.0));',
+    '  float al = mix(mix(0.38, 1.0, smoothstep(0.35, 2.7, df)), 1.0, clamp(ec, 0.0, 1.0));',
+    '#ifdef LIEU',
+    '  al *= smoothstep(-0.02, 0.10, hd);',
+    '#endif',
+    '  sortie(c, al);',
+    '}'
+  ].join('\n');
+
+  // ------------------------------------------------------------------
+  // Décalques posés sur l'eau (sillage, ressac, hauts-fonds, marques) : aP = (x, z, bruit), aC = couleur
+  // bruit = 0 : voile uni ; 1 : écume qui se déchire à mesure que l'alpha baisse ; 2 : écume qui respire (ressac)
+  // ------------------------------------------------------------------
+  var VS_DEC = [
+    'attribute vec3 aP; attribute vec4 aC;',
+    'uniform mat4 uVP; uniform vec2 uOff;',
+    'varying vec4 vC; varying vec3 vRel; varying float vK;',
+    COMMUN, ONDES,
+    'void main(){ vec2 s = aP.xy + uOff; vRel = vec3(s.x, eta(s) + 0.012, s.y); vC = vec4(lin(aC.rgb), aC.a); vK = aP.z; gl_Position = uVP*vec4(vRel, 1.0); }'
+  ].join('\n');
+  var FS_DEC = [
+    'varying vec4 vC; varying vec3 vRel; varying float vK;',
+    'uniform sampler2D uTex; uniform vec3 uCam; uniform vec2 uOrigin; uniform float uTime; uniform vec3 uLum;',
+    COMMUN, SORTIE, AIR,
+    'void main(){',
+    '  vec2 p = vRel.xz + uOrigin;',
+    '  float n = 0.42*texture2D(uTex, p*0.29).a + 0.34*texture2D(uTex, p*1.9 + 0.37).a + 0.24*texture2D(uTex, p*6.3 + 0.71).a, a = vC.a;',
+    '  a *= mix(1.0, 0.78 + 0.22*sin(uTime*0.9 + 6.283*texture2D(uTex, p*0.021).a), step(1.5, vK));',
+    '  a = mix(a, smoothstep(0.96 - 0.92*a, 1.10 - 0.92*a, n + 0.06)*(0.50 + 0.50*a), min(vK, 1.0));',
+    '  vec3 d = vRel - uCam; float dist = length(d); sortie(brume(vC.rgb*uLum, d/dist, dist, uCam.y), a);',
+    '}'
+  ].join('\n');
+
+  // ------------------------------------------------------------------
+  // Le ciel, cuit une fois par lieu dans les six faces d'un cube : air, cirrus et cumulus calculés par marche dans leur couche.
+  // Le canal alpha garde ce que les nuages laissent passer (pour le disque du soleil).
+  // ------------------------------------------------------------------
+  var VS_PLEIN = 'attribute vec2 aGrid; varying vec2 vUv; void main(){ vUv = aGrid; gl_Position = vec4(aGrid, 0.9999, 1.0); }';
+  var FS_CUIRE = [
+    'varying vec2 vUv; uniform vec3 uFx; uniform vec3 uFy; uniform vec3 uFz; uniform sampler2D uTex;',
+    'uniform vec4 uNu; uniform vec4 uNu2; uniform vec3 uEsol; uniform vec3 uHaut; uniform vec3 uBr;',      // uNu : couverture, base (m), épaisseur (m), taille ; uNu2 : décalage, cirrus
+    COMMUN, CIEL,
+    '#ifdef GL3',
+    '#define net(t, p) textureLod(t, p, 0.0)',
+    '#else',
+    '#define net(t, p) texture2D(t, p, -9.0)',
+    '#endif',
+    'float b2(vec2 p){ return net(uTex, p).a; }',
+    '// bruit à trois dimensions : tranches décalées de la même texture (64 cases de côté), raccordées en hauteur',
+    'float b3(vec3 p){ float z = floor(p.y), f = p.y - z; f = f*f*(3.0 - 2.0*f); vec2 u = (p.xz + z*vec2(37.0, 17.0))/64.0; return mix(net(uTex, u).b, net(uTex, u + vec2(0.578125, 0.265625)).b, f); }',
+    'float bosse(vec3 p){ return abs(2.0*b3(p) - 1.0); }',                                          // des bosses rondes séparées par des plis : le chou-fleur du cumulus
+    'float couvre(vec2 x){ vec2 q = x/uNu.w + uNu2.xy; return (0.56*b2(q*0.047) + 0.30*b2(q*0.139 + 0.43) + 0.14*b2(q*0.41 + 0.11) - mix(0.72, 0.36, uNu.x))/0.21; }',
+    'float dens(vec3 p, float h, float f, bool fin){',                                              // p en km, h : hauteur dans la couche (0 à 1), f : couverture au-dessus de ce point
+    '  if (f <= 0.0) return 0.0;',
+    '  float d = pow(min(f, 1.0), 0.62) - h; if (d < -0.30) return 0.0;',
+    '  float n = 0.52*bosse(p*2.7) + 0.30*bosse(p*6.3 + 3.1); n += fin ? 0.18*bosse(p*15.0 + 1.7) + 0.10*bosse(p*36.0) : 0.10;',
+    '  return clamp(d*2.7 + (n - 0.44)*1.55, 0.0, 1.0)*smoothstep(-0.01, 0.07, h + 0.05*(n - 0.4));',
+    '}',
+    'void main(){',
+    '  vec3 d = normalize(uFz + vUv.x*uFx + vUv.y*uFy), c = ciel(d); float T = 1.0;',
+    '  float y = max(d.y, 0.0), mu = dot(d, uSol);',
+    '  if (d.y < 0.0) { sortieCube(ciel(vec3(d.x, 0.0, d.z)), 1.0); return; }',
+    '  // cirrus : voiles étirés, très haut',
+    '  vec2 qc = d.xz/(y + 0.10); float ci = smoothstep(0.46, 0.86, 0.6*b2(qc*vec2(0.045, 0.13) + uNu2.yx*0.37) + 0.4*b2(qc*vec2(0.16, 0.41) + uNu2.xy*0.61))*uNu2.z*smoothstep(0.02, 0.25, y);',
+    '  c += (uEsol*(0.22 + 0.5*pow(max(mu, 0.0), 6.0)) + uHaut*0.5 - c*0.6)*ci;',
+    '  // cumulus',
+    '  if (uNu.x > 0.0 && d.y > 0.004) {',
+    '    float Rt = 6371.0, a = Rt*y, h0 = uNu.y*0.001, h1 = h0 + uNu.z*0.001, t0 = -a + sqrt(a*a + 2.0*Rt*h0 + h0*h0), t1 = -a + sqrt(a*a + 2.0*Rt*h1 + h1*h1);',
+    '    t1 = min(t1, t0 + 16.0);',
+    '    if (t0 < 90.0) {',
+    '      // des pas proportionnels à la distance, quatre fois plus courts dans un nuage qu\'entre deux',
+    '      float r = 1.0 + PAS_F, r4 = r*r*r*r, tt = t0*(1.0 + PAS_F*fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453)), vide = 9.0, sig = 24.0; vec3 L = vec3(0.0);',
+    '      float ph = mix(0.0796*(1.0 - 0.36)/pow(1.36 - 1.2*mu, 1.5), 0.0796*(1.0 - 0.09)/pow(1.09 + 0.6*mu, 1.5), 0.45)*12.566;',
+    '      for (int i = 0; i < PAS_N; i++) {',
+    '        if (tt > t1 || T < 0.012) break;',
+    '        vec3 p = d*tt; float h = clamp((p.y + (p.x*p.x + p.z*p.z)/(2.0*Rt) - h0)/(h1 - h0), 0.0, 1.0), de = dens(p, h, couvre(p.xz), true);',
+    '        if (de > 0.002) {',
+    '          if (vide > 5.0) { vide = 0.0; tt *= r/r4; continue; }',                                // on vient d\'entrer : retour en arrière, puis pas fins
+    '          vide = 0.0; float o = 0.0, ls = 0.045, dt = tt*PAS_F; vec3 pl = p;',
+    '          for (int j = 0; j < 5; j++) { pl += uSol*ls; o += dens(pl, h + (pl.y - p.y)/(h1 - h0), couvre(pl.xz), false)*ls; ls *= 1.75; }',
+    '          float be = max(exp(-sig*o), 0.60*exp(-sig*0.20*o)), pou = 1.0 - 0.55*exp(-de*5.0);',
+    '          vec3 S = uEsol*(be*pou*min(ph, 2.6)*1.10) + uHaut*(0.50 + 0.70*h) + vec3(0.03, 0.036, 0.045);',
+    '          float a2 = 1.0 - exp(-de*sig*dt); L += S*(T*a2); T *= 1.0 - a2;',
+    '        } else vide += 1.0;',
+    '        tt *= vide > 5.0 ? r4 : r;',
+    '      }',
+    '      float v = exp(-t0*1000.0*0.55*uBr.g), bd = smoothstep(90.0, 50.0, t0); L = L*v + ciel(vec3(d.x, d.y*0.6, d.z))*(1.0 - T)*(1.0 - v);',
+    '      c = mix(c, c*T + L, bd); T = mix(1.0, T, bd);',
+    '    }',
+    '  }',
+    '  sortieCube(c, T*(1.0 - 0.75*ci));',
+    '}'
+  ].join('\n');
+  var CUBE = ['#ifdef CUBE8', 'void sortieCube(vec3 c, float a){ gl_FragColor = vec4(sqrt(clamp(c*0.25, 0.0, 1.0)), a); }', '#else', 'void sortieCube(vec3 c, float a){ gl_FragColor = vec4(min(c, vec3(24.0)), a); }', '#endif'].join('\n');
+  var FS_CIEL = [
+    'varying vec2 vUv; uniform vec3 uFx; uniform vec3 uFy; uniform vec3 uFz; uniform vec3 uEsol;',
+    COMMUN, SORTIE, AIR,
+    'void main(){',
+    '  vec3 d = normalize(uFz + vUv.x*uFx + vUv.y*uFy); vec4 t = textureCube(uCiel, vec3(d.x, max(d.y, 0.0), d.z)); vec3 c = lireCube(t);',
+    '  float a = acos(clamp(dot(d, uSol), -1.0, 1.0));',                                           // le disque du soleil et sa couronne
+    '  c += uEsol*t.a*(22.0*smoothstep(0.0105, 0.0070, a) + 0.75*exp(-a*30.0) + 0.16*exp(-a*7.0))*step(0.0, d.y + 0.01);',
+    '  sortie(c, 1.0);',
+    '}'
+  ].join('\n');
+
+  // ------------------------------------------------------------------
+  // Le relief d'une destination, au plus près (grille de 12 m) puis au loin (couleurs et lumière déjà calculées, par sommet)
+  // ------------------------------------------------------------------
+  var VS_SOL = [
+    'attribute vec3 aPos; uniform mat4 uVP; uniform vec2 uOrigin; varying vec3 vW; varying vec2 vAbs;',
+    'void main(){ vAbs = aPos.xz; vW = vec3(aPos.x - uOrigin.x, aPos.y, aPos.z - uOrigin.y); gl_Position = uVP*vec4(vW, 1.0); }'
+  ].join('\n');
+  var FS_SOL = [
+    'varying vec3 vW; varying vec2 vAbs;',
+    'uniform sampler2D uTex; uniform sampler2D uRel; uniform sampler2D uSolC; uniform vec3 uRoc; uniform vec3 uCote;',      // uCote : coin et 1/côté de la carte ; uSolC : couleur du sol (racine carrée), et sa nature (0,5 : arbres ; 1 : sable)
+    'uniform vec3 uEsol; uniform vec3 uHaut; uniform vec3 uBas; uniform vec3 uCam; uniform float uTime;',
+    COMMUN, SORTIE, AIR,
+    'float B(vec2 p){ return texture2D(uTex, p).a; }',
+    'void main(){',
+    '  vec3 tc = uCam - vW; float dist = length(tc); vec3 V = tc/dist; vec2 p = vAbs, pt = vec2(0.80*p.x - 0.60*p.y, 0.60*p.x + 0.80*p.y), uv = (p - uCote.xy)*uCote.z;',
+    '  vec4 rl = texture2D(uRel, uv); vec3 n; n.xz = rl.rg*2.0 - 1.0; n.y = sqrt(max(1.0 - dot(n.xz, n.xz), 0.02));',
+    '  float b1 = B(p*0.0043 + 0.13), b2 = B(p*0.031), b3 = 0.5*(B(p*0.137 + 0.5) + B(pt*0.093)), b4 = 0.5*(B(pt*0.83) + B(p*0.57 + 0.3)), pres = clamp(1.0 - dist/500.0, 0.0, 1.0); b3 = 0.5 + (b3 - 0.5)*clamp(1.2 - dist/1200.0, 0.22, 1.0);',
+    '  vec2 j = (vec2(b2, B(pt*0.031 + 0.5)) - 0.5)*30.0 + (vec2(b3, B(p*0.17 + 0.2)) - 0.5)*22.0;',      // les limites de zones ne suivent pas la grille
+    '  vec4 so = texture2D(uSolC, uv + j*uCote.z); vec3 al = so.rgb*so.rgb; float sable = smoothstep(0.70, 0.95, so.a), arbre = 1.0 - smoothstep(0.10, 0.45, abs(so.a - 0.5));',
+    '  float ton = 0.40*b1 + 0.34*b2 + 0.26*b3; al *= mix(vec3(0.70, 0.74, 0.72), vec3(1.34, 1.27, 1.18), smoothstep(0.30, 0.70, ton));',
+    '  al *= mix(0.80 + 0.40*b3, 0.45 + 1.05*b3, arbre)*(1.0 + 0.55*(b4 - 0.5)*pres);',
+    '  float rc = smoothstep(0.20, 0.36, 1.0 - n.y + 0.20*(b2 - 0.5) + 0.10*(b3 - 0.5))*(1.0 - sable); al = mix(al, uRoc*(0.62 + 0.75*b3)*(0.78 + 0.44*B(vec2(p.x + p.y, vW.y*2.6)*0.021)), rc);',
+    // la roche : ses bosses suivent aussi la hauteur, à deux échelles tournées l'une par rapport à l'autre (le motif, répété tous les 32 m, dessinait des écailles sur les falaises)
+    '  vec2 q = p + vW.y*vec2(0.55, 0.37); vec2 bo = mix(vec2(b2, b3), vec2(B(q*0.0117 + 0.41), B(vec2(0.80*q.x - 0.60*q.y, 0.60*q.x + 0.80*q.y)*0.0271 + 0.2)), rc);',
+    '  n = normalize(n + vec3(bo.x - 0.5, 0.0, bo.y - 0.5)*(0.25 + 0.55*rc + 0.35*arbre));',
+    '  float mouille = (1.0 - smoothstep(0.02, 0.30, vW.y + 0.16*(b2 - 0.5)))*sable; al *= 1.0 - 0.40*mouille;',
+    '  if (vW.y < 0.0) al = mix(al, al*vec3(0.45, 0.72, 0.70), clamp(-vW.y*0.8, 0.0, 1.0));',
+    '  float nl = max(dot(n, uSol), 0.0);',
+    '  vec3 c = al*(uEsol*nl*rl.b + mix(uBas*0.6 + al*uEsol*0.10, uHaut, 0.5 + 0.5*n.y)*rl.a);',
+    '  c += uEsol*mouille*0.25*pow(max(dot(n, normalize(uSol + V)), 0.0), 40.0)*rl.b;',
+    '  sortie(brume(c, -V, dist, max(vW.y, uCam.y)), 1.0);',
+    '}'
+  ].join('\n');
+  var VS_LOIN = [
+    'attribute vec3 aPos; attribute vec4 aCol; uniform mat4 uVP; uniform vec2 uOrigin; varying vec3 vW; varying vec3 vC; varying vec2 vAbs;',
+    'void main(){ vAbs = aPos.xz; vW = vec3(aPos.x - uOrigin.x, aPos.y - 5.0*step(aPos.y, 0.0), aPos.z - uOrigin.y); vC = aCol.rgb*aCol.rgb*4.0; gl_Position = uVP*vec4(vW, 1.0); }'
+  ].join('\n');
+  var FS_LOIN = [
+    'varying vec3 vW; varying vec3 vC; varying vec2 vAbs; uniform vec3 uCam; uniform sampler2D uTex;',
+    COMMUN, SORTIE, AIR,
+    'void main(){',
+    '  vec3 d = vW - uCam; float dist = length(d); d /= dist;',
+    '  // ce que la maille est trop lâche pour porter : taches de végétation et petits reliefs, éclairés comme une bosse par le soleil',
+    '  vec2 s = normalize(uSol.xz + 1e-4), p = vAbs + vW.y*0.55; float pres = clamp(1.25 - dist/16000.0, 0.0, 1.0);',
+    '  float h0 = texture2D(uTex, p*0.0021).a, b0 = h0 - texture2D(uTex, p*0.0021 + s*0.016).a, h1 = texture2D(uTex, p*0.0087 + 0.37).a, b1 = h1 - texture2D(uTex, p*0.0087 + 0.37 + s*0.016).a, h2 = texture2D(uTex, p*0.037 + 0.71).a;',
+    '  float t = 0.44*h0 + 0.33*h1 + 0.23*h2, bosse = clamp(1.0 + (3.4*b0 + 2.6*b1)*(0.35 + 0.65*pres), 0.40, 1.65);',
+    '  sortie(brume(vC*(0.52 + 0.96*t)*bosse, d, dist, vW.y), 1.0);',
+    '}'
+  ].join('\n');
+  // bancs de nuage accrochés à un sommet (la nappe de la montagne de la Table) : carrés face à la caméra
+  var VS_BANC = [
+    'attribute vec2 aGrid; attribute vec4 aI0; attribute vec4 aI1; uniform mat4 uVP; uniform vec2 uOrigin; uniform vec3 uCd; uniform vec3 uCh; uniform vec3 uCam; uniform float uTime;',
+    'varying vec2 vUv; varying vec4 vI; varying vec3 vW; varying float vA;',
+    'void main(){ vUv = aGrid; vI = aI1; vA = aI0.w; vW = vec3(aI0.x - uOrigin.x, aI0.y, aI0.z - uOrigin.y) + uCd*aGrid.x*aI1.x + vec3(0.0, 1.0, 0.0)*aGrid.y*aI1.y; gl_Position = uVP*vec4(vW, 1.0); }'
+  ].join('\n');
+  var FS_BANC = [
+    'varying vec2 vUv; varying vec4 vI; varying vec3 vW; varying float vA; uniform sampler2D uTex; uniform vec3 uCam; uniform vec3 uEsol; uniform vec3 uHaut; uniform float uTime;',
+    COMMUN, SORTIE, AIR,
+    'void main(){',
+    '  float n = 0.6*texture2D(uTex, vUv*vec2(0.19, 0.13) + vI.zw + vec2(uTime*0.0011, uTime*0.0007)).a + 0.4*texture2D(uTex, vUv*vec2(0.55, 0.40) - vI.zw + vec2(-uTime*0.0016, uTime*0.0021)).a;',
+    '  float a = smoothstep(1.0, 0.15, length(vUv))*1.35 + (n - 0.60)*1.8; a = smoothstep(0.10, 0.95, a)*smoothstep(1.0, 0.80, max(abs(vUv.x), abs(vUv.y)));',
+    '  vec3 c = uEsol*(0.34 + 0.34*clamp(0.5 + 0.6*vUv.y + 0.9*(n - 0.5), 0.0, 1.0)) + uHaut*0.7, d = vW - uCam; float dist = length(d);',
+    '  sortie(brume(c, d/dist, dist, vW.y), a*vA);',
+    '}'
+  ].join('\n');
+
+  // ------------------------------------------------------------------
+  // Embruns : points ; aA = (opacité, genre : 0 gouttes, 1 brume)
+  // ------------------------------------------------------------------
+  var VS_PT = [
+    'attribute vec4 aP; attribute vec2 aA; uniform mat4 uVP; uniform float uScale; varying vec2 vA; varying vec3 vW;',
+    'void main(){ vW = aP.xyz; gl_Position = uVP*vec4(aP.xyz, 1.0); gl_PointSize = clamp(aP.w*uScale/max(gl_Position.w, 0.1), 1.0, 160.0); vA = aA; }'
+  ].join('\n');
+  var FS_PT = [
+    'varying vec2 vA; varying vec3 vW; uniform vec3 uCam; uniform vec3 uSol; uniform vec3 uEsol; uniform vec3 uHaut; uniform sampler2D uTex;',
+    COMMUN, SORTIE,
+    'void main(){',
+    '  vec2 q = gl_PointCoord - 0.5; float d = length(q)*2.0, n = texture2D(uTex, gl_PointCoord*0.31 + vA.x*3.7 + vW.xz*0.13).a;',
+    '  float a = mix(1.0 - smoothstep(0.35, 1.0, d), smoothstep(1.0, 0.0, d)*smoothstep(0.30, 0.75, n + 0.25*(1.0 - d)), vA.y);',
+    '  float mu = max(dot(normalize(vW - uCam), uSol), 0.0);',                                    // à contre-jour, les gouttes s\'allument
+    '  sortie(uEsol*(0.42 + 1.6*pow(mu, 7.0)) + uHaut*0.9, a*vA.x);',
+    '}'
+  ].join('\n');
+
+  // ------------------------------------------------------------------
+  // Après le rendu : halo des lumières fortes (réduit, puis réagrandi en l'adoucissant), exposition, courbe de film
+  // ------------------------------------------------------------------
+  var FS_REDUIT = [
+    'varying vec2 vUv; uniform sampler2D uImg; uniform vec2 uPx; uniform float uSeuil;',
+    'vec3 T(float x, float y){ return texture2D(uImg, vUv*0.5 + 0.5 + vec2(x, y)*uPx).rgb; }',
+    'void main(){',
+    '  vec3 c = 0.25*(T(-1.0, -1.0) + T(1.0, -1.0) + T(-1.0, 1.0) + T(1.0, 1.0));',
+    '  if (uSeuil > 0.0) { c = min(c, vec3(20.0)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uSeuil, uSeuil*2.4, l); }',
+    '  gl_FragColor = vec4(c, 1.0);',
+    '}'
+  ].join('\n');
+  var FS_GRANDIT = [
+    'varying vec2 vUv; uniform sampler2D uImg; uniform vec2 uPx;',
+    'vec3 T(float x, float y){ return texture2D(uImg, vUv*0.5 + 0.5 + vec2(x, y)*uPx).rgb; }',
+    'void main(){ gl_FragColor = vec4((4.0*T(0.0, 0.0) + 2.0*(T(-1.0, 0.0) + T(1.0, 0.0) + T(0.0, -1.0) + T(0.0, 1.0)) + T(-1.0, -1.0) + T(1.0, -1.0) + T(-1.0, 1.0) + T(1.0, 1.0))/16.0, 1.0); }'
+  ].join('\n');
+  var FS_FINAL = [
+    'varying vec2 vUv; uniform sampler2D uImg; uniform sampler2D uHalo; uniform float uExpo; uniform float uHaloK; uniform float uAsp;',
+    COMMUN,
+    'void main(){',
+    '  vec2 uv = vUv*0.5 + 0.5; vec3 c = texture2D(uImg, uv).rgb + texture2D(uHalo, uv).rgb*uHaloK;',
+    '  float v = dot(vUv*vec2(min(uAsp, 1.9)/1.9, 1.0), vUv*vec2(min(uAsp, 1.9)/1.9, 1.0)); c *= 1.0 - 0.16*smoothstep(0.55, 2.0, v);',
+    '  c = film(c*uExpo); float g = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(g), c, 1.08), 0.0);',
+    '  float d = fract(52.9829*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));',        // un grain d'un demi-niveau évite les bandes dans le ciel
+    '  gl_FragColor = vec4(ecran(c) + (d - 0.5)/255.0, 1.0);',
+    '}'
+  ].join('\n');
+  // texture d'ondes, calculée par la carte graphique : pentes (r, v) et hauteur (b) d'une somme d'ondes répétable
+  var FS_VAGUES = [
+    'varying vec2 vUv; uniform vec4 uOn[48]; uniform float uKs; uniform float uKh;',
+    'void main(){ vec2 u = (vUv*0.5 + 0.5)*6.2831853, s = vec2(0.0); float h = 0.0;',
+    '  for (int i = 0; i < 48; i++) { float a = dot(uOn[i].xy, u) + uOn[i].z; h += uOn[i].w*cos(a); s -= uOn[i].w*sin(a)*uOn[i].xy; }',
+    '  gl_FragColor = vec4(0.5 + s*uKs, 0.5 + h*uKh, 1.0); }'
+  ].join('\n');
+
+  root.FoilShaders = { NONDE: NONDE, VS_OBJ: VS_OBJ, FS_OBJ: FS_OBJ, VS_OMB: VS_OMB, FS_OMB: FS_OMB, VS_EAU: VS_EAU, FS_EAU: FS_EAU, VS_DEC: VS_DEC, FS_DEC: FS_DEC, VS_PLEIN: VS_PLEIN,
+    FS_CUIRE: CUBE + '\n' + FS_CUIRE, FS_CIEL: FS_CIEL, VS_SOL: VS_SOL, FS_SOL: FS_SOL, VS_LOIN: VS_LOIN, FS_LOIN: FS_LOIN, VS_BANC: VS_BANC, FS_BANC: FS_BANC, VS_PT: VS_PT, FS_PT: FS_PT,
+    FS_REDUIT: FS_REDUIT, FS_GRANDIT: FS_GRANDIT, FS_FINAL: FS_FINAL, FS_VAGUES: FS_VAGUES };
+})(typeof self !== 'undefined' ? self : this);

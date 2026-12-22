@@ -20,7 +20,7 @@ wide: true
 <article>
 <p class="retour-cours"><a href="miscellaneous.html#WingFoil" title="Back to the Miscellaneous page">← Back to the Miscellaneous page</a></p>
 <h1 id="WingFoil">Wing Foil Simulation</h1>
-<p class="subtitle">A wing foil simulator with realistic physics: kneeling start, take-off, pumping, tacks and swell — played right in the browser, with a keyboard or a controller. The game is in French.</p>
+<p class="subtitle">A wing foil simulator with realistic physics, set in real places: free sailing, a world tour against rivals, and split-screen races with friends — right in the browser, with a keyboard or a controller. The game is in French.</p>
 
 <div class="app-barre">
 <p class="app-astuce">Click inside the game to play with the keyboard, or press a button on the controller.</p>
@@ -42,20 +42,27 @@ wide: true
 <summary>More about the game</summary>
 <div class="app-aide-contenu">
 <p>
-	Start on your knees, with the wing above your head. Sheet in to get moving, stand up, let the board speed up flat on the water, then press briefly on the back foot: it takes off. In flight, you hold the height with front-foot and back-foot pressure, the power with the back hand, and the course with the edge of the board: you have to lean to the windward side, otherwise the wing takes you downwind. The harder you edge, the closer you sail to the wind. You can pump the wing and the board to take off in light wind, tack by switching hands and then feet, and ride the swell downwind. After a fall, you drift downwind while you recover the wing and climb back on the board.
+	Start on your knees, with the wing above your head. Sheet in to get moving, stand up, let the board speed up flat on the water: speed is what makes it take off. In flight, you hold the height with front-foot and back-foot pressure, the power with your hands, and the course with the edge of the board: you have to lean to the windward side, otherwise the wing takes you downwind. You can pump the wing and the board to take off in light wind, tack by switching hands and then feet, and surf the waves with the wing in one hand.
+</p>
+
+<h3 id="Modes">Three modes</h3>
+<ul>
+	<li><strong>Libre</strong> (free sailing). Pick a place and sail as you like, to learn the controls and get the feel of the foil. Six real places, with their terrain, their wind and their sea (Maui, Lake Garda, Hood River, Tarifa, Cape Town and the Magdalen Islands), and three practice spots.</li>
+	<li><strong>Tour du monde</strong> (world tour). Seven stages of time trials, speed runs and precision challenges, races against five rivals and one Grand Prix per stage. Medals unlock wings, foils and boards; a Grand Prix podium opens the next stage.</li>
+	<li><strong>Versus.</strong> Two to four players on the same screen, in a race, a Grand Prix or a challenge, with one controller each; one of the players can use the keyboard. Online play is listed in the menu, but it does not work yet.</li>
+</ul>
+<p>
+	There are three assistance levels: in assisted, the rider holds the height and the course alone; in realistic, both are up to you; in expert, the rider helps even less. In free sailing, the wind can be set from 8 to 30 knots, and the gear piece by piece: board, foil, mast, stabilizer, wing and rider weight. Tips appear while you sail, a map shows your track, where you are looking and the mountains around, and the wind rose shows the ground gained upwind, or lost, since the start.
 </p>
 <p>
-	The game has three assistance levels: in assisted, the rider holds the height and the course alone; in realistic, both are up to you; in expert, the rider helps even less. There are three spots, each with its own wind, sea and landmarks: the lagoon, the bay and its lighthouse, and the open sea with its swell. The wind can be set from 8 to 30 knots. The gear can be set too, piece by piece: board, foil, mast, stabilizer, wing and rider weight; the game then works out the wind needed to take off. Tips appear while you sail, and the wind rose shows the ground gained upwind, or lost, since the start.
-</p>
-<p>
-	The menu and the tips are in French: <em>Naviguer</em> starts a session, <em>Pilotage</em> is the assistance level (<em>Assisté</em>, <em>Réaliste</em>, <em>Expert</em>), <em>Physique</em> the physics model (<em>Standard</em>, <em>Avancée</em>), <em>Plan d’eau</em> the spot, <em>Vent</em> the wind, <em>Rafales</em> the gusts, <em>Mer</em> the sea state, <em>Matériel</em> the gear, <em>Départ</em> the way a session starts and <em>Graphismes</em> the level of graphics (<em>Auto</em>, <em>Détaillés</em>, <em>Légers</em>).
+	The menu and the tips are in French: <em>Libre</em>, <em>Tour du monde</em> and <em>Versus</em> are the three modes, <em>Réglages</em> the settings, <em>C’est parti</em> starts an event, <em>Matériel</em> is the gear, <em>Pilotage</em> the assistance level (<em>Assisté</em>, <em>Réaliste</em>, <em>Expert</em>), <em>Physique</em> the physics model (<em>Standard</em>, <em>Avancée</em>), <em>Vent</em> the wind, <em>Rafales</em> the gusts, <em>Mer</em> the sea state, <em>Départ</em> the way a session starts and <em>Graphismes</em> the level of graphics (<em>Auto</em>, <em>Détaillés</em>, <em>Légers</em>).
 </p>
 
 <div class="wf-gal">
-	<figure><img src="apps/wing-foil/img/baie.jpg" alt="The rider flying on the foil in the bay, in front of the lighthouse, the pier and moored sailboats" loading="lazy"><figcaption>Flying in the bay, in front of the lighthouse and the pier.</figcaption></figure>
-	<figure><img src="apps/wing-foil/img/depart.jpg" alt="The rider kneeling on the board in the lagoon, the wing overhead, near a sandy islet with coconut palms" loading="lazy"><figcaption>A session starts on your knees, wing in the air.</figcaption></figure>
-	<figure><img src="apps/wing-foil/img/houle.jpg" alt="The rider seen from the side, flying above the swell: the mast and the foil show under the board" loading="lazy"><figcaption>In the swell of the open sea, seen from the side: the foil works under the surface.</figcaption></figure>
-	<figure><img src="apps/wing-foil/img/chute.jpg" alt="After a fall: the rider is in the water, next to the board and the wing lying on the water; the game shows the cause of the fall" loading="lazy"><figcaption>In the water! The game says why, and you have to climb back on the board.</figcaption></figure>
+	<figure><img src="apps/wing-foil/img/maui.jpg" alt="The rider flying on the foil in Maui, over turquoise water, facing the mountains in the west of the island" loading="lazy"><figcaption>Libre: flying in Maui.</figcaption></figure>
+	<figure><img src="apps/wing-foil/img/tour.jpg" alt="The map of Maui seen from the sky, with its events: time trials, gates, race and Grand Prix, and the sheet of the Kanahā triangle" loading="lazy"><figcaption>Tour du monde: the Maui stage, with its challenges, its race and its Grand Prix.</figcaption></figure>
+	<figure><img src="apps/wing-foil/img/course.jpg" alt="A race on Lake Garda: in the lead at the second buoy, with four rivals and their coloured wings close by, and the mountains behind" loading="lazy"><figcaption>A race against the five rivals, on Lake Garda.</figcaption></figure>
+	<figure><img src="apps/wing-foil/img/versus.jpg" alt="The screen split in four: four players sail side by side in Hood River, each with a wing of a different colour" loading="lazy"><figcaption>Versus: four players on the same screen, in Hood River.</figcaption></figure>
 </div>
 
 <h3 id="Physics">The physics</h3>
@@ -72,10 +79,10 @@ wide: true
 <table class="wf-keys">
 	<tr><th>On the board</th><th>Controller</th><th>Keyboard</th></tr>
 	<tr><td>Climb back on, stand up, kneel again</td><td>A</td><td>Enter</td></tr>
-	<tr><td>Front-foot / back-foot pressure</td><td>Left stick ↑&nbsp;/&nbsp;↓</td><td>W / S</td></tr>
+	<tr><td>Weight on the front / back foot</td><td>Left stick ↑&nbsp;/&nbsp;↓</td><td>W / S</td></tr>
 	<tr><td>Edge to the left / to the right</td><td>Left stick ←&nbsp;/&nbsp;→</td><td>A / D</td></tr>
 	<tr><td>Recentre the trim and the edge</td><td>—</td><td>Z</td></tr>
-	<tr><td>Bend the legs (pump the board)</td><td>LT</td><td>Shift</td></tr>
+	<tr><td>Bend the legs, then push (pump the board)</td><td>LB or RB</td><td>Shift</td></tr>
 	<tr><td>Switch feet</td><td>Y</td><td>G</td></tr>
 	<tr><td>Start again on the board</td><td>B</td><td>R</td></tr>
 </table>
@@ -83,34 +90,38 @@ wide: true
 <div>
 <table class="wf-keys">
 	<tr><th>The wing</th><th>Controller</th><th>Keyboard</th></tr>
-	<tr><td>Sheet in / sheet out</td><td>RT, pressed more or less</td><td>E / Q</td></tr>
-	<tr><td>Pump the wing</td><td>RT, in short pulls</td><td>Space</td></tr>
-	<tr><td>Wing towards the nose / the tail</td><td>Right stick ↑&nbsp;/&nbsp;↓</td><td>↑&nbsp;/&nbsp;↓</td></tr>
-	<tr><td>Wing lower / higher</td><td>Right stick towards the wing / away from it</td><td>←&nbsp;/&nbsp;→</td></tr>
+	<tr><td>Sheet in / sheet out</td><td>LT and RT, one hand per trigger: the back hand sheets in, the front hand opens the wing</td><td>E / Q</td></tr>
+	<tr><td>Pump the wing</td><td>The back hand, in short pulls</td><td>Space</td></tr>
+	<tr><td>Wing towards the nose / the tail</td><td>The rider takes care of it</td><td>↑&nbsp;/&nbsp;↓</td></tr>
+	<tr><td>Wing lower / higher</td><td>It follows the hands</td><td>←&nbsp;/&nbsp;→</td></tr>
+	<tr><td>Wing in one hand, to surf</td><td>Click the left stick</td><td>U</td></tr>
 	<tr><td>Switch hands</td><td>X</td><td>F</td></tr>
-	<tr><td>Let go of the back hand</td><td>Release RT</td><td>X</td></tr>
+	<tr><td>Let go</td><td>Release LT and RT</td><td>X</td></tr>
 </table>
 </div>
 <div>
 <table class="wf-keys">
 	<tr><th>The game</th><th>Controller</th><th>Keyboard</th></tr>
 	<tr><td>Pause and settings</td><td>Menu ≡</td><td>P or Esc</td></tr>
-	<tr><td>Change the camera</td><td>RB</td><td>C</td></tr>
-	<tr><td>Show or hide the help</td><td>LB</td><td>H</td></tr>
-	<tr><td>Wind: one knot more / less</td><td>D-pad ↑&nbsp;/&nbsp;↓</td><td>V (one knot more)</td></tr>
+	<tr><td>Turn the camera</td><td>Right stick; let go, and it swings back behind the rider</td><td>—</td></tr>
+	<tr><td>Change the view</td><td>D-pad →</td><td>C</td></tr>
+	<tr><td>The map: whole spot, close up, hidden</td><td>View ⧉</td><td>T</td></tr>
+	<tr><td>Show or hide the help</td><td>D-pad ←</td><td>H</td></tr>
+	<tr><td>Wind: one knot more / less (free sailing)</td><td>D-pad ↑&nbsp;/&nbsp;↓</td><td>V (one knot more)</td></tr>
 	<tr><td>Mute or unmute</td><td>—</td><td>M</td></tr>
 </table>
 </div>
 </div>
 <p>In realistic and expert, the edge sets your angle to the wind. With a controller, you hold the stick to windward. With the keyboard, in flight, the edge stays where you put it.</p>
+<p>To play with friends, plug in the controllers, then press A on each of them in the Versus lobby: a browser only shows a controller to the game after a first press.</p>
 <p>The menu of the game lists these controls, and the moves for the start, the take-off and the tack.</p>
 
 <h3 id="Requirements">What you need</h3>
 <p>
-	A recent browser on a computer with 3D graphics (WebGL), and a keyboard or an Xbox-style controller. If the image stutters, the game lightens its rendering by itself; the <em>Graphismes</em> setting of the menu also lets you choose. Your settings (spot, wind, gear) are kept in your browser, on this computer.
+	A recent browser on a computer with 3D graphics (WebGL), and a keyboard or an Xbox-style controller. If the image stutters, the game lightens its rendering by itself; the <em>Graphismes</em> setting of the menu also lets you choose. Your settings and your world tour are kept in your browser, on this computer.
 </p>
 <p class="rd-credit">
-	A game in HTML, CSS and JavaScript, with no external library, made with the help of Claude (Anthropic).
+	A game in HTML, CSS and JavaScript, with no external library, made with the help of Claude (Anthropic). Coastlines of the real places: GSHHG (P. Wessel and W. H. F. Smith, LGPL licence). World map: Natural Earth.
 </p>
 </div>
 </details>
