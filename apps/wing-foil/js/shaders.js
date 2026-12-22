@@ -81,10 +81,30 @@
   ].join('\n');
 
   // ------------------------------------------------------------------
+  // Le corps du rider : chaque sommet suit jusqu'à quatre os (aOs, aPds) ; uOs : trois lignes de matrice par os (js/corps.js)
+  // ------------------------------------------------------------------
+  var OS = [
+    '#ifdef OS',
+    'attribute vec4 aOs; attribute vec4 aPds; uniform vec4 uOs[78];',
+    'void plier(inout vec3 p, inout vec3 n){',
+    '  ivec4 b = ivec4(aOs*3.0 + 0.5); vec4 q = vec4(p, 1.0);',
+    '  vec4 x = uOs[b.x]*aPds.x + uOs[b.y]*aPds.y + uOs[b.z]*aPds.z + uOs[b.w]*aPds.w;',
+    '  vec4 y = uOs[b.x + 1]*aPds.x + uOs[b.y + 1]*aPds.y + uOs[b.z + 1]*aPds.z + uOs[b.w + 1]*aPds.w;',
+    '  vec4 z = uOs[b.x + 2]*aPds.x + uOs[b.y + 2]*aPds.y + uOs[b.z + 2]*aPds.z + uOs[b.w + 2]*aPds.w;',
+    '  p = vec3(dot(x, q), dot(y, q), dot(z, q)); n = vec3(dot(x.xyz, n), dot(y.xyz, n), dot(z.xyz, n));',
+    '}',
+    '#endif'
+  ].join('\n');
+
+  // ------------------------------------------------------------------
   // Objets : décors, rider, matériel. uMat = (reflet, rugosité, translucidité, grain)
   // ------------------------------------------------------------------
   var VS_OBJ = [
     'attribute vec3 aPos; attribute vec3 aNor; attribute vec4 aCol;',
+    OS,
+    '#ifdef OS',
+    'uniform vec3 uPal[13]; uniform vec4 uMats[5]; varying vec4 vMat;',      // aCol : (matière, occlusion, groupe) ; une couleur par matière, un uMat par groupe
+    '#endif',
     '#ifdef INST',
     'attribute vec4 aI0; attribute vec4 aI1;',                    // (x, y, z, taille), (cos, sin de la rotation, teinte, lumière du soleil)
     '#endif',
@@ -92,7 +112,12 @@
     'varying vec3 vNor; varying vec4 vCol; varying vec3 vW; varying vec3 vObj; varying float vVis;',
     COMMUN,
     'void main(){',
-    '  vec3 p = aPos, n = aNor; vCol = vec4(lin(aCol.rgb), aCol.a)*uTint; vObj = aPos; vVis = 1.0;',
+    '  vec3 p = aPos, n = aNor; vObj = aPos; vVis = 1.0;',
+    '#ifdef OS',
+    '  plier(p, n); vCol = vec4(lin(uPal[int(aCol.x + 0.5)])*(0.22 + 0.78*aCol.y/255.0), 1.0)*uTint; vMat = uMats[int(aCol.z + 0.5)];',
+    '#else',
+    '  vCol = vec4(lin(aCol.rgb), aCol.a)*uTint;',
+    '#endif',
     '#ifdef INST',
     '  p.xz += uVent.xy*p.y*p.y*0.0035*sin(uVent.z*1.7 + aI0.x*0.13 + aI0.z*0.09);',      // les arbres bougent un peu dans le vent
     '  p = vec3(p.x*aI1.x - p.z*aI1.y, p.y, p.x*aI1.y + p.z*aI1.x)*aI0.w + aI0.xyz; n = vec3(n.x*aI1.x - n.z*aI1.y, n.y, n.x*aI1.y + n.z*aI1.x);',
@@ -103,7 +128,13 @@
   ].join('\n');
   var FS_OBJ = [
     'varying vec3 vNor; varying vec4 vCol; varying vec3 vW; varying vec3 vObj; varying float vVis;',
-    'uniform vec3 uEsol; uniform vec3 uHaut; uniform vec3 uBas; uniform vec3 uCam; uniform vec4 uMat; uniform vec3 uEauR;',
+    '#ifdef OS',
+    'varying vec4 vMat;',
+    '#define uMat vMat',
+    '#else',
+    'uniform vec4 uMat;',
+    '#endif',
+    'uniform vec3 uEsol; uniform vec3 uHaut; uniform vec3 uBas; uniform vec3 uCam; uniform vec3 uEauR;',
     'uniform float uWaterY; uniform float uUnlit; uniform sampler2D uTex;',
     '#ifdef HQ',
     'uniform samplerCube uEnv;',
@@ -126,6 +157,9 @@
     '  float nl = dot(n, uSol), om = ombre(vW + n*0.012 + uSol*(0.09*uMat.z), 0.0012)*vVis;',
     '  vec3 amb = mix(uBas, uHaut, 0.5 + 0.5*n.y);',
     '  vec3 lum = amb + uEsol*(max(nl, 0.0)*om);',
+    '#ifdef OS',                                                                               // les personnages : une lumière d'appoint, comme un réflecteur à côté de l'appareil. À contre-jour, on voit encore le modelé
+    '  lum += (uHaut*0.85 + uEsol*0.14)*(0.25 + 0.75*max(dot(n, V), 0.0));',
+    '#endif',
     '  vec3 c = teinte*lum;',
     '  c += vc*sqrt(vc)*uEsol*(uMat.z*max(-nl, 0.0)*om);',                        // lumière à travers la toile
     '  float sous = clamp((uWaterY - vW.y)*0.9, 0.0, 1.0), lui = 1.0 - 0.85*clamp(sous*12.0, 0.0, 1.0);',      // sous l\'eau, ni reflets ni éclats
@@ -144,7 +178,7 @@
     '}'
   ].join('\n');
   // l'ombre portée : seule la profondeur compte
-  var VS_OMB = 'attribute vec3 aPos; uniform mat4 uVP; uniform mat4 uModel; void main(){ gl_Position = uVP*(uModel*vec4(aPos, 1.0)); }';
+  var VS_OMB = ['attribute vec3 aPos; uniform mat4 uVP; uniform mat4 uModel;', OS, 'void main(){ vec3 p = aPos, n = vec3(0.0);', '#ifdef OS', '  plier(p, n);', '#endif', '  gl_Position = uVP*(uModel*vec4(p, 1.0)); }'].join('\n');
   var FS_OMB = 'void main(){ gl_FragColor = vec4(1.0); }';
 
   // ------------------------------------------------------------------

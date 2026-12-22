@@ -1,8 +1,8 @@
 /*
- * FoilFormes — les formes du décor et du matériel : tout est construit par le programme, aucun modèle à charger
+ * FoilFormes — les formes du décor et du matériel, construites par le programme (le corps du rider, lui, vient de Blender : js/corps.js)
  * ------------------------------------------------------------------
  * Vecteurs et matrices, bâtisseurs de maillages (triangles : position, normale, couleur) et de décalques posés sur l'eau ;
- * îles, phare, jetée, bateaux, hameau ; planche, foil et wing ; membres du rider ; reliefs, arbres et bâtiments des
+ * îles, phare, jetée, bateaux, hameau ; planche, foil et wing ; reliefs, arbres et bâtiments des
  * destinations. js/render.js envoie ces maillages à la carte graphique et les éclaire.
  */
 (function (root) {
@@ -316,45 +316,6 @@
       }
     }
   }
-  // personnage debout, pieds à l'origine, tourné vers +x
-  function buildPerson(mb, o) {
-    function Q(f, s, y) { return [f, y, s]; }
-    var skin = o.skin || [0.86, 0.66, 0.52], top = o.top || [0.20, 0.35, 0.55], legs = o.legs || [0.12, 0.14, 0.20], hair = o.hair || [0.20, 0.15, 0.10], shoe = [0.08, 0.08, 0.09];
-    [-1, 1].forEach(function (sg) {
-      mb.tube(Q(0, sg * 0.10, 0.92), Q(0, sg * 0.11, 0.50), 0.090, 0.072, legs, 7); mb.tube(Q(0, sg * 0.11, 0.50), Q(0.01, sg * 0.11, 0.07), 0.072, 0.058, legs, 7);
-      mb.tube(Q(-0.06, sg * 0.11, 0.04), Q(0.17, sg * 0.11, 0.04), 0.055, 0.050, shoe, 6);
-    });
-    mb.sphere(Q(0, 0, 0.94), 0.155, legs, 8, 6);
-    mb.tube(Q(0, 0, 0.94), Q(0.01, 0, 1.22), 0.150, 0.168, top, 9); mb.tube(Q(0.01, 0, 1.22), Q(0, 0, 1.46), 0.168, 0.150, top, 9);
-    mb.sphere(Q(0, 0, 1.46), 0.150, top, 8, 6);
-    function arm(sg, pose) {
-      var sh = Q(0, sg * 0.21, 1.44), el, ha;
-      if (pose === 'wave') { el = Q(0.05, sg * 0.36, 1.52); ha = Q(0.10, sg * 0.43, 1.84); }
-      else if (pose === 'hip') { el = Q(-0.07, sg * 0.36, 1.20); ha = Q(0.07, sg * 0.20, 1.00); }
-      else if (pose === 'point') { el = Q(0.22, sg * 0.25, 1.36); ha = Q(0.50, sg * 0.24, 1.42); }
-      else if (pose === 'hold') { el = Q(0.10, sg * 0.26, 1.18); ha = Q(0.30, sg * 0.14, 1.24); }
-      else { el = Q(0.0, sg * 0.26, 1.16); ha = Q(0.05, sg * 0.25, 0.90); }
-      mb.sphere(sh, 0.07, top, 6, 5);
-      mb.tube(sh, el, 0.058, 0.050, top, 6); mb.tube(el, ha, 0.050, 0.042, top, 6); mb.sphere(ha, 0.052, skin, 6, 5);
-    }
-    arm(-1, o.armL); arm(1, o.armR);
-    if (o.apron) mb.quad(Q(0.185, -0.13, 1.37), Q(0.185, 0.13, 1.37), Q(0.185, 0.17, 0.70), Q(0.185, -0.17, 0.70), o.apron);
-    mb.tube(Q(0, 0, 1.50), Q(0.01, 0, 1.60), 0.055, 0.050, skin, 6);
-    mb.sphere(Q(0.01, 0, 1.69), 0.115, skin, 10, 8);
-    if (o.hat) {
-      var cap = o.hat === 'captain', hc = cap ? [0.96, 0.96, 0.94] : (o.hatCol || [0.12, 0.18, 0.32]);
-      mb.sphere(Q(-0.02, 0, 1.70), 0.117, hair, 9, 7);
-      mb.tube(Q(0.0, 0, 1.745), Q(0.0, 0, 1.775), 0.124, 0.124, cap ? [0.10, 0.12, 0.20] : hc, 10);
-      mb.tube(Q(0.0, 0, 1.775), Q(0.0, 0, 1.835), cap ? 0.140 : 0.122, cap ? 0.150 : 0.100, hc, 10);
-      mb.disc(Q(0.0, 0, 1.835), cap ? 0.150 : 0.100, hc, 10);
-      mb.quad(Q(0.09, -0.10, 1.752), Q(0.09, 0.10, 1.752), Q(0.23, 0.075, 1.730), Q(0.23, -0.075, 1.730), [0.08, 0.09, 0.12]);
-    } else {
-      mb.sphere(Q(-0.025, 0, 1.715), 0.119, hair, 10, 8);
-      if (o.bun) mb.sphere(Q(-0.13, 0, 1.78), 0.058, hair, 7, 6);
-      if (o.tail) mb.tube(Q(-0.11, 0, 1.76), Q(-0.19, 0, 1.48), 0.045, 0.018, hair, 6);
-    }
-    if (o.beard) mb.sphere(Q(0.065, 0, 1.615), 0.068, o.beard, 7, 6);
-  }
   // wing posée au sol, dos à terre, bord d'attaque vers ang (radians, sens de atan2(z, x))
   function buildWingProp(mb, pos, ang, span, c1, c2) {
     var fx = Math.cos(ang), fz = Math.sin(ang), sx = -fz, sz = fx, N = 8, i, le = [], te = [];
@@ -626,155 +587,73 @@
   }
   // La wing (repère local : X vers le bord d'attaque, Y côté extrados, Z envergure ; origine aux poignées). La toile est bombée entre le bord
   // d'attaque et le bord de fuite, plus au milieu qu'aux oreilles. Couleurs de l'affiche de l'accueil : deux verts (émeraude et sapin), une
-  // bande vert tendre de chaque côté, les oreilles, le bord d'attaque et la latte en bleu nuit ; deux hublots de part et d'autre de la latte.
+  // bande vert tendre de chaque côté, les oreilles, le bord d'attaque et la latte en bleu nuit ; deux hublots aux coins ronds de part et d'autre de la latte.
   function cordeWing(geo) { return 1.22 * geo.wS / geo.wSpan; }
   function bordsWing(cR, bw, t) { var t2 = t * t, y = -0.135 * bw * t2; return { le: [cR * 0.52 - 0.42 * cR * t2, y, bw * 0.5 * t], te: [-cR * 0.48 * (1 - 0.80 * t2), y, bw * 0.5 * t * 0.97] }; }
+  // Les deux hublots, de part et d'autre de la latte : HB, leurs bords (part de l'envergure, part de la corde), posés sur des arêtes de la toile.
+  var KW = 96, NW = 20, UW = 1.15, HB = [8 / 96, 26 / 96, Math.pow(6 / NW, UW), Math.pow(13 / NW, UW)];
+  function contourHublot(demiT, demiU, r, deb) {                                // un rectangle aux coins ronds (r, en mètres) et, autour, le bord droit du cadre (deb : son débord)
+    var L = [], c, k, q, a, x, y, SG = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
+    for (c = 0; c < 4; c++) {
+      var sx = SG[c][0], sy = SG[c][1], tour = c % 2 === 1;                       // le coin est parcouru du côté long vers le côté court, puis l'inverse
+      for (k = 0; k <= 4; k++) {
+        q = tour ? k / 4 : 1 - k / 4; a = q * Math.PI / 2; x = demiT - r + r * Math.cos(a); y = demiU - r + r * Math.sin(a);
+        L.push({ i: [sx * x, sy * y], e: [sx * (q <= 0.5 ? demiT + deb : lerp(demiT + deb, demiT - r, (q - 0.5) * 2)), sy * (q >= 0.5 ? demiU + deb : lerp(demiU - r, demiU + deb, q * 2))] });
+      }
+      if (tour || c === 0 || c === 2) for (k = 1; k < 6; k++) L.push(null);        // les côtés sont subdivisés plus bas
+    }
+    var M = [], n = L.length, m, A, B;
+    for (c = 0; c < n; c++) {
+      if (L[c]) { M.push(L[c]); continue; }
+      A = L[c - 1]; for (m = c; m < n && !L[m]; m++); B = L[m % n];
+      for (k = c; k < m; k++) { q = (k - c + 1) / (m - c + 1); M.push({ i: [lerp(A.i[0], B.i[0], q), lerp(A.i[1], B.i[1], q)], e: [lerp(A.e[0], B.e[0], q), lerp(A.e[1], B.e[1], q)] }); }
+      c = m - 1;
+    }
+    M.push(M[0]); return M;
+  }
   function buildWing(geo, hublots, liv) {                                       // hublots : seulement les deux fenêtres, dessinées à part, en transparence
-    var mb = new MeshBuilder(), bw = geo.wSpan, cR = cordeWing(geo), K = 48, NC = 14, i, j, P = [], b, t, col = [], le = [], u;
+    var mb = new MeshBuilder(), bw = geo.wSpan, cR = cordeWing(geo), K = KW, NC = NW, i, j, P = [], b, t, col = [], le = [], u;
     liv = liv || LIVREES[0]; var EMERAUDE = liv.a, SAPIN = liv.b, TENDRE = liv.c, BLEUNUIT = liv.n;
     function toile(b, u, t) { var p = lerp3(b.le, b.te, u); p[1] += (0.105 * Math.sin(Math.PI * u) * (1.24 - 0.50 * u) + 0.050 * (1 - u)) * (1 - 0.62 * t * t); return p; }
+    function pt(t, u, dy) { var p = toile(bordsWing(cR, bw, t), u, t); p[1] += dy; return p; }
+    // les hublots et leur cadre : (t, u) autour du centre de chaque fenêtre
+    var tc = (HB[0] + HB[1]) / 2, uc = (HB[2] + HB[3]) / 2, eT = bw * 0.5, eU = cR * 0.97, CO = contourHublot((HB[1] - HB[0]) / 2 * eT - 0.016, (HB[3] - HB[2]) / 2 * eU - 0.016, 0.060, 0.022);
+    [1, -1].forEach(function (cote) {
+      function anneau(f, dy) { return CO.map(function (q) { var a = f(q); return pt(cote * (tc + a[0] / eT), uc + a[1] / eU, dy); }); }
+      if (hublots) mb.nappe([1, 0.7, 0.4, 0.12, 0.004].map(function (k) { return anneau(function (q) { return [q.i[0] * k, q.i[1] * k]; }, 0); }), HUBLOT, { sens: -cote });
+      else mb.nappe([anneau(function (q) { return q.e; }, 0.0015), anneau(function (q) { return q.i; }, 0.0015)], BLEUNUIT, { sens: -cote });
+    });
+    if (hublots) return mb;
     for (i = 0; i <= K; i++) {
       t = -1 + 2 * i / K; b = bordsWing(cR, bw, t); var q = [];
-      for (j = 0; j <= NC; j++) { u = Math.pow(j / NC, 1.15); q.push(toile(b, u, t)); }
+      for (j = 0; j <= NC; j++) q.push(toile(b, Math.pow(j / NC, UW), t));
       P.push(q); le.push(b.le);
     }
     for (i = 0; i < K; i++) {
-      var pan = Math.floor(Math.min(i, K - 1 - i) / 2);                                              // douze panneaux de chaque côté
+      var pan = Math.floor(Math.min(i, K - 1 - i) / 4);                                              // douze panneaux de chaque côté
       col.push(pan < 1 ? BLEUNUIT : ((pan === 4 || pan === 5) ? TENDRE : (pan % 4 < 2 ? EMERAUDE : SAPIN)));
     }
+    var fonce = col.map(function (c) { return scl(c, 0.74); });
     mb.nappe(P, function (i, j) {
       var a = Math.abs((i + 0.5) / K * 2 - 1);
-      if (a > 0.085 && a < 0.27 && j >= 4 && j <= 8) return hublots ? HUBLOT : null;
-      if (hublots) return null;
+      if (a > HB[0] && a < HB[1] && j >= 6 && j <= 12) return null;                                  // la place des hublots
       if (j >= NC - 1 && a > 0.78) return BLEUNUIT;
-      return col[i];
+      return j === 0 || j === NC - 1 ? fonce[i] : col[i];                                            // le tissu est doublé le long du bord d'attaque et du bord de fuite
     }, { sens: -1 });
-    if (hublots) return mb;
     // ourlet du bord de fuite, lattes près des oreilles (posées sur l'extrados, sans percer la toile)
     var l = []; for (i = 0; i <= K; i++) l.push(P[i][NC]); mb.tuyau(l, 0.009, BLEUNUIT, 5, true);
-    [7, 11, K - 7, K - 11].forEach(function (i) { l = []; for (j = 8; j <= NC; j++) l.push(add(P[i][j], [0, 0.013, 0])); mb.tuyau(l, 0.008, [0.90, 0.93, 0.92], 5); });
-    // hublots : un cadre
-    // bord d'attaque gonflé, latte centrale, leurs renforts clairs
-    mb.tuyau(le, function (k) { return lerp(0.122, 0.040, Math.pow(Math.abs(-1 + 2 * k / K), 1.25)); }, BLEUNUIT, 14);
-    [-0.34, 0.34].forEach(function (t) { var b0 = bordsWing(cR, bw, t - 0.012), b1 = bordsWing(cR, bw, t + 0.012); mb.tuyau([b0.le, b1.le], lerp(0.122, 0.040, Math.pow(0.34, 1.25)) + 0.004, TENDRE, 14, true); });
-    mb.tuyau([[cR * 0.50, 0.005, 0], [cR * 0.25, 0, 0], [0, 0, 0], [-cR * 0.25, 0.004, 0], [-cR * 0.47, 0.012, 0]], function (k) { return [0.082, 0.080, 0.074, 0.062, 0.040][k]; }, BLEUNUIT, 12);
+    [14, 22, K - 14, K - 22].forEach(function (i) { l = []; for (j = 11; j <= NC; j++) l.push(add(P[i][j], [0, 0.011, 0])); mb.tuyau(l, 0.007, [0.90, 0.93, 0.92], 5); });
+    // bord d'attaque gonflé, latte centrale, leurs renforts clairs ; un embout clair au bout de la latte : elle ne se confond pas avec un bras
+    mb.tuyau(le.filter(function (p, k) { return k % 2 === 0; }), function (k) { return lerp(0.122, 0.040, Math.pow(Math.abs(-1 + 4 * k / K), 1.25)); }, BLEUNUIT, 16);
+    [-0.34, 0.34].forEach(function (t) { var b0 = bordsWing(cR, bw, t - 0.012), b1 = bordsWing(cR, bw, t + 0.012); mb.tuyau([b0.le, b1.le], lerp(0.122, 0.040, Math.pow(0.34, 1.25)) + 0.004, TENDRE, 16, true); });
+    var LX = [0.50, 0.25, 0, -0.25, -0.445], LY = [0.005, 0, 0, 0.004, -0.035], LR = [0.082, 0.080, 0.074, 0.062, 0.043];      // elle descend vers l'arrière : la toile s'amincit, elle ne doit pas la percer
+    function latte(x, k) { for (var n = 0; n < 3 && x < LX[n + 1]; n++); return lerp(k[n], k[n + 1], (x - LX[n]) / (LX[n + 1] - LX[n])); }
+    mb.tuyau(LX.map(function (x, k) { return [cR * x, LY[k], 0]; }), function (k) { return LR[k]; }, BLEUNUIT, 14);
+    [0.36, -0.375].forEach(function (x) { mb.tuyau([x + 0.006, x - 0.006].map(function (v) { return [cR * v, latte(v, LY), 0]; }), latte(x, LR) + 0.0035, TENDRE, 14, true); });
+    mb.tuyau([[-0.432, 0.046], [-0.452, 0.0445], [-0.470, 0.039]].map(function (v) { return [cR * v[0], -0.039, 0]; }), function (k) { return [0.0465, 0.0450, 0.040][k]; }, TENDRE, 14);
     // poignées : deux arceaux sous la latte, et celle du bord d'attaque (la wing dans une main)
-    function arceau(x0, x1, y) { var pts = [], k; for (k = 0; k <= 8; k++) { var a = Math.PI * k / 8; pts.push([(x0 + x1) / 2 + (x1 - x0) / 2 * Math.cos(a), y - 0.052 * Math.pow(Math.sin(a), 0.6), 0]); } mb.tuyau(pts, 0.0145, [0.10, 0.11, 0.13], 7); }
+    function arceau(x0, x1, y) { var pts = [], k; for (k = 0; k <= 10; k++) { var a = Math.PI * k / 10; pts.push([(x0 + x1) / 2 + (x1 - x0) / 2 * Math.cos(a), y - 0.052 * Math.pow(Math.sin(a), 0.6), 0]); } mb.tuyau(pts, 0.0145, [0.10, 0.11, 0.13], 8); }
     arceau(0.13, 0.34, -0.052); arceau(-0.41, -0.19, -0.050); arceau(cR * 0.52 + 0.02, cR * 0.52 + 0.15, 0.02);
-    return mb;
-  }
-
-  // ------------------------------------------------------------------
-  // Le rider : tronc, gilet, bras et jambes sont recalculés à chaque image, d'un seul tenant (les genoux et les coudes plient sans se casser) ;
-  // la tête casquée, les mains et les chaussons sont des maillages fixes.
-  // ------------------------------------------------------------------
-  var S_M = 12, R_M = 19, S_T = 18, R_T = 13, R_G = 15;                                        // membres : côtés, anneaux ; tronc et gilet
-  // profils : [position, rayon, aplatissement, décalage vers l'arrière du pli] — position de 0 (attache) à 1 (coude, genou) puis 2 (poignet, cheville)
-  var JAMBE = [[0, 0.092, 1.05, 0.004], [0.35, 0.086, 1.06, 0.004], [0.75, 0.068, 1.02, 0], [1, 0.0605, 1.05, -0.004], [1.18, 0.058, 1.02, 0.006], [1.38, 0.0585, 1.02, 0.012], [1.70, 0.043, 1, 0.006], [2, 0.037, 1, 0]];
-  var BRAS = [[0, 0.066, 1, 0], [0.18, 0.061, 1.02, 0], [0.55, 0.049, 1.06, -0.002], [0.9, 0.041, 1, 0], [1.05, 0.0405, 1, 0], [1.3, 0.0435, 1.05, 0], [1.7, 0.034, 1.10, 0], [2, 0.0265, 1.18, 0]];
-  function lireProfil(T, s, c) { var i = 0; while (i < T.length - 2 && s > T[i + 1][0]) i++; var a = T[i], b = T[i + 1], u = clamp((s - a[0]) / (b[0] - a[0]), 0, 1); u = u * u * (3 - 2 * u); return a[c] + (b[c] - a[c]) * u; }
-  var TABLES = {}; [['J', JAMBE], ['B', BRAS]].forEach(function (t) { var o = [], k; for (k = 0; k < R_M; k++) { var s = Math.max(0, 2 * (k - 2) / (R_M - 3));      // (rangs 0 et 1 : le bout arrondi de l'attache)
-    o.push([s, lireProfil(t[1], s, 1), lireProfil(t[1], s, 2), lireProfil(t[1], s, 3)]); } TABLES[t[0]] = o; });
-  // tronc : [hauteur au-dessus des hanches, demi-largeur, demi-profondeur, décalage vers l'avant]
-  var TRONC = [[-0.13, 0.02, 0.02, 0], [-0.115, 0.095, 0.080, 0], [-0.05, 0.150, 0.112, -0.004], [0.02, 0.158, 0.118, -0.006], [0.10, 0.141, 0.103, 0], [0.18, 0.140, 0.102, 0.004], [0.27, 0.156, 0.112, 0.006], [0.36, 0.174, 0.120, 0.006], [0.44, 0.176, 0.112, 0.002], [0.495, 0.142, 0.092, -0.004], [0.535, 0.082, 0.066, -0.006], [0.575, 0.056, 0.056, 0], [0.64, 0.052, 0.054, 0.006]];
-  // gilet matelassé : trois sillons entre les boudins (rangs 3, 6 et 9)
-  var GILET = [[0.053, 0.146, 0.112, 0], [0.060, 0.165, 0.128, 0], [0.110, 0.168, 0.131, 0.003], [0.124, 0.160, 0.123, 0.004], [0.138, 0.168, 0.130, 0.005], [0.190, 0.170, 0.133, 0.007], [0.204, 0.162, 0.125, 0.008], [0.218, 0.172, 0.133, 0.008], [0.280, 0.185, 0.140, 0.010], [0.294, 0.178, 0.133, 0.010], [0.308, 0.189, 0.142, 0.010], [0.380, 0.196, 0.142, 0.008], [0.440, 0.190, 0.131, 0.002], [0.490, 0.152, 0.108, -0.004], [0.497, 0.128, 0.084, -0.004]];
-  function Rider() {
-    var nv = 4 * R_M * S_M + (R_T + R_G) * S_T, ix = [], b = 0, k, i, j; this.v = new Float32Array(nv * 10); this.k = 0;
-    function grille(R, S) { for (i = 0; i < R - 1; i++) for (j = 0; j < S; j++) { var a = b + i * S + j, c = b + i * S + (j + 1) % S; ix.push(a, a + S, c + S, a, c + S, c); } b += R * S; }
-    for (k = 0; k < 4; k++) grille(R_M, S_M); grille(R_T, S_T); grille(R_G, S_T);
-    this.ix = new Uint16Array(ix);
-  }
-  var CO = [], SI = [], CT = [], ST = []; (function () { var i; for (i = 0; i < S_M; i++) { CO.push(Math.cos(2 * Math.PI * i / S_M)); SI.push(Math.sin(2 * Math.PI * i / S_M)); } for (i = 0; i < S_T; i++) { CT.push(Math.cos(2 * Math.PI * i / S_T)); ST.push(Math.sin(2 * Math.PI * i / S_T)); } })();
-  Rider.prototype.debut = function () { this.k = 0; };
-  // membre A → B → C (épaule, coude, poignet ou hanche, genou, cheville), T = 'J' ou 'B' ; c1, c2 : couleurs du haut et du bas ; c3 : liseré
-  Rider.prototype.membre = function (A, B, C, T, c1, c2, c3) {
-    var v = this.v, k = this.k, tab = TABLES[T], i, j, s, e, w, px, py, pz, tx, ty, tz, l;
-    var d1x = B[0] - A[0], d1y = B[1] - A[1], d1z = B[2] - A[2], l1 = Math.sqrt(d1x * d1x + d1y * d1y + d1z * d1z) || 1e-6, d2x = C[0] - B[0], d2y = C[1] - B[1], d2z = C[2] - B[2], l2 = Math.sqrt(d2x * d2x + d2y * d2y + d2z * d2z) || 1e-6;
-    // normale au plan du pli (stable : si le membre est droit, une direction quelconque)
-    var bx = d1y * d2z - d1z * d2y, by = d1z * d2x - d1x * d2z, bz = d1x * d2y - d1y * d2x; l = Math.sqrt(bx * bx + by * by + bz * bz);
-    if (l < 1e-5 * l1 * l2 + 1e-9) { if (Math.abs(d1y) < 0.9 * l1) { bx = -d1z; by = 0; bz = d1x; } else { bx = 0; by = -d1z; bz = d1y; } l = Math.sqrt(bx * bx + by * by + bz * bz); }
-    bx /= l; by /= l; bz /= l;
-    var h = 0.30;                                                                                // part de chaque segment prise par l'arrondi du pli
-    for (i = 0; i < R_M; i++) {
-      s = tab[i][0];
-      if (s <= 1 - h) { px = A[0] + d1x * s; py = A[1] + d1y * s; pz = A[2] + d1z * s; tx = d1x / l1; ty = d1y / l1; tz = d1z / l1; }
-      else if (s >= 1 + h) { w = s - 1; px = B[0] + d2x * w; py = B[1] + d2y * w; pz = B[2] + d2z * w; tx = d2x / l2; ty = d2y / l2; tz = d2z / l2; }
-      else { // Bézier quadratique de part et d'autre du pli
-        w = (s - 1 + h) / (2 * h); e = 1 - w; var ax = B[0] - d1x * h, ay = B[1] - d1y * h, az = B[2] - d1z * h, cx = B[0] + d2x * h, cy = B[1] + d2y * h, cz = B[2] + d2z * h;
-        px = e * e * ax + 2 * e * w * B[0] + w * w * cx; py = e * e * ay + 2 * e * w * B[1] + w * w * cy; pz = e * e * az + 2 * e * w * B[2] + w * w * cz;
-        tx = e * (B[0] - ax) + w * (cx - B[0]); ty = e * (B[1] - ay) + w * (cy - B[1]); tz = e * (B[2] - az) + w * (cz - B[2]); l = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1; tx /= l; ty /= l; tz /= l;
-      }
-      var qx = by * tz - bz * ty, qy = bz * tx - bx * tz, qz = bx * ty - by * tx;                 // dans le plan du pli, vers l'extérieur ou l'intérieur
-      var r = tab[i][1], ap = tab[i][2], dc = -tab[i][3], bout = i > 1 ? 0 : (i ? 0.70 : 1), pente = i > 2 && i < R_M - 1 ? (tab[i + 1][1] - tab[i - 1][1]) / ((tab[i + 1][0] - tab[i - 1][0]) * (s < 1 ? l1 : l2)) : 0;
-      px += qx * dc - tx * r * bout * 0.95; py += qy * dc - ty * r * bout * 0.95; pz += qz * dc - tz * r * bout * 0.95; if (bout) { r *= Math.sqrt(1 - bout * bout) + 0.002; pente = bout > 0.9 ? 40 : 1; }
-      var col = i === 0 ? c1 : (Math.abs(s - 1.0) < 0.01 && c3 ? c3 : (s < 1 ? c1 : c2)); if (c3 && i === R_M - 1) col = c3;
-      for (j = 0; j < S_M; j++) {
-        var ca = CO[j], sa = SI[j], nx = bx * ca + qx * sa, ny = by * ca + qy * sa, nz = bz * ca + qz * sa;
-        v[k++] = px + r * (bx * ca + qx * sa * ap); v[k++] = py + r * (by * ca + qy * sa * ap); v[k++] = pz + r * (bz * ca + qz * sa * ap);
-        nx -= tx * pente; ny -= ty * pente; nz -= tz * pente; l = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
-        v[k++] = nx * l; v[k++] = ny * l; v[k++] = nz * l; v[k++] = col[0]; v[k++] = col[1]; v[k++] = col[2]; v[k++] = 1;
-      }
-    }
-    this.k = k;
-  };
-  // tronc et gilet : H hanches, u axe du dos (unitaire), a vers l'avant du buste, c vers le côté ; q : [avant, côté] flexion du dos
-  Rider.prototype.buste = function (H, u, a, c, combi, gilet, lisere, voute) {
-    var v = this.v, k = this.k, t, i, j, T, h, w, d, f, px, py, pz, col, l;
-    for (t = 0; t < 2; t++) {
-      T = t ? GILET : TRONC;
-      for (i = 0; i < T.length; i++) {
-        h = T[i][0]; w = T[i][1]; d = T[i][2]; f = T[i][3] - (voute || 0) * Math.sin(Math.PI * clamp((h + 0.05) / 0.6, 0, 1));
-        px = H[0] + u[0] * h + a[0] * f; py = H[1] + u[1] * h + a[1] * f; pz = H[2] + u[2] * h + a[2] * f;
-        var i0 = Math.max(0, i - 1), i1 = Math.min(T.length - 1, i + 1), dh = Math.max(T[i1][0] - T[i0][0], 0.02), pw = clamp((T[i1][1] - T[i0][1]) / dh, -1.6, 1.6), pd = clamp((T[i1][2] - T[i0][2]) / dh, -1.6, 1.6);
-        for (j = 0; j < S_T; j++) {
-          var ca = CT[j], sa = ST[j], kx = 1 + 0.10 * Math.pow(Math.abs(ca * sa) * 2, 2);           // coupe un peu carrée
-          v[k++] = px + (c[0] * ca * w + a[0] * sa * d) * kx; v[k++] = py + (c[1] * ca * w + a[1] * sa * d) * kx; v[k++] = pz + (c[2] * ca * w + a[2] * sa * d) * kx;
-          var nx = c[0] * ca * d + a[0] * sa * w, ny = c[1] * ca * d + a[1] * sa * w, nz = c[2] * ca * d + a[2] * sa * w; l = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz); nx *= l; ny *= l; nz *= l;
-          var pe = pw * ca * ca + pd * sa * sa; nx -= u[0] * pe; ny -= u[1] * pe; nz -= u[2] * pe; l = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
-          v[k++] = nx * l; v[k++] = ny * l; v[k++] = nz * l;
-          if (!t) col = combi;
-          else col = (i === 3 || i === 6 || i === 9) ? BLEUNUIT : (Math.abs(ca) > 0.80 ? lisere : gilet);
-          v[k++] = col[0]; v[k++] = col[1]; v[k++] = col[2]; v[k++] = 1;
-        }
-      }
-    }
-    this.k = k;
-  };
-  // tête : x vers l'avant, y vers le haut ; origine au centre du crâne
-  function buildTete(o) {
-    var mb = new MeshBuilder(), peau = o.peau, casque = o.casque, i, j, P, q, a, e, N = 24, K = 8, noir = [0.035, 0.04, 0.05];
-    function ell(az, el, rx, ry, rz, cx, cy) { return [cx + rx * Math.cos(el) * Math.cos(az), cy + ry * Math.sin(el), rz * Math.cos(el) * Math.sin(az)]; }
-    // visage et crâne
-    P = []; for (i = 0; i <= 12; i++) { q = []; e = Math.PI * (0.5 - i / 12); for (j = 0; j < 18; j++) { a = j / 18 * 2 * Math.PI; var m = Math.max(0, -Math.sin(e)); q.push(ell(a, e, 0.094 - 0.012 * m, 0.118, 0.078 - 0.020 * m, 0.004, -0.008)); } P.push(q); }
-    mb.nappe(P, peau, { ferme: true, sens: 1 });
-    mb.sphere([0.098, -0.022, 0], 0.013, peau, 7, 5);                                               // le nez
-    // casque : coque ouverte devant, qui descend sur les oreilles et la nuque
-    function rive(a) { var c = Math.cos(a); return c > 0.42 ? 0.30 : (c > 0.05 ? 0.30 - (0.42 - c) / 0.37 * 0.95 : -0.65 + 0.12 * smooth((-c - 0.2) / 0.8)); }
-    P = []; for (i = 0; i <= K; i++) { q = []; for (j = 0; j < N; j++) { a = (j + 0.5) / N * 2 * Math.PI; e = Math.PI / 2 + (rive(a) - Math.PI / 2) * i / K; q.push(ell(a, e, 0.124, 0.124, 0.107, -0.004, 0.006)); } P.push(q); }
-    q = []; for (j = 0; j < N; j++) { a = (j + 0.5) / N * 2 * Math.PI; q.push(ell(a, rive(a) - 0.05, 0.101, 0.104, 0.086, -0.004, 0.006)); } P.push(q);      // l'épaisseur du bord
-    mb.nappe(P, function (i, j) { var a = (j + 1) / N * 2 * Math.PI, z = Math.abs(Math.sin(a)); return i >= K - 1 ? noir : (Math.abs(z - 0.62) < 0.12 && i > 0 && i < 6 ? [0.95, 0.95, 0.92] : casque); }, { ferme: true, sens: 1 });
-    // visière courte, lunettes, jugulaire
-    P = []; for (i = 0; i <= 2; i++) { q = []; for (j = 0; j <= 8; j++) { a = (-0.5 + j / 8) * 1.7; q.push([0.004 + (0.112 + 0.030 * i * Math.cos(a * 0.9)) * Math.cos(a), 0.046 - 0.006 * i, (0.098 + 0.006 * i) * Math.sin(a)]); } P.push(q); }
-    mb.nappe(P, noir, { sens: 1 });
-    P = []; for (i = 0; i <= 3; i++) { q = []; for (j = 0; j <= 12; j++) { a = (-0.5 + j / 12) * 2.3; q.push(ell(a, 0.20 - 0.115 * i, 0.103, 0.118, 0.086, 0.002, 0.000)); } P.push(q); }
-    mb.nappe(P, [0.03, 0.05, 0.08], { sens: 1 });
-    [-1, 1].forEach(function (s) { mb.tuyau([[0.010, -0.03, s * 0.090], [0.030, -0.085, s * 0.066], [0.045, -0.118, s * 0.022]], 0.006, noir, 5); });
-    return mb;
-  }
-  // chausson : x vers les orteils, semelle à y = 0
-  function buildPied(combi, semelle) {
-    var mb = new MeshBuilder(), C = [[-0.095, 0.012, 0.030], [-0.088, 0.034, 0.062], [-0.055, 0.041, 0.098], [-0.010, 0.040, 0.100], [0.045, 0.044, 0.072], [0.095, 0.049, 0.054], [0.135, 0.044, 0.040], [0.158, 0.026, 0.026], [0.165, 0.008, 0.014]], P = [], i, j, a, q;
-    for (i = 0; i < C.length; i++) { q = []; for (j = 0; j < 14; j++) { a = j / 14 * 2 * Math.PI; var y = Math.sin(a), h = C[i][2]; q.push([C[i][0], y > 0 ? 0.016 + (h - 0.016) * Math.pow(y, 0.85) : 0.016 * (1 + Math.max(-1, 2.5 * y)), C[i][1] * Math.cos(a) * (y > 0 ? 1 : 1.04)]); } P.push(q); }
-    mb.nappe(P, function (i, j) { return j >= 7 ? semelle : (i === 4 && j > 1 && j < 5 ? [0.05, 0.42, 0.22] : combi); }, { ferme: true, sens: -1 });
-    return mb;
-  }
-  // main refermée sur une poignée : y vers l'avant-bras, x : l'axe de la poignée
-  function buildMain(peau) {
-    var mb = new MeshBuilder(), i;
-    mb.tuyau([[0, 0.030, 0], [0, 0.004, 0.004], [0, -0.030, 0.006]], function (k) { return [0.026, 0.034, 0.030][k]; }, peau, 10);
-    for (i = 0; i < 4; i++) mb.tuyau([[-0.030 + 0.020 * i, -0.036, 0.014], [-0.030 + 0.020 * i, -0.060, 0.004], [-0.030 + 0.020 * i, -0.056, -0.018]], 0.0105, peau, 6);
-    mb.tuyau([[0.030, -0.006, -0.012], [0.040, -0.032, -0.024], [0.030, -0.052, -0.026]], 0.0115, peau, 6);
     return mb;
   }
 
@@ -782,8 +661,8 @@
     add: add, sub: sub, scl: scl, mad: mad, dot: dot, cross: cross, len: len, nrm: nrm, lerp: lerp, lerp3: lerp3, clamp: clamp, smooth: smooth, hash: hash,
     perspective: perspective, lookAt: lookAt, mul: mul, basis: basis, ik2: ik2, MeshBuilder: MeshBuilder, DecalBuilder: DecalBuilder,
     FOAM: FOAM, SHORE: SHORE, LIVREES: LIVREES, buildIsland: buildIsland, buildShore: buildShore, buildPalm: buildPalm, buildLighthouse: buildLighthouse, buildPier: buildPier,
-    buildBoat: buildBoat, buildBeacon: buildBeacon, buildTower: buildTower, buildHouse: buildHouse, buildPerson: buildPerson, buildWingProp: buildWingProp, buildVillage: buildVillage, buildMark: buildMark,
+    buildBoat: buildBoat, buildBeacon: buildBeacon, buildTower: buildTower, buildHouse: buildHouse, buildWingProp: buildWingProp, buildVillage: buildVillage, buildMark: buildMark,
     decalRing: decalRing, decalZone: decalZone, decalBand: decalBand, islandR: islandR, islandH: islandH,
-    buildBoard: buildBoard, buildFoil: buildFoil, buildWing: buildWing, cordeWing: cordeWing, bordsWing: bordsWing, contourPlanche: contourPlanche, Rider: Rider, buildTete: buildTete, buildPied: buildPied, buildMain: buildMain
+    buildBoard: buildBoard, buildFoil: buildFoil, buildWing: buildWing, cordeWing: cordeWing, bordsWing: bordsWing, contourPlanche: contourPlanche
   };
 })(typeof self !== 'undefined' ? self : this);

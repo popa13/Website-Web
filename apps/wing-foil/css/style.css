@@ -263,13 +263,13 @@ button.small { font-size: 12px; padding: 4px 10px; font-weight: 600; }
 
 /* ------------------------------------------------------------------
    L'écran d'accueil : l'illustration en fond, le titre et les trois entrées du jeu à gauche, sur la partie vide du ciel.
-   Illustration : img/accueil.jpg (dessinée par le programme outils/affiche/affiche.c : voir le README). Titre : police Anton
+   Illustration : img/accueil.jpg (modélisée et rendue avec Blender, sources dans outils/affiche : voir le README). Titre : police Anton
    (polices/Anton-Regular.ttf, licence SIL Open Font License 1.1, texte dans polices/OFL.txt).
    ------------------------------------------------------------------ */
 @font-face { font-family: "Anton"; src: url(polices/Anton-Regular.ttf) format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-#accueil { position: fixed; inset: 0; z-index: 10; overflow: hidden; color: #fffae9; background-color: #005779;
+#accueil { position: fixed; inset: 0; z-index: 10; overflow: hidden; color: #fffae9; background-color: #1d4a66;
   background-image: linear-gradient(90deg, rgba(0,35,60,0.42), rgba(0,35,60,0) 52%), linear-gradient(0deg, rgba(0,30,52,0.66), rgba(0,30,52,0) 24%), url(img/accueil.jpg);
-  background-size: cover; background-repeat: no-repeat; background-position: 50% 50%, 50% 50%, 68% 50%; }
+  background-size: cover; background-repeat: no-repeat; background-position: 50% 50%, 50% 50%, 72% 28%; }
 #accueil[hidden] { display: none; }
 #accueil button { font: inherit; color: inherit; cursor: pointer; }
 .acc-marque { position: absolute; top: 4.5vh; left: 4vw; display: flex; align-items: center; gap: 7px;
@@ -311,12 +311,13 @@ button.small { font-size: 12px; padding: 4px 10px; font-weight: 600; }
 .acc-version { position: absolute; right: 4vw; bottom: 4.5vh; padding: 0.28em 0.8em; border-radius: 999px; background: rgba(3,41,63,0.72); font-size: clamp(13px, 0.88vw, 19px); font-weight: 600; }
 /* fenêtre plus carrée (4/3) : l'image glisse pour garder le rider ; le titre reste à gauche du soleil */
 @media (max-aspect-ratio: 4/3) {
+  #accueil { background-position: 50% 50%, 50% 50%, 80% 28%; }
   .acc-bloc { left: 5vw; width: 34vw; } .acc-menu { width: 100%; } .acc-titre { font-size: 8.7vw; } .acc-sous { font-size: 1.42vw; }
 }
 /* fenêtre en hauteur (téléphone tenu droit) : l'image en haut, le titre et les entrées en dessous */
 @media (max-aspect-ratio: 4/5) {
-  #accueil { background-color: #012840; background-image: linear-gradient(0deg, #012840 12%, rgba(1,40,64,0) 58%), url(img/accueil.jpg);
-    background-size: auto, auto 52%; background-position: 50% 50%, 82% 0; }
+  #accueil { background-color: #012840; background-image: linear-gradient(180deg, rgba(1,40,64,0) 33%, #012840 51.5%), url(img/accueil.jpg);
+    background-size: auto, auto 52%; background-position: 50% 50%, 92% 0; }
   .acc-bloc { top: auto; bottom: 9vh; transform: none; left: 10vw; width: min(76vw, 38vh); }
   .acc-titre { font-size: min(19.5vw, 9.8vh); } .acc-sous { font-size: min(3.1vw, 1.6vh); } .acc-menu { margin-top: 3vh; }
   #accueil .acc-choix { height: clamp(40px, 6.6vh, 72px); }

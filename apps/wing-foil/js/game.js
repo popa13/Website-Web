@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var P = window.FoilPhysics, DEG = P.DEG, KN = P.KN;
-  var VERSION = '7.1';              // écrite à l'accueil, dans les réglages et dans le diagnostic de la manette
+  var VERSION = '7.2';              // écrite à l'accueil, dans les réglages et dans le diagnostic de la manette
   document.querySelector('.acc-version').textContent = 'Version ' + VERSION;
   var KEY = 'foilgame.v2.reglages', KEY_V1 = 'foilgame.v1.reglages';
   var DEF = { assist: 'realiste', physics: 'standard', spot: 'baie', brise: 0, choisi: 0, wind: 18, gust: 1, sea: 1, gear: 'freeride', custom: null, stance: 1, start: 'knees', sound: 1, coach: 1, help: 1, gfx: 'auto', carte: 'tout' };

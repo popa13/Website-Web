@@ -434,8 +434,16 @@
     var v = [0.10, 0.14, 0.18], n = [0.07, 0.07, 0.08], i, s; mb.obox(P, -2.4, 1.5, -0.95, 0.95, 0.35, haut, c); mb.obox(P, 1.5, 2.5, -0.92, 0.92, 0.35, 1.15, c); mb.obox(P, 1.45, 1.95, -0.88, 0.88, 1.1, haut - 0.12, v); mb.obox(P, -2.1, 1.1, -0.97, 0.97, 1.15, haut - 0.35, v);
     for (i = -1; i <= 1; i += 2) for (s = -1; s <= 1; s += 2) mb.tube(P(i * 1.55, s * 0.98, 0.34), P(i * 1.55, s * 0.74, 0.34), 0.34, 0.34, n, 10);
   }
-  var TENUES = [{ top: [0.10, 0.62, 0.66], legs: [0.08, 0.09, 0.12], hair: [0.16, 0.10, 0.07], armR: 'hold' }, { top: [0.09, 0.10, 0.13], legs: [0.09, 0.10, 0.13], hair: [0.55, 0.42, 0.24], armL: 'hip' }, { top: [0.92, 0.44, 0.16], legs: [0.20, 0.26, 0.38], hair: [0.10, 0.08, 0.07], skin: [0.52, 0.36, 0.26], armR: 'point' },
-    { top: [0.94, 0.92, 0.86], legs: [0.16, 0.34, 0.52], hair: [0.36, 0.22, 0.12], tail: true, armR: 'wave' }, { top: [0.08, 0.09, 0.12], legs: [0.08, 0.09, 0.12], hair: [0.12, 0.09, 0.08], skin: [0.72, 0.52, 0.38], armR: 'hold', armL: 'hold' }, { top: [0.50, 0.70, 0.30], legs: [0.72, 0.64, 0.50], hair: [0.70, 0.70, 0.70], hat: 'cap', hatCol: [0.86, 0.30, 0.20] }];
+  // Les gens de la plage : la posture (voir js/vacanciers.js : 0 main sur la hanche, 1 fait signe, 2 montre du doigt, 3 bras croisés, 4 filme, 5 assis), puis les couleurs.
+  // Les postures 0 et 3 sont en combinaison ; 1, 2, 4 et 5 regardent la mer.
+  var MONDE = [
+    [3, { haut: [0.13, 0.15, 0.19], cheveux: [0.16, 0.10, 0.07] }], [1, { haut: [0.94, 0.92, 0.86], bas: [0.16, 0.34, 0.52], cheveux: [0.36, 0.22, 0.12] }],
+    [2, { haut: [0.92, 0.44, 0.16], bas: [0.20, 0.26, 0.38], cheveux: [0.10, 0.08, 0.07], peau: [0.52, 0.36, 0.26], casquette: [0.94, 0.94, 0.92] }], [0, { haut: [0.08, 0.36, 0.42], cheveux: [0.55, 0.42, 0.24] }],
+    [5, { haut: [0.10, 0.62, 0.66], bas: [0.10, 0.12, 0.16], cheveux: [0.12, 0.08, 0.06], peau: [0.72, 0.52, 0.38] }], [4, { haut: [0.50, 0.70, 0.30], bas: [0.72, 0.64, 0.50], cheveux: [0.60, 0.60, 0.60] }],
+    [3, { haut: [0.16, 0.17, 0.20], cheveux: [0.72, 0.56, 0.32] }], [2, { haut: [0.90, 0.24, 0.28], bas: [0.86, 0.84, 0.78], casquette: [0.10, 0.24, 0.50] }],
+    [0, { haut: [0.12, 0.13, 0.16], cheveux: [0.08, 0.06, 0.05], peau: [0.52, 0.36, 0.26] }], [5, { haut: [0.98, 0.80, 0.30], bas: [0.30, 0.34, 0.42], cheveux: [0.58, 0.30, 0.14] }],
+    [1, { haut: [0.24, 0.40, 0.78], bas: [0.93, 0.92, 0.88], cheveux: [0.10, 0.07, 0.06], peau: [0.66, 0.46, 0.34] }]
+  ];
   function miseALEau(mb, T, L, vent, al, occ) {
     var d0 = L.depart.r, p = null, a, r, x, z, k, c, y;
     if (L.plage) { p = [L.plage[0], L.plage[1], 0, Math.atan2(L.plage[1] - d0[1], L.plage[0] - d0[0])]; }
@@ -445,7 +453,7 @@
     function lieu(s, recul) { var q, X, Z; for (q = -120; q < 160; q += 3) { X = p[0] + v[0] * s + u[0] * q; Z = p[1] + v[1] * s + u[1] * q; if (T.alt(X, Z) > 0.35) { X += u[0] * recul; Z += u[1] * recul; q = T.alt(X, Z); if (!(q > 0.3 && q < 12)) return null; occ[Math.floor(X / 16) + ',' + Math.floor(Z / 16)] = 1; return [X, q, Z]; } } return null; }
     var coul = [[[0.10, 0.62, 0.66], [0.96, 0.95, 0.90]], [[0.93, 0.40, 0.14], [0.98, 0.82, 0.30]], [[0.80, 0.16, 0.24], [0.95, 0.93, 0.90]], [[0.24, 0.40, 0.78], [0.72, 0.88, 0.96]], [[0.54, 0.30, 0.70], [0.96, 0.60, 0.72]], [[0.12, 0.13, 0.16], [0.96, 0.78, 0.16]]], q;
     for (k = 0; k < 9; k++) { q = lieu(-95 + 23 * k + 9 * al(), 6 + 13 * al()); if (q) F.buildWingProp(mb, [q[0], q[1] + 0.06, q[2]], al() * 6.28, k % 3 === 1 ? 7.2 : 3.6 + al(), coul[k % 6][0], coul[k % 6][1]); }
-    for (k = 0; k < 11; k++) { q = lieu(-90 + 18 * k + 8 * al(), 3 + 18 * al()); if (!q) continue; var g = new MeshBuilder(); F.buildPerson(g, TENUES[k % 6]); ajoute(mb, g, q[0], q[1] - 0.02, q[2], al() * 6.28); }
+    var mer = Math.atan2(-u[0], u[1]), qui, g; for (k = 0; k < 11; k++) { q = lieu(-90 + 18 * k + 8 * al(), 3 + 18 * al()); if (!q) continue; g = new MeshBuilder(); qui = MONDE[k % MONDE.length]; root.FoilGens.poser(g, qui[0], qui[1]); r = al(); ajoute(mb, g, q[0], q[1] - 0.02, q[2], qui[0] % 3 ? mer + (r - 0.5) * 1.1 : r * 6.28); }
     var cv = [[0.93, 0.93, 0.90], [0.20, 0.46, 0.56], [0.86, 0.60, 0.22], [0.55, 0.58, 0.60]]; for (k = 0; k < 6; k++) { q = lieu(-70 + 26 * k + 6 * al(), 34 + 10 * al()); if (q && q[1] > 0.7) fourgon(mb, repere(q[0], q[1] - 0.05, q[2], Math.atan2(v[1], v[0]) + (al() - 0.5) * 0.3 + (k % 2 ? Math.PI : 0)), cv[k % 4], 1.75 + 0.5 * al()); }
     q = lieu(12, 9); if (q) { y = q[1]; mb.tube([q[0], y - 0.5, q[2]], [q[0], y + 7, q[2]], 0.055, 0.04, [0.92, 0.92, 0.90], 6); var w = [-Math.sin(vent), Math.cos(vent)], e = [q[0], y + 6.9, q[2]]; for (k = 0; k < 5; k++) mb.tube([e[0] + w[0] * 0.55 * k, e[1] - 0.05 * k * k * 0.5, e[2] + w[1] * 0.55 * k], [e[0] + w[0] * 0.55 * (k + 1), e[1] - 0.05 * (k + 1) * (k + 1) * 0.5, e[2] + w[1] * 0.55 * (k + 1)], 0.36 - 0.045 * k, 0.36 - 0.045 * (k + 1), k % 2 ? [0.96, 0.95, 0.92] : [0.93, 0.36, 0.12], 9); }
     return p;

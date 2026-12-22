@@ -14,7 +14,7 @@
  */
 (function (root) {
   'use strict';
-  var F = root.FoilFormes, G = root.FoilShaders, DEG = Math.PI / 180, NWAVE = G.NONDE;
+  var F = root.FoilFormes, G = root.FoilShaders, K = root.FoilCorps, DEG = Math.PI / 180, NWAVE = G.NONDE;
   var add = F.add, sub = F.sub, scl = F.scl, mad = F.mad, dot = F.dot, cross = F.cross, len = F.len, nrm = F.nrm, lerp = F.lerp, lerp3 = F.lerp3, clamp = F.clamp, smooth = F.smooth, hash = F.hash,
       ik2 = F.ik2, basis = F.basis, MeshBuilder = F.MeshBuilder, DecalBuilder = F.DecalBuilder, FOAM = F.FOAM, V = root.FoilVillage;
   function lin1(c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -82,11 +82,13 @@
   // matériaux : (reflet, rugosité, translucidité, grain)
   // ce que le rendu garde d'un rider d'une image à l'autre (voir figure), et ce qu'il garde d'une caméra : ces champs sont échangés d'un rider,
   // d'une vue à l'autre
-  var CH_RIDER = ['angB', 'dirW', 'mainDrap', 'leveDrap', 'tourneW', 'leveW', 'tete', 'corps', 'corpsBuf', 'mCorps', 'ptsW', 'ptsWCle', 'wingChordR', 'geoKey', 'mBoard', 'mFoil', 'mWing', 'mHublot', 'mTete', 'hubM', 'liste', 'nListe', 'livree', 'wake', 'eauIci', 'wingPose'];
+  var CH_RIDER = ['angB', 'dirW', 'mainDrap', 'leveDrap', 'tourneW', 'leveW', 'tete', 'sq', 'os', 'pal', 'ptsW', 'ptsWCle', 'wingChordR', 'geoKey', 'mBoard', 'mFoil', 'mWing', 'mHublot', 'hubM', 'liste', 'nListe', 'livree', 'wake', 'eauIci', 'wingPose'];
   var CH_CAM = ['camMode', 'camYaw', 'camPos', 'camTgt', 'camOrb', 'camLib', 'camEl0', 'lastOrigin', 'sigVis'];
   function prendre(R, o, L) { for (var i = 0; i < L.length; i++) R[L[i]] = o[L[i]]; }
   function rendre(R, o, L) { for (var i = 0; i < L.length; i++) o[L[i]] = R[L[i]]; }
-  var MAT = { def: [0.35, 0.62, 0, -0.42], gloss: [1.0, 0.30, 0, 0], board: [1.0, 0.26, 0, 0], carbon: [1.6, 0.20, 0, 0], helm: [1.5, 0.16, 0, 0], suit: [0.55, 0.46, 0, 0.16], peau: [0.5, 0.48, 0, 0], wing: [0.55, 0.40, 0.62, 0.05], film: [1.3, 0.14, 0.2, 0.03], mat: [0, 1, 0, 0] };
+  var MAT = { def: [0.35, 0.62, 0, -0.42], gloss: [1.0, 0.30, 0, 0], board: [1.0, 0.26, 0, 0], carbon: [1.6, 0.20, 0, 0], helm: [1.5, 0.16, 0, 0], wing: [0.55, 0.40, 0.62, 0.05], film: [1.3, 0.14, 0.2, 0.03], mat: [0, 1, 0, 0] };
+  // le corps : (reflet, rugosité, translucidité, grain) du néoprène, du gilet, de la peau, du casque et des lunettes
+  var MATS_CORPS = new Float32Array([0.22, 0.70, 0, 0.15, 0.34, 0.58, 0, 0.12, 0.40, 0.55, 0, 0, 1.4, 0.18, 0, 0, 2.4, 0.08, 0, 0]);
   var WAKE_MAX = 280, WAKE_E = [-1, -0.6, 0, 0.6, 1];
   // niveaux de rendu, du plus riche au plus léger : programmes complets ou allégés, part de la résolution de l'écran, échantillons par pixel
   var LEVELS = [{ hq: true, sc: 1, ms: 4 }, { hq: true, sc: 0.8, ms: 4 }, { hq: false, sc: 0.8, ms: 2 }, { hq: false, sc: 0.6, ms: 0 }];
@@ -156,27 +158,23 @@
     this.adapt = null; void self;
   };
 
-  // Un rider à l'écran : ses lissages, son corps (recalculé à chaque image), son matériel aux couleurs de sa livrée (F.LIVREES), son sillage.
+  // Un rider à l'écran : ses lissages, ses os (recalculés à chaque image), son matériel aux couleurs de sa livrée (F.LIVREES), son sillage.
   // Celui du joueur est fig0 ; il en faut un de plus par adversaire ou par joueur de plus. oublier(fig) rend sa mémoire.
   FoilRenderer.prototype.figure = function (livree) {
-    var f = { livree: livree || F.LIVREES[0], angB: undefined, dirW: [0, 1, 0], mainDrap: 0, leveDrap: 0, tourneW: 0, leveW: 0, tete: null, corps: new F.Rider(), corpsBuf: null, mCorps: null, ptsW: null, ptsWCle: null,
-              wingChordR: 2, geoKey: null, mBoard: null, mFoil: null, mWing: null, mHublot: null, mTete: null, hubM: null, liste: [], nListe: 0, wake: [], eauIci: 0, wingPose: null, origine: [0, 0, 0], tetard: null, pose: null };
+    var f = { livree: livree || F.LIVREES[0], angB: undefined, dirW: [0, 1, 0], mainDrap: 0, leveDrap: 0, tourneW: 0, leveW: 0, tete: null, sq: squelette(), os: null, pal: null, ptsW: null, ptsWCle: null,
+              wingChordR: 2, geoKey: null, mBoard: null, mFoil: null, mWing: null, mHublot: null, hubM: null, liste: [], nListe: 0, wake: [], eauIci: 0, wingPose: null, origine: [0, 0, 0], tetard: null, pose: null };
     this.figures.push(f); if (this.progs) this.monterFigure(f); return f;
   };
   FoilRenderer.prototype.monterFigure = function (f) {
-    var gl = this.gl; f.geoKey = null; f.mBoard = f.mFoil = f.mWing = f.mHublot = null;
-    f.corpsBuf = gl.createBuffer(); f.mCorps = { b: f.corpsBuf, ix: gl.createBuffer(), n: f.corps.ix.length };
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, f.mCorps.ix); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, f.corps.ix, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, f.corpsBuf); gl.bufferData(gl.ARRAY_BUFFER, f.corps.v.byteLength, gl.DYNAMIC_DRAW);
-    f.mTete = this.mesh(F.buildTete({ peau: [0.86, 0.66, 0.52], casque: f.livree.casque }));
+    f.geoKey = null; f.mBoard = f.mFoil = f.mWing = f.mHublot = null; f.pal = K.palette(f.livree);
   };
   FoilRenderer.prototype.oublier = function (f) {
     var i = this.figures.indexOf(f), R = this; if (i < 0 || f === this.fig0) return; this.figures.splice(i, 1);
-    [f.mBoard, f.mFoil, f.mWing, f.mHublot, f.mTete, f.mCorps].forEach(function (m) { R.free(m); });
+    [f.mBoard, f.mFoil, f.mWing, f.mHublot].forEach(function (m) { R.free(m); });
   };
   // change les couleurs d'un rider (un coloris gagné dans le Tour du monde)
   FoilRenderer.prototype.habiller = function (f, livree) {
-    if (f.livree === livree) return; f.livree = livree; f.geoKey = null; this.free(f.mTete); f.mTete = this.mesh(F.buildTete({ peau: [0.86, 0.66, 0.52], casque: livree.casque }));
+    if (f.livree === livree) return; f.livree = livree; f.geoKey = null; f.pal = K.palette(livree);
   };
   // une caméra de plus (écran partagé)
   FoilRenderer.prototype.camera = function () { return { camMode: 0, camYaw: null, camPos: [0, 3, 8], camTgt: [0, 1, 0], camOrb: [0, 0], camLib: 9, camEl0: 0.25, lastOrigin: null, sigVis: 1, vp: new Float32Array(16), rect: null }; };
@@ -238,6 +236,11 @@
     gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, mb.d instanceof Float32Array ? mb.d : new Float32Array(mb.d), gl.STATIC_DRAW);
     return { b: b, n: mb.n };
   };
+  // le corps du rider (js/corps.js) : 28 octets par sommet
+  FoilRenderer.prototype.meshOs = function (d) {
+    var gl = this.gl, b = gl.createBuffer(), ix = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d.v, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ix); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.ix, gl.STATIC_DRAW); return { b: b, ix: ix, n: d.ix.length };
+  };
   FoilRenderer.prototype.free = function (m) { if (m && m.b) this.gl.deleteBuffer(m.b); if (m && m.ix) this.gl.deleteBuffer(m.ix); };
 
   FoilRenderer.prototype.buildStatic = function () {
@@ -264,8 +267,7 @@
     mb = new MeshBuilder(); mb.quad([-600, 0, -600], [-600, 0, 600], [600, 0, 600], [600, 0, -600], [1, 1, 1]); this.mFondEau = this.mesh(mb);
     mb = new MeshBuilder(); mb.quad([0, 0, 0], [0.75, -0.08, 0], [0.75, 0.30, 0], [0, 0.38, 0], [1, 1, 1]); this.mFlag = this.mesh(mb);
     // le rider : tête, mains, chaussons
-    var peau = [0.86, 0.66, 0.52], noir = [0.055, 0.060, 0.072];
-    this.mMain = this.mesh(F.buildMain(peau)); this.mPied = this.mesh(F.buildPied(noir, [0.16, 0.17, 0.19]));
+    this.mCorps = [this.meshOs(K.decoder(0)), this.meshOs(K.decoder(1))];
   };
   // la texture de vaguelettes est dessinée une fois par la carte graphique
   FoilRenderer.prototype.texVagues = function () {
@@ -345,8 +347,23 @@
     M[12] = -dot(x, c) / R; M[13] = -dot(y, c) / R; M[14] = dot(z, c) / D; M[15] = 1;
     gl.bindFramebuffer(gl.FRAMEBUFFER, O.fb); gl.viewport(0, 0, O.n, O.n); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT);
     u = this.emploie(this.prog(['VS_OMB', 'FS_OMB'], ['aPos'])); gl.uniformMatrix4fv(u.uVP, false, M);
-    for (i = 0; i < this.nListe; i++) { o = this.liste[i]; if (!o.ombre) continue; gl.uniformMatrix4fv(u.uModel, false, o.M); gl.bindBuffer(gl.ARRAY_BUFFER, o.m.b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0); this.tire(o.m); }
+    for (i = 0; i < this.nListe; i++) { o = this.liste[i]; if (!o.ombre || o.os) continue; gl.uniformMatrix4fv(u.uModel, false, o.M); gl.bindBuffer(gl.ARRAY_BUFFER, o.m.b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0); this.tire(o.m); }
+    for (i = 0, u = null; i < this.nListe; i++) {
+      o = this.liste[i]; if (!o.ombre || !o.os) continue; if (!u) { u = this.emploie(this.prog(['VS_OMB', 'FS_OMB'], ['aPos', 'aOs', 'aPds'], 'OS')); gl.uniformMatrix4fv(u.uVP, false, M); }
+      gl.uniformMatrix4fv(u.uModel, false, o.M); gl.uniform4fv(u.uOs, o.os); gl.bindBuffer(gl.ARRAY_BUFFER, this.mCorps[1].b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, false, 28, 20); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 24); this.tire(this.mCorps[1]);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  };
+  // Les corps, avec leurs os : le modèle complet de près, le modèle allégé au-delà de 24 mètres
+  FoilRenderer.prototype.passeCorps = function () {
+    var gl = this.gl, i, o, u = null, m, c = this.camPos, dx, dy, dz;
+    for (i = 0; i < this.nListe; i++) {
+      o = this.liste[i]; if (!o.os) continue; if (!u) { u = this.objets(false, true); gl.uniform4fv(u.uMats, MATS_CORPS); gl.uniform4fv(u.uTint, BLANC); }
+      dx = o.os[3] + o.M[12] - c[0]; dy = o.os[7] + o.M[13] - c[1]; dz = o.os[11] + o.M[14] - c[2]; dx += o.os[1] * 0.8; dy += o.os[5] * 0.8; dz += o.os[9] * 0.8; m = this.mCorps[dx * dx + dy * dy + dz * dz > 576 ? 1 : 0];      // (l'image de la place des hanches au repos)
+      gl.uniform1f(u.uWaterY, o.eau); gl.uniformMatrix4fv(u.uModel, false, o.M); gl.uniform4fv(u.uOs, o.os); gl.uniform3fv(u.uPal, o.pal); gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 28, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 28, 20); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 28, 24); this.tire(m);
+    }
+    return u;
   };
   FoilRenderer.prototype.tire = function (m) { var gl = this.gl; if (m.ix) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ix); gl.drawElements(gl.TRIANGLES, m.n, m.t || gl.UNSIGNED_SHORT, 0); } else gl.drawArrays(gl.TRIANGLES, 0, m.n); };
 
@@ -535,7 +552,7 @@
   // Les objets mobiles (rider, matériel) sont d'abord mis en liste : ils servent deux fois, pour l'ombre portée et pour l'image.
   FoilRenderer.prototype.poser = function (m, model, tint, mat, sansOmbre) {
     var o = this.liste[this.nListe]; if (!o) o = this.liste[this.nListe] = { M: new Float32Array(16) }; this.nListe++;
-    o.m = m; o.M.set(model); o.tint = tint || null; o.mat = mat || this.curMat; o.ombre = !sansOmbre; o.eau = this.eauIci; if (m === this.mWing) this.hubM = o.M;
+    o.m = m; o.M.set(model); o.tint = tint || null; o.mat = mat || this.curMat; o.ombre = !sansOmbre; o.eau = this.eauIci; o.os = null; if (m === this.mWing) this.hubM = o.M;
   };
   var BLANC = [1, 1, 1, 1];
   FoilRenderer.prototype.drawMesh = function (m, model, tint, mat) {
@@ -547,10 +564,10 @@
     this.tire(m);
   };
   // programme des objets, avec la lumière du moment
-  FoilRenderer.prototype.objets = function (inst) {
-    var gl = this.gl, hq = LEVELS[this.level].hq && !this.cubeEnCours, d = (hq ? 'HQ ' : '') + (this.ombres && !this.cubeEnCours && !inst ? 'OMBRES ' : '') + (inst ? 'INST' : '');
-    var u = this.emploie(this.prog(['VS_OBJ', 'FS_OBJ'], inst ? ['aPos', 'aNor', 'aCol', 'aI0', 'aI1'] : ['aPos', 'aNor', 'aCol'], d));
-    if (!inst) this.uObj = u;
+  FoilRenderer.prototype.objets = function (inst, os) {
+    var gl = this.gl, hq = LEVELS[this.level].hq && !this.cubeEnCours, d = (hq ? 'HQ ' : '') + (this.ombres && !this.cubeEnCours && !inst ? 'OMBRES ' : '') + (inst ? 'INST' : (os ? 'OS' : ''));
+    var u = this.emploie(this.prog(['VS_OBJ', 'FS_OBJ'], inst ? ['aPos', 'aNor', 'aCol', 'aI0', 'aI1'] : (os ? ['aPos', 'aNor', 'aCol', 'aOs', 'aPds'] : ['aPos', 'aNor', 'aCol']), d));
+    if (!inst && !os) this.uObj = u;
     this.uAir(u); gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform3fv(u.uCam, this.camPos); gl.uniform1f(u.uUnlit, 0); gl.uniform1f(u.uWaterY, -50);
     if (u.uVent) gl.uniform3f(u.uVent, this.vent2[0], this.vent2[1], this.temps);
     if (u.uOmbM) { gl.uniformMatrix4fv(u.uOmbM, false, this.omb.M); gl.uniform1f(u.uOmbPx, 1.1 / this.omb.n); this.unite(5, this.omb.t); }
@@ -696,21 +713,21 @@
   };
 
   // ---------------- le rider à l'écran ----------------
-  var PEAU = [0.86, 0.66, 0.52], COMBI = [0.085, 0.098, 0.130], COMBI2 = [0.105, 0.120, 0.155], VERTC = [0.05, 0.50, 0.27], NOIRC = [0.10, 0.11, 0.13];
-  // main refermée en p, avant-bras venant de e, poignée le long de l'axe ax
-  FoilRenderer.prototype.main = function (p, e, ax) {
-    var y = nrm(sub(e, p)), x = sub(ax, scl(y, dot(ax, y))); if (len(x) < 0.05) x = cross(y, [0, 1, 0]); x = nrm(x);
-    this.poser(this.mMain, basis(this.m, x, y, cross(x, y), p), null, MAT.peau); return mad(p, y, 0.038);
+  var ID3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]];
+  // les articulations d'un rider : ce qu'attend FoilCorps.matrices ([0] : la droite, [1] : la gauche)
+  function squelette() { var q = {}; ['S', 'E', 'M', 'ax', 'dm', 'he', 'J', 'K', 'A', 'hj', 'P', 'av', 'ph'].forEach(function (k) { q[k] = [null, null]; }); return q; }
+  // une jambe : hanche, cheville, où pointe le genou, orteils, dessus du pied
+  FoilRenderer.prototype.jambe = function (c, J, A, hint, av, haut) {
+    var q = this.sq; q.J[c] = J; q.K[c] = ik2(J, A, K.CUISSE, K.TIBIA, hint); q.A[c] = A; q.hj[c] = hint; q.av[c] = av; q.ph[c] = haut; q.P[c] = mad(mad(A, haut, -0.088), av, 0.030);
   };
-  FoilRenderer.prototype.pied = function (p, av, haut) { var z = nrm(cross(av, haut)), x = cross(haut, z); this.poser(this.mPied, basis(this.m, x, haut, z, p), null, MAT.suit); };
+  // un bras : épaule, poignée tenue, axe de cette poignée, où tombe le coude, vers où est tourné le dos de la main
+  FoilRenderer.prototype.bras = function (c, S, M, ax, hint, dos) { var q = this.sq; q.S[c] = S; q.M[c] = M; q.E[c] = ik2(S, M, K.BRAS, K.AVANT, hint); q.ax[c] = ax; q.he[c] = hint; q.dm[c] = dos; };
   // tête au bout du cou ; regard : direction (lissée d'une image à l'autre)
   FoilRenderer.prototype.poserTete = function (c, haut, regard, dt, net) {
-    var t = this.tete; if (!t || net) t = regard; else t = nrm(add(t, scl(sub(regard, t), 1 - Math.exp(-dt / 0.18)))); this.tete = t;
-    var z = nrm(cross(t, haut)), x = cross(haut, z); this.poser(this.mTete, basis(this.m, x, haut, z, c), null, MAT.helm);
+    var t = this.tete, q = this.sq; if (!t || net) t = regard; else t = nrm(add(t, scl(sub(regard, t), 1 - Math.exp(-dt / 0.18)))); this.tete = t; q.c = c; q.th = haut; q.tz = t;
   };
   FoilRenderer.prototype.poserCorps = function () {
-    var gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.corpsBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.corps.v);
-    this.poser(this.mCorps, basis(this.m, [1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]), null, MAT.suit);
+    this.os = K.matrices(this.sq, this.os); this.poser(this.mCorps[0], basis(this.m, ID3[0], ID3[1], ID3[2], ID3[3])); var o = this.liste[this.nListe - 1]; o.os = this.os; o.pal = this.pal;
   };
   // Une image. view : { dt, snap } ; view.autres : [{ sim, fig, net }], les adversaires à dessiner aussi ; view.noGrid : sans les bouées de repère.
   // view.cam = { eye, tgt, fov } et view.centre = [x, z] : la caméra n'est plus celle du rider (carte du Tour du monde) ; view.vide : aucun rider.
@@ -762,8 +779,8 @@
     // ------------------------------------------------------------------
     // Le rider et son matériel : tout est posé dans la liste, puis dessiné deux fois (ombre, image)
     // ------------------------------------------------------------------
-    var wingC, Xw, Yw, Zw, crashed = !!sim.crashed, swim = tel.posture === 'swim', C = this.corps;
-    this.eauIci = seaY; this.curMat = MAT.suit;
+    var wingC, Xw, Yw, Zw, crashed = !!sim.crashed, swim = tel.posture === 'swim', Q = this.sq;
+    this.eauIci = seaY;
     var MB = basis(new Float32Array(16), Fx, U, Rt, O);
     this.poser(this.mBoard, MB, null, MAT.board); this.poser(this.mFoil, MB, null, MAT.carbon);
     var kn = tel.kn || 0, st = tel.stance || 1, face = st;               // regular : face à tribord
@@ -803,11 +820,20 @@
       return pire ? { q: pire, pen: pen } : null;
     };
 
+    // où regarde la poitrine : angle depuis le nez de la planche, vers tribord (lissé). Entre le nez et la wing : de trois quarts au travers ;
+    // au vent arrière, la wing est devant, et le buste la suit, sinon une main passerait derrière l'épaule. Les pieds, eux, ne tournent pas :
+    // on ne se tord que jusqu'à 26° du côté des talons.
+    var cibleB = 0;
+    if (kn <= 0.5) {
+      var angD = tel.sigma === st ? 0.86 * face : 0.20 * tel.sigma, tient = 1 - clamp(tel.flag || 0, 0, 1), dH = nrm([lift[0] + 0.22 * app[0], lift[1] + 0.22 * app[1], lift[2] + 0.22 * app[2]]);
+      var versN = 0.6 * Math.cos(angD) + tient * (dot(dH, NF) + 1.4 * clamp(tel.fa || 0, -0.55, 0.55)), versT = 0.6 * Math.sin(angD) + tient * dot(dH, NR);
+      cibleB = face * clamp((1 - 0.15 * tient) * Math.atan2(versT, versN) * face, -0.45, 1.0);
+    }
+    if (this.angB === undefined || view.snap) this.angB = cibleB; this.angB += (cibleB - this.angB) * (1 - Math.exp(-dt / 0.16));
     // Tronc, tête, bras et wing à partir des hanches. acrossBoard : épaules en travers (à genoux, on regarde devant) ; debout, le buste
     // est tourné vers la wing : de trois quarts quand on navigue talons au vent, vers le nez quand la wing est de l'autre côté.
     var upperBody = function (hips, tors, acrossBoard) {
-      var heel = tel.sigma === st, cibleB = acrossBoard ? 0 : (heel ? 0.86 * face : 0.20 * tel.sigma), a, ax;
-      if (self.angB === undefined || view.snap) self.angB = cibleB; self.angB += (cibleB - self.angB) * (1 - Math.exp(-dt / 0.16));
+      var a, ax;
       a = add(scl(NF, Math.cos(self.angB)), scl(NR, Math.sin(self.angB))); a = nrm(sub(a, scl(tors, dot(a, tors))));      // devant la poitrine
       var droite = nrm(cross(a, tors));                                                                                      // le côté droit du rider
       // dirT : direction de la traction. On voit ce que le joueur fait de la wing : rapprochée du corps quand elle est bordée (les bras se
@@ -815,16 +841,16 @@
       // au plus dans la simulation, 0,45 m à l'image).
       var dirT = nrm([lift[0] + 0.22 * app[0], lift[1] + 0.22 * app[1], lift[2] + 0.22 * app[2]]);
       self.dirW = view.snap ? dirT : nrm(add(self.dirW, scl(sub(dirT, self.dirW), 1 - Math.exp(-dt / 0.10))));
-      var shC = mad(hips, tors, 0.455);
+      var shC = mad(hips, tors, K.EP);
       wingC = add(mad(shC, self.dirW, 0.72 - 0.34 * clamp(tel.sheet || 0, 0, 1)), scl(NF, 0.82 * clamp(tel.fa || 0, -0.55, 0.55)));
       Xw = nrm([-Math.cos(al) * app[0] + Math.sin(al) * lift[0], -Math.cos(al) * app[1] + Math.sin(al) * lift[1], -Math.cos(al) * app[2] + Math.sin(al) * lift[2]]);
       Yw = nrm([Math.cos(al) * lift[0] + Math.sin(al) * app[0], Math.cos(al) * lift[1] + Math.sin(al) * app[1], Math.cos(al) * lift[2] + Math.sin(al) * app[2]]);
       Zw = nrm(cross(Xw, Yw)); Yw = cross(Zw, Xw);
       // ax : l'axe des épaules, vers celle qui est du côté du nez (à genoux : vers tribord)
       ax = acrossBoard ? NR : (dot(droite, NF) >= 0 ? droite : scl(droite, -1));
-      var shA = mad(shC, ax, 0.185), shB = mad(shC, ax, -0.185), hF, hB, hA, hBk, it, trop;
+      var shA = mad(shC, ax, K.DEMI), shB = mad(shC, ax, -K.DEMI), hF, hB, hA, hBk, it, trop;
       for (it = 0; it < 4; it++) {
-        hF = add(wingC, add(scl(Xw, 0.235), scl(Yw, -0.095))); hB = add(wingC, add(scl(Xw, -0.30), scl(Yw, -0.095)));
+        hF = add(wingC, add(scl(Xw, 0.235), scl(Yw, -0.103))); hB = add(wingC, add(scl(Xw, -0.30), scl(Yw, -0.101)));
         if (acrossBoard) {                                     // chaque main prend la poignée la plus proche
           var d1 = len(sub(shA, hF)) + len(sub(shB, hB)), d2 = len(sub(shA, hB)) + len(sub(shB, hF));
           hA = d1 <= d2 ? hF : hB; hBk = d1 <= d2 ? hB : hF;
@@ -832,7 +858,7 @@
           var frontIsX = dot(Xw, NF) >= 0; hA = frontIsX ? hF : hB; hBk = frontIsX ? hB : hF;
         }
         // les bras ne s'allongent pas : si une poignée est hors de portée, la wing revient d'autant vers les épaules
-        trop = Math.max(len(sub(hA, shA)), len(sub(hBk, shB))) - 0.60;
+        trop = Math.max(len(sub(hA, shA)), len(sub(hBk, shB))) - 0.612;
         if (trop <= 0.002) break;
         wingC = add(wingC, scl(nrm(sub(shC, wingC)), trop));
       }
@@ -898,7 +924,7 @@
       }
       // les mains suivent : poignées de la wing ainsi placée ; d'une main, la poignée du bord d'attaque, et l'autre bras libre
       if (fl > 0.001 || Math.abs(self.tourneW) > 1e-4 || self.leveW > 1e-4) {
-        hF = add(wingC, add(scl(Xw, 0.235), scl(Yw, -0.095))); hB = add(wingC, add(scl(Xw, -0.30), scl(Yw, -0.095)));
+        hF = add(wingC, add(scl(Xw, 0.235), scl(Yw, -0.103))); hB = add(wingC, add(scl(Xw, -0.30), scl(Yw, -0.101)));
         if (acrossBoard) { var e1 = len(sub(shA, hF)) + len(sub(shB, hB)), e2 = len(sub(shA, hB)) + len(sub(shB, hF)); hA = e1 <= e2 ? hF : hB; hBk = e1 <= e2 ? hB : hF; }
         else { var devX = dot(Xw, NF) >= 0; hA = devX ? hF : hB; hBk = devX ? hB : hF; }
       }
@@ -909,14 +935,18 @@
         else { hBk = lerp3(hBk, hLE, fl); hA = lerp3(hA, repos(shA, 1), fl); }
       }
       var eh = add(scl(NU, -0.7), add(scl(self.dirW, -0.2), scl(a, -0.25)));
-      var eA = ik2(shA, hA, 0.30, 0.285, eh), eB = ik2(shB, hBk, 0.30, 0.285, eh);
-      C.membre(shA, eA, self.main(hA, eA, Xw), 'B', COMBI, COMBI2); C.membre(shB, eB, self.main(hBk, eB, Xw), 'B', COMBI, COMBI2);
-      C.buste(hips, tors, a, droite, COMBI, self.livree.gilet, NOIRC, 0.022);
+      // Les coudes tombent, un peu écartés. Les mains prennent les poignées par-dessus, comme un guidon : le dos vers le haut
+      // quand les bras sont devant, vers le rider quand ils sont levés. La main libre (la wing dans l'autre)
+      // pend, le pouce devant et la paume vers la cuisse.
+      var cA = dot(ax, droite) >= 0 ? 0 : 1, prise = nrm(sub(scl(NU, 0.75), scl(a, 0.65)));
+      [[cA, shA, hA, cote1 < 0, 1], [1 - cA, shB, hBk, cote1 > 0, -1]].forEach(function (m) {
+        var lib = m[3] ? fl : 0; self.bras(m[0], m[1], m[2], lib ? nrm(lerp3(Xw, a, lib)) : Xw, mad(eh, ax, 0.32 * m[4]), lerp3(prise, scl(ax, m[4]), lib));
+      });
+      Q.H = hips; Q.u = tors; Q.a = a;
       var regard = nrm(add(add(scl(NF, 1.0), scl(NR, 0.28 * tel.sigma)), scl(NR, clamp(-(tel.psiDot || 0) * -0.35, -0.5, 0.5)))), hautT = nrm(add(scl(tors, 0.45), [0, 0.75, 0])); regard[1] -= 0.05;
-      self.poserTete(add(mad(hips, tors, 0.60), scl(hautT, 0.145)), hautT, nrm(regard), dt, view.snap);
+      self.poserTete(add(mad(hips, tors, K.COU), scl(hautT, K.TET)), hautT, nrm(regard), dt, view.snap);
     };
 
-    C.debut();
     if (crashed || swim) {
       // Dans l'eau à côté de la planche (au vent), accroché au rail, wing posée sur l'eau sous le vent ; en remontant, on se hisse sur le pont
       var pm = (swim && tel.mountT > 0) ? smooth(1 - tel.mountT / (tel.mountDur || 1.6)) : 0;
@@ -924,18 +954,17 @@
       var hw0 = [O[0] + NR[0] * 0.80 * ws - NF[0] * 0.1, 0, O[2] + NR[2] * 0.80 * ws - NF[2] * 0.1]; hw0[1] = sea(hw0) + wob + 0.10;      // la tête
       var hautN = nrm(lerp3(nrm([-NR[0] * ws * 0.45, 1, -NR[2] * ws * 0.45]), add(scl(NF, 0.95), scl(NU, 0.35)), pm));
       var tete = lerp3(hw0, np(0.50, 0.42, 0), pm); tete[1] += 0.25 * Math.sin(pm * Math.PI);
-      var hn = mad(tete, hautN, -0.72), an = nrm(sub(scl(NR, -ws), scl(hautN, dot(scl(NR, -ws), hautN)))); an = nrm(lerp3(an, sub(scl(NU, -1), scl(hautN, dot(scl(NU, -1), hautN))), pm));
+      var hn = mad(tete, hautN, -K.COU - K.TET), an = nrm(sub(scl(NR, -ws), scl(hautN, dot(scl(NR, -ws), hautN)))); an = nrm(lerp3(an, sub(scl(NU, -1), scl(hautN, dot(scl(NU, -1), hautN))), pm));
       var dn = nrm(cross(an, hautN)), bat1 = Math.sin(sim.t * 4.2) * 0.12 * (1 - pm);
       [-1, 1].forEach(function (sg) {                                                   // les jambes battent doucement sous l'eau
-        var hj = mad(hn, dn, sg * 0.085), ck = add(mad(hj, hautN, -0.80), scl(an, -0.22 + sg * bat1)), kj = ik2(hj, ck, 0.44, 0.43, an);
-        C.membre(hj, kj, ck, 'J', COMBI, COMBI2); var bas = nrm(sub(ck, kj)); self.pied(mad(ck, bas, 0.07), nrm(add(scl(an, 0.6), scl(bas, 0.7))), nrm(sub(scl(an, 0.7), scl(bas, 0.6))));
+        var hj = mad(hn, dn, sg * K.HAN), ck = add(mad(hj, hautN, -0.80), scl(an, -0.22 + sg * bat1)), bas = nrm(sub(ck, hj));
+        self.jambe(sg > 0 ? 0 : 1, hj, ck, an, nrm(add(scl(an, 0.6), scl(bas, 0.7))), nrm(sub(scl(an, 0.7), scl(bas, 0.6))));
       });
       [1, -1].forEach(function (sg) {
-        var sj = add(mad(hn, hautN, 0.455), scl(dn, sg * 0.185)), av = dot(dn, NF) * sg >= 0 ? 1 : -1, hj = bp(av > 0 ? 0.28 : -0.22, 0.02 + 0.03 * pm, lerp(F.contourPlanche(Bd, 0) * 0.80, 0.12, pm) * ws), v = sub(hj, sj), l = len(v);
-        if (l > 0.57) hj = mad(sj, v, 0.57 / l); var ej = ik2(sj, hj, 0.30, 0.285, add(scl(hautN, -0.5), scl(dn, sg * 0.8)));
-        C.membre(sj, ej, self.main(hj, ej, NF), 'B', COMBI, COMBI2);
+        var sj = add(mad(hn, hautN, K.EP), scl(dn, sg * K.DEMI)), av = dot(dn, NF) * sg >= 0 ? 1 : -1, hj = bp(av > 0 ? 0.28 : -0.22, 0.02 + 0.03 * pm, lerp(F.contourPlanche(Bd, 0) * 0.80, 0.12, pm) * ws), v = sub(hj, sj), l = len(v);
+        if (l > 0.61) hj = mad(sj, v, 0.61 / l); self.bras(sg > 0 ? 0 : 1, sj, hj, NF, add(scl(hautN, -0.5), scl(dn, sg * 0.8)), U);
       });
-      C.buste(hn, hautN, an, dn, COMBI, this.livree.gilet, NOIRC, 0.01);
+      Q.H = hn; Q.u = Q.bh = hautN; Q.a = an; Q.bd = dn;
       this.poserTete(tete, nrm(add(hautN, [0, 0.9, 0])), nrm(add(an, scl(NF, pm))), dt, view.snap);
       var wc0 = [O[0] + wind2[0] * 2.6 + NF[0] * 0.3, 0, O[2] + wind2[1] * 2.6 + NF[2] * 0.3];
       wingC = [wc0[0], sea(wc0) + 0.16 + wob, wc0[2]];
@@ -946,9 +975,10 @@
       var hipsK = np(-0.14 + cxv * 0.4, 0.37 + 0.27 * upK, czv * 0.45);
       var torsK = nrm([NU[0] + NF[0] * (0.16 + cxv * 0.25) + NR[0] * czv * 0.5, NU[1], NU[2] + NF[2] * (0.16 + cxv * 0.25) + NR[2] * czv * 0.5]);
       [-1, 1].forEach(function (sg) {
-        var hipS = mad(hipsK, NR, sg * 0.085), knee = bp(0.17, 0.075, sg * 0.14), foot = bp(-0.29, 0.075, sg * 0.13);
-        C.membre(hipS, knee, foot, 'J', COMBI, COMBI2); self.pied(bp(-0.36, 0.055, sg * 0.13), nrm(add(scl(Fx, -0.92), scl(U, -0.25))), nrm(add(scl(U, -0.92), scl(Fx, 0.25))));
+        var hanche = mad(hipsK, NR, sg * K.HAN), genou = bp(0.20, 0.080, sg * 0.14), chev = bp(-0.235, 0.085, sg * 0.13);
+        self.jambe(sg > 0 ? 0 : 1, hanche, chev, add(scl(Fx, 0.9), scl(U, -0.3)), nrm(add(scl(Fx, -0.97), scl(U, -0.18))), nrm(add(scl(U, -0.97), scl(Fx, 0.18)))); Q.K[sg > 0 ? 0 : 1] = genou;
       });
+      Q.bh = torsK; Q.bd = NR;
       upperBody(hipsK, torsK, true);
     } else {
       // debout
@@ -958,11 +988,11 @@
       // pieds en travers de la planche : l'arrière d'équerre, l'avant ouvert vers le nez
       var pB = bp(-geo.xFoot, 0.009, -face * 0.035), pF = bp(geo.xFoot, 0.009, -face * 0.030), dB = nrm(add(scl(Rt, face * 0.98), scl(Fx, 0.10))), dF = nrm(add(scl(Rt, face * 0.80), scl(Fx, 0.60)));
       var fb = mad(mad(pB, U, 0.088), dB, -0.030), ff = mad(mad(pF, U, 0.088), dF, -0.030);
-      var hipB = mad(hips, NF, -0.10), hipF = mad(hips, NF, 0.10);
+      // le bassin : en travers de la planche, et tourné d'un tiers vers là où regarde la poitrine ; le dos fait le reste
+      var angP = lerp(face * Math.PI / 2, this.angB, 0.35), bd = nrm(cross(add(scl(NF, Math.cos(angP)), scl(NR, Math.sin(angP))), tors));
+      var hipB = mad(hips, bd, K.HAN * face), hipF = mad(hips, bd, -K.HAN * face), cB = face > 0 ? 0 : 1; Q.bh = tors; Q.bd = bd;
       var kneeHintB = add(scl(NR, face * 0.8), scl(NF, -0.25)), kneeHintF = add(scl(NR, face * 0.7), scl(NF, 0.7));
-      var kB = ik2(hipB, fb, 0.455, 0.435, kneeHintB), kF = ik2(hipF, ff, 0.455, 0.435, kneeHintF);
-      C.membre(hipB, kB, fb, 'J', COMBI, COMBI2); C.membre(hipF, kF, ff, 'J', COMBI, COMBI2);
-      this.pied(pB, dB, U); this.pied(pF, dF, U);
+      this.jambe(cB, hipB, fb, kneeHintB, dB, U); this.jambe(1 - cB, hipF, ff, kneeHintF, dF, U);
       upperBody(hips, tors, false);
     }
     this.poserCorps();
@@ -1068,7 +1098,7 @@
     for (i = 0; i < riders.length; i++) {
       f = riders[i].fig; dx = f.origine[0] - origin[0]; dz = f.origine[2] - origin[2]; L0 = f.liste; f.dx = dx; f.dz = dz;
       if (dx * dx + dz * dz > 9e6) continue;                                                                        // à plus de 3 km : on ne le voit pas
-      for (j = 0; j < f.nListe; j++) { it = liste[nL]; if (!it) it = liste[nL] = { M: new Float32Array(16) }; nL++; it.M.set(L0[j].M); it.M[12] += dx; it.M[14] += dz; it.m = L0[j].m; it.tint = L0[j].tint; it.mat = L0[j].mat; it.ombre = L0[j].ombre; it.eau = L0[j].eau; }
+      for (j = 0; j < f.nListe; j++) { it = liste[nL]; if (!it) it = liste[nL] = { M: new Float32Array(16) }; nL++; it.M.set(L0[j].M); it.M[12] += dx; it.M[14] += dz; it.m = L0[j].m; it.tint = L0[j].tint; it.mat = L0[j].mat; it.ombre = L0[j].ombre; it.eau = L0[j].eau; it.os = L0[j].os; it.pal = L0[j].pal; }
     }
     this.liste = liste; this.nListe = nL; this.curMat = MAT.def;
 
@@ -1113,7 +1143,8 @@
       }
     }
     // planche, foil, rider, wing
-    for (i = 0; i < this.nListe; i++) { m = this.liste[i]; gl.uniform1f(um.uWaterY, m.eau); this.drawMesh(m.m, m.M, m.tint, m.mat); }
+    if (this.passeCorps()) um = this.objets();
+    for (i = 0; i < this.nListe; i++) { m = this.liste[i]; if (m.os) continue; gl.uniform1f(um.uWaterY, m.eau); this.drawMesh(m.m, m.M, m.tint, m.mat); }
     gl.uniform1f(um.uWaterY, -50);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (this.reel && this.fixe && this.fixe.bancs) root.FoilDecor.dessinerBancs(this, origin);
