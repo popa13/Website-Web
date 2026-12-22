@@ -44,9 +44,12 @@ wide: true
 <p>
 	Choisissez un circuit, ou le championnat qui enchaîne les sept, puis prenez le départ contre sept adversaires. Les bidons bleus donnent une charge de nitro ; le bidon doré, suspendu au-dessus d’un saut, remplit les trois. Les beaux sauts et les longues dérives remplissent aussi la réserve, et les flèches au sol poussent la machine d’un coup. À plusieurs, l’écran se partage en deux, trois ou quatre, et l’ordinateur prend les places libres.
 </p>
+<p>
+	Au décollage d’un saut, on peut lancer une figure : un backflip, un frontflip ou un 360. Sur un très grand saut, en gardant les commandes enfoncées, le pilote enchaîne un deuxième tour. Une figure bien posée recharge la nitro. Si le saut est trop petit, le pilote n’essaie pas.
+</p>
 
 <div class="mq-gal">
-	<figure><img src="../apps/mondial-4-roues/captures/saut.jpg" alt="Deux 4 roues côte à côte dans les airs au-dessus d’un saut de terre rouge, un bidon doré à leur gauche" loading="lazy"><figcaption>Un saut à Loretta Lynn’s Ranch, et le bidon doré à attraper en vol.</figcaption></figure>
+	<figure><img src="../apps/mondial-4-roues/captures/saut.jpg" alt="Un 4 roues à l’envers, en plein backflip au-dessus d’un saut de terre rouge, le pilote la tête en bas" loading="lazy"><figcaption>Un backflip à Loretta Lynn’s Ranch.</figcaption></figure>
 	<figure><img src="../apps/mondial-4-roues/captures/quatre.jpg" alt="L’écran partagé en quatre dans les dunes : quatre joueurs, chacun avec sa couleur, son compteur et sa carte" loading="lazy"><figcaption>Quatre joueurs sur le même écran, à Merzouga.</figcaption></figure>
 	<figure><img src="../apps/mondial-4-roues/captures/glace.jpg" alt="Deux 4 roues sur la glace bleue d’un circuit d’hiver, le soleil bas reflété devant eux" loading="lazy"><figcaption>Le Grand Prix de Valcourt, sur la glace.</figcaption></figure>
 	<figure><img src="../apps/mondial-4-roues/captures/foret.jpg" alt="Un 4 roues saute dans la forêt d’automne, érables orangés et épinettes au bord de la piste" loading="lazy"><figcaption>La Tuque, en plein automne.</figcaption></figure>
@@ -66,7 +69,7 @@ wide: true
 
 <h3 id="Physique">La physique</h3>
 <p>
-	Le jeu calcule 240 fois par seconde les forces sur les quatre suspensions et les quatre pneus : l’adhérence change avec le sol, l’essieu arrière d’une seule pièce fait décrocher l’arrière, et les gaz ou le frein font lever ou plonger le nez dans les airs. Les adversaires conduisent la même machine, avec les mêmes commandes. Ce n’est pas un simulateur pour autant : l’adhérence et la pesanteur en vol sont un peu plus fortes qu’en vrai, et une aide au pilotage, réglable, retient la machine en virage et la redresse en l’air.
+	Le jeu calcule 240 fois par seconde les forces sur les quatre suspensions et les quatre pneus : l’adhérence change avec le sol, l’essieu arrière d’une seule pièce fait décrocher l’arrière, et les gaz ou le frein font lever ou plonger le nez dans les airs. Les adversaires conduisent la même machine, avec les mêmes commandes. Ce n’est pas un simulateur pour autant : l’adhérence en virage et la pesanteur en vol sont plus fortes qu’en vrai, le pilote a plus de force qu’un humain dans les figures, et une aide au pilotage, réglable, retient le tête-à-queue et redresse la machine en l’air.
 </p>
 
 <h3 id="Commandes">Commandes</h3>
@@ -75,8 +78,10 @@ wide: true
 	<tr><th>Action</th><th>Manette Xbox</th><th>Clavier</th><th>Clavier, deuxième joueur</th></tr>
 	<tr><td>Gaz</td><td>RT</td><td>↑</td><td>W</td></tr>
 	<tr><td>Frein, marche arrière</td><td>LT</td><td>↓</td><td>S</td></tr>
+	<tr><td>Frein seul</td><td>—</td><td>Espace (seul au clavier)</td><td>Espace</td></tr>
 	<tr><td>Diriger</td><td>Stick gauche</td><td>← →</td><td>A / D</td></tr>
-	<tr><td>Déraper</td><td>RB ou B</td><td>Maj droite</td><td>Espace</td></tr>
+	<tr><td>Déraper</td><td>RB ou B</td><td>Maj droite</td><td>Maj gauche ou F</td></tr>
+	<tr><td>Figure, au décollage d’un saut</td><td>RB ou B, plus le stick : ↓ backflip, ↑ frontflip, ← → 360</td><td>Maj droite, plus ↓, ↑, ← ou →</td><td>Maj gauche ou F, plus S, W, A ou D</td></tr>
 	<tr><td>Nitro</td><td>A ou X</td><td>Entrée</td><td>E</td></tr>
 	<tr><td>Revenir en piste</td><td>Y</td><td>Retour arrière</td><td>R</td></tr>
 	<tr><td>Regarder derrière</td><td>LB</td><td>Fin</td><td>Q</td></tr>
@@ -84,7 +89,7 @@ wide: true
 	<tr><td>Pause</td><td>Menu ≡</td><td>Échap</td><td>Échap</td></tr>
 </table>
 </div>
-<p>Pour jouer à plusieurs, branchez les manettes, puis appuyez sur A de chacune à l’écran « Qui joue ? ». Deux personnes peuvent aussi partager le clavier.</p>
+<p>Pour jouer à plusieurs, branchez les manettes, puis appuyez sur A de chacune à l’écran « Qui joue ? ». Deux personnes peuvent aussi partager le clavier. Seul au clavier, les deux moitiés marchent ensemble : on peut diriger avec les flèches et freiner avec Espace.</p>
 
 <h3 id="Configuration">Ce qu’il faut</h3>
 <p>

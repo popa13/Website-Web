@@ -45,11 +45,14 @@ wide: true
 	Pick a track, or the championship that links all seven, and line up against seven opponents. Blue canisters give one charge of nitro; the golden one, hanging above a jump, fills all three. Good jumps and long drifts also fill the tank, and the arrows on the ground give the quad a push. With friends, the screen splits in two, three or four, and the computer takes the empty seats.
 </p>
 <p>
+	Off a jump, you can throw a trick: a backflip, a front flip or a 360. On a very big jump, keep holding the controls and the rider goes for a second turn. A clean landing recharges the nitro. If the jump is too small, the rider does not try.
+</p>
+<p>
 	The menus are in French: <em>Solo</em> and <em>Multijoueur</em> are the two modes, <em>Réglages</em> the settings, <em>Commandes</em> the controls, <em>Tours</em> the number of laps, <em>Niveau</em> the difficulty (<em>Facile</em>, <em>Normal</em>, <em>Difficile</em>) and <em>Championnat</em> the championship.
 </p>
 
 <div class="mq-gal">
-	<figure><img src="apps/mondial-4-roues/captures/saut.jpg" alt="Two quad bikes side by side in the air over a red dirt jump, with a golden canister to their left" loading="lazy"><figcaption>A jump at Loretta Lynn’s Ranch, with the golden canister to grab in the air.</figcaption></figure>
+	<figure><img src="apps/mondial-4-roues/captures/saut.jpg" alt="A quad bike upside down in the middle of a backflip over a red dirt jump, the rider hanging head down" loading="lazy"><figcaption>A backflip at Loretta Lynn’s Ranch.</figcaption></figure>
 	<figure><img src="apps/mondial-4-roues/captures/quatre.jpg" alt="The screen split in four among the dunes: four players, each with a colour, a speedometer and a map" loading="lazy"><figcaption>Four players on the same screen, in Merzouga.</figcaption></figure>
 	<figure><img src="apps/mondial-4-roues/captures/glace.jpg" alt="Two quad bikes on the blue ice of a winter track, with the low sun reflected in front of them" loading="lazy"><figcaption>The Valcourt Grand Prix, on ice.</figcaption></figure>
 	<figure><img src="apps/mondial-4-roues/captures/foret.jpg" alt="A quad bike jumping in the autumn forest, with orange maples and spruces along the track" loading="lazy"><figcaption>La Tuque, in the middle of autumn.</figcaption></figure>
@@ -69,7 +72,7 @@ wide: true
 
 <h3 id="Physics">The physics</h3>
 <p>
-	240 times a second, the game computes the forces on the four suspensions and the four tires: grip changes with the ground, the one-piece rear axle makes the back step out, and the throttle or the brake lifts or drops the nose in the air. The opponents ride the same machine with the same controls. It is still a game, not a simulator: grip and gravity in the air are a little stronger than in real life, and an adjustable riding aid steadies the quad in turns and levels it in the air.
+	240 times a second, the game computes the forces on the four suspensions and the four tires: grip changes with the ground, the one-piece rear axle makes the back step out, and the throttle or the brake lifts or drops the nose in the air. The opponents ride the same machine with the same controls. It is still a game, not a simulator: cornering grip and gravity in the air are stronger than in real life, the rider is stronger than a human when throwing tricks, and an adjustable riding aid prevents spins and levels the quad in the air.
 </p>
 
 <h3 id="Controls">Controls</h3>
@@ -78,8 +81,10 @@ wide: true
 	<tr><th>Action</th><th>Xbox controller</th><th>Keyboard</th><th>Keyboard, second player</th></tr>
 	<tr><td>Throttle</td><td>RT</td><td>↑</td><td>W</td></tr>
 	<tr><td>Brake, reverse</td><td>LT</td><td>↓</td><td>S</td></tr>
+	<tr><td>Brake only</td><td>—</td><td>Space (alone on the keyboard)</td><td>Space</td></tr>
 	<tr><td>Steer</td><td>Left stick</td><td>← →</td><td>A / D</td></tr>
-	<tr><td>Drift</td><td>RB or B</td><td>Right Shift</td><td>Space</td></tr>
+	<tr><td>Drift</td><td>RB or B</td><td>Right Shift</td><td>Left Shift or F</td></tr>
+	<tr><td>Trick, as you take off from a jump</td><td>RB or B, plus the stick: ↓ backflip, ↑ front flip, ← → 360</td><td>Right Shift, plus ↓, ↑, ← or →</td><td>Left Shift or F, plus S, W, A or D</td></tr>
 	<tr><td>Nitro</td><td>A or X</td><td>Enter</td><td>E</td></tr>
 	<tr><td>Back on track</td><td>Y</td><td>Backspace</td><td>R</td></tr>
 	<tr><td>Look behind</td><td>LB</td><td>End</td><td>Q</td></tr>
@@ -87,7 +92,7 @@ wide: true
 	<tr><td>Pause</td><td>Menu ≡</td><td>Esc</td><td>Esc</td></tr>
 </table>
 </div>
-<p>To play with friends, plug in the controllers, then press A on each one on the “Qui joue ?” (Who is playing?) screen. Two people can also share the keyboard.</p>
+<p>To play with friends, plug in the controllers, then press A on each one on the “Qui joue ?” (Who is playing?) screen. Two people can also share the keyboard. Alone on the keyboard, both halves work together: you can steer with the arrows and brake with Space.</p>
 
 <h3 id="Configuration">What you need</h3>
 <p>
