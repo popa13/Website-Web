@@ -244,12 +244,17 @@ body.tout-voir [data-etapes].derniere { visibility: visible !important; }
 .w canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; cursor: grab; border-radius: 8px; }
 .w canvas.saisie { cursor: grabbing; }
 .w canvas.fixe { cursor: default; }
+.w.zoome canvas.fixe { cursor: grab; }
 .w > .w-barre {
   flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 5px 4px 2px; min-height: 40px;
   border-top: 1.5px solid var(--gris-clair);
 }
 .w .w-coin { position: absolute; right: 2px; top: 2px; display: flex; gap: 4px; z-index: 2; opacity: .55; transition: opacity .15s; }
-.w:hover .w-coin, .w.grand .w-coin { opacity: 1; }
+.w:hover .w-coin, .w.grand .w-coin, .w.zoome .w-coin { opacity: 1; }
+/* les deux loupes : au survol, dans une figure agrandie, ou dès qu'une figure est grossie */
+.w .w-coin .w-zoom { display: none; }
+.w:hover .w-coin .w-zoom, .w:focus-within .w-coin .w-zoom, .w.grand .w-coin .w-zoom, .w.zoome .w-coin .w-zoom { display: inline-flex; }
+.w .w-coin button:disabled { opacity: 1; color: #B4BFB8; border-color: #D9DEDB; cursor: default; }
 .w button {
   border: 1.5px solid #9AA8A0; background: #fff; color: #1d2a23; border-radius: 6px; padding: 3px 10px 4px; cursor: pointer; line-height: 1.15;
 }
@@ -324,8 +329,11 @@ body.tout-voir [data-etapes].derniere { visibility: visible !important; }
 /* (la case elle-même n'est pas « positionnée » : agrandie, la composante se place par rapport à la diapositive) */
 .grille-w.deux .num-w > span { position: relative; left: 4px; top: 1px; z-index: 1; width: 0; padding: 0; text-align: left; white-space: nowrap; font-size: .74em; line-height: 1; pointer-events: none; }
 .grille-w.deux .w:not(.grand) .w-coin { opacity: 0; right: 0; top: 0; gap: 2px; }
-.grille-w.deux .w:not(.grand):hover .w-coin, .grille-w.deux .w:not(.grand):focus-within .w-coin { opacity: 1; }
+.grille-w.deux .w.zoome:not(.grand) .w-coin, .grille-w.deux .w:not(.grand):hover .w-coin, .grille-w.deux .w:not(.grand):focus-within .w-coin { opacity: 1; }
 .grille-w.deux .w:not(.grand) .w-coin button { width: 25px; height: 25px; font-size: 15px; }
+/* figure en place : ↺ et ⤢ ne bougent pas, les loupes sont dessous (la légende de la figure reste lisible) */
+.w:not(.grand) .w-coin { display: grid; grid-template-columns: auto auto; }
+.w:not(.grand) .w-coin .w-zoom { order: 1; }
 .w.sans-barre > .w-barre, .w.w-nue:not(.grand) > .w-barre, .w.w-nue:not(.grand) .w-info { display: none; }
 .marque-impr { display: none; }
 
@@ -461,6 +469,7 @@ body.impression .outils, body.impression .voile, body.impression .w .w-barre, bo
 body.impression .w .w-titre, body.impression .etiquette.voir, body.impression .w.volante { display: none !important; }
 body.impression .w.grand { position: relative !important; left: auto; top: auto; box-shadow: none; padding: 0; }
 body.impression .w .w-info { background: none; }
+body.impression img[data-fig] { transform: none !important; clip-path: none !important; }
 body.impression .marque-impr {
   display: block; position: absolute; right: 2px; bottom: 0; font-size: 12.5px; line-height: 1; font-weight: 600;
   color: var(--vert-fonce); padding: 2px 4px; letter-spacing: .01em;
@@ -1907,6 +1916,26 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     Deck.diapos.forEach(function (d) { composantesDe(d); });
   };
 
+  // un cran de molette → le facteur de zoom ; un pincement sur un pavé tactile arrive aussi ici, avec ctrlKey
+  Deck.cran = function (e) {
+    const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    return Math.exp(-(e.ctrlKey ? borne(d, -30, 30) * .01 : borne(d, -120, 120) * .002));
+  };
+  // une figure fixe grossie z fois ; x et y : décalage, en fraction de sa largeur et de sa hauteur. Elle reste dans son cadre.
+  Deck.grossirImage = function (im, z, x, y) {
+    const pile = im.closest('.pile');
+    x = borne(x, 1 - z, 0); y = borne(y, 1 - z, 0);
+    (pile ? $$('img[data-fig]', pile) : [im]).forEach(function (m) {
+      if (z < 1.005) { m._loupe = null; m.style.transform = m.style.transformOrigin = m.style.clipPath = m.style.cursor = ''; return; }
+      const pc = function (v) { return (100 * v).toFixed(4) + '%'; };
+      m._loupe = { z, x, y };
+      m.style.transformOrigin = '0 0';
+      m.style.transform = 'translate(' + pc(x) + ',' + pc(y) + ') scale(' + z.toFixed(4) + ')';
+      m.style.clipPath = 'inset(' + pc(-y / z) + ' ' + pc(1 - (1 - x) / z) + ' ' + pc(1 - (1 - y) / z) + ' ' + pc(-x / z) + ')';
+      m.style.cursor = 'grab';
+    });
+  };
+
   // Agrandir une composante sur toute la diapositive (bouton ⤢, ou étiquette « Voir le graphe »).
   Deck.agrandir = function (el, oui) {
     const deja = el.classList.contains('grand');
@@ -1942,6 +1971,7 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     if (avant && avant !== d) {
       avant.cadre.classList.remove('courante');
       $$('.w.grand', avant.el).forEach(function (el) { Deck.agrandir(el, false); });
+      $$('img[data-fig]', avant.el).forEach(function (im) { if (im._loupe) Deck.grossirImage(im, 1, 0, 0); });
       avant.w.forEach(function (w) { if (w.quitter) w.quitter(); });
     }
     const change = avant !== d || !d.cadre.classList.contains('courante');
@@ -2212,6 +2242,7 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       '</table>' +
       '<p><b>Deux modes</b>, à choisir dans la barre d’outils. <i>Présentation</i> : le contenu de chaque diapositive apparaît étape par étape, comme en classe. <i>Lecture</i> : chaque diapositive est affichée au complet, et les flèches passent d’une diapositive à l’autre.</p>' +
       '<p><b>Figures interactives.</b> Glisser pour tourner une figure 3D. Dans son coin supérieur droit, un bouton l’agrandit sur toute la diapositive et un autre replace la vue (un double-clic aussi). Les étiquettes « Voir le graphe », « Voir des chemins » et « Voir l’animation » ouvrent une figure sans quitter les notes.</p>' +
+      '<p><b>Zoom.</b> Sur une figure, la molette grossit l’endroit pointé (au doigt : pincer avec deux doigts) ; les deux loupes de son coin font la même chose au centre. Pour déplacer une figure grossie : glisser avec le bouton droit, avec <kbd>Maj</kbd>, ou avec deux doigts. Un double-clic revient à la vue de départ. La molette grossit aussi les figures fixes, comme les cartes, qu’on déplace en glissant.</p>' +
       '<p><b>Menu.</b> La flèche au bout de la barre d’outils la replie en un petit carré, dans le coin de l’écran ; un clic sur ce carré la déploie. Sur un téléphone ou une tablette, elle est repliée au départ.</p>' +
       '<div class="actions"><button type="button" class="principal" data-fermer>Fermer</button></div></div>');
     aide.id = 'fen-aide';
@@ -2346,6 +2377,33 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
         et.blur();
       }
     });
+    // ---- les figures fixes (cartes, domaines, …) : la molette grossit l'endroit pointé, on déplace en glissant,
+    // un double-clic revient. Les images empilées d'une figure qui se construit bougent ensemble.
+    // (Au doigt, le pincement du navigateur agrandit déjà ces images.)
+    let tenue = null;
+    const figureFixe = function (e) { return e.target.closest && !document.body.classList.contains('sommaire') ? e.target.closest('.diapo img[data-fig]:not(.logo)') : null; };
+    $('#scene').addEventListener('wheel', function (e) {
+      const im = figureFixe(e);
+      if (!im || !e.deltaY) return;
+      e.preventDefault();
+      const L = im._loupe || { z: 1, x: 0, y: 0 }, r = im.getBoundingClientRect(), l = r.width / L.z, h = r.height / L.z;
+      const u = (e.clientX - r.left) / l + L.x, t = (e.clientY - r.top) / h + L.y;          // dans le cadre de la figure
+      const z = borne(L.z * Deck.cran(e), 1, 12), q = z / L.z;
+      Deck.grossirImage(im, z, u - (u - L.x) * q, t - (t - L.y) * q);
+    }, { passive: false });
+    $('#scene').addEventListener('pointerdown', function (e) {
+      const im = figureFixe(e);
+      if (!im || e.button || e.pointerType === 'touch' || !im._loupe) return;
+      const r = im.getBoundingClientRect(), L = im._loupe;
+      tenue = { im, x: e.clientX, y: e.clientY, x0: L.x, y0: L.y, l: r.width / L.z, h: r.height / L.z };
+      e.preventDefault();
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (tenue) Deck.grossirImage(tenue.im, tenue.im._loupe ? tenue.im._loupe.z : 1, tenue.x0 + (e.clientX - tenue.x) / tenue.l, tenue.y0 + (e.clientY - tenue.y) / tenue.h);
+    });
+    ['pointerup', 'pointercancel'].forEach(function (n) { document.addEventListener(n, function () { tenue = null; }); });
+    $('#scene').addEventListener('dragstart', function (e) { if (figureFixe(e)) e.preventDefault(); });
+    $('#scene').addEventListener('dblclick', function (e) { const im = figureFixe(e); if (im) Deck.grossirImage(im, 1, 0, 0); });
     // balayage tactile, hors des figures interactives
     let x0 = null, y0 = 0;
     document.addEventListener('touchstart', function (e) {
@@ -2471,8 +2529,9 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
   G3.surface = function (o) {
     const nu = o.n[0], nv = o.n[1], st = o.etire || [1, 1, 1];
     const u0 = o.u[0], u1 = o.u[1], v0 = o.v[0], v1 = o.v[1];
-    const su = o.maille ? Math.max(1, Math.round(nu / o.maille[0])) : 0;
-    const sv = o.maille ? Math.max(1, Math.round(nv / o.maille[1])) : 0;
+    // pas (affiner) : le nombre de cellules entre deux courbes de la maille, donné directement
+    const su = o.pas ? o.pas[0] : o.maille ? Math.max(1, Math.round(nu / o.maille[0])) : 0;
+    const sv = o.pas ? o.pas[1] : o.maille ? Math.max(1, Math.round(nv / o.maille[1])) : 0;
     const P = new Array((nu + 1) * (nv + 1));
     let zmin = Infinity, zmax = -Infinity;
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
@@ -2537,7 +2596,22 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       bord: o.bord || 'plein', coulBord: o.coulBord || null, silhouette: o.silhouette !== false && !coupes.length,
       grille: { nu, nv, P, cellule, fermeU, fermeV }, largeurMaille: o.largeurMaille || .8, alphaMaille: o.alphaMaille == null ? .55 : o.alphaMaille,
       uni: o.uni || null, coulMaille: o.coulMaille || null, biais: o.biais || null, tolBord: o.tolBord || 1.2,
+      recette: { o, nu, nv, su, sv },
     };
+  };
+  // La même surface avec des facettes k fois plus petites (k = 2 ou 3) et les mêmes courbes tracées dessus : pour une
+  // figure grossie. Gardée en mémoire ; une surface refaite à chaque image (animation) reste comme elle est.
+  const FINES = new WeakMap(), FACETTES = 16000;
+  const affiner = function (o, k) {
+    const R = o.type === 'surf' && o.recette;
+    if (!R || o.visible === false) return o;
+    while (k > 1 && R.nu * R.nv * k * k > FACETTES) k--;
+    if (k < 2) return o;
+    let m = FINES.get(o);
+    if (!m) { FINES.set(o, {}); return o; }
+    if (!m[k]) m[k] = G3.surface(Object.assign({}, R.o, { n: [R.nu * k, R.nv * k], pas: [R.su * k, R.sv * k] }));
+    for (const c in o) if (c !== 'polys' && c !== 'grille') m[k][c] = o[c];
+    return m[k];
   };
   G3.graphe = function (f, x, y, o) {
     o = Object.assign({}, o, { r: function (a, b) { return [a, b, f(a, b)]; }, u: x, v: y });
@@ -2553,6 +2627,7 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       type: 'surf', polys: [q], pal: PAL[o.pal || 'or'], degrade: null, zlim: [0, 1], alpha: o.alpha == null ? 1 : o.alpha,
       occulte: o.occulte !== false, ombrage: !!o.ombrage, bord: o.bord === false ? 'aucun' : 'plein', coulBord: o.coulBord || null, silhouette: false, grille: null,
       largeurMaille: .8, alphaMaille: .5, uni: o.uni || null, fond: !!o.fond,
+      separe: !!o.separe,       // plan sécant ou tangent : les autres surfaces passent derrière ou devant lui, exactement
     };
   };
 
@@ -2662,9 +2737,12 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     const d = [ce * ca, ce * sa, se], dr = [-sa, ca, 0], dh = [-se * ca, -se * sa, ce];
     let lx = -.45 * dr[0] + .70 * dh[0] + .55 * d[0], ly = -.45 * dr[1] + .70 * dh[1] + .55 * d[1], lz = -.45 * dr[2] + .70 * dh[2] + .55 * d[2];
     const ll = Math.hypot(lx, ly, lz);
+    // la loupe de la vue (voir Vue) : { z, x, y }, grossissement et décalage en fraction de la largeur et de la hauteur.
+    // Elle agrandit la figure, pas les traits ni les lettres.
+    const q = this.loupe && this.loupe.z > 1 ? this.loupe : null, z = q ? q.z : 1;
     return {
-      d, dr, dh, L: [lx / ll, ly / ll, lz / ll], s: Math.min(w, h) / 2 / this.rayon * this.zoom,
-      cx: w / 2 + this.dx * w, cy: h / 2 + this.dy * h, st: this.st, c: this.centre,
+      d, dr, dh, L: [lx / ll, ly / ll, lz / ll], s: Math.min(w, h) / 2 / this.rayon * this.zoom * z,
+      cx: (w / 2 + this.dx * w) * z + (q ? q.x * w : 0), cy: (h / 2 + this.dy * h) * z + (q ? q.y * h : 0), st: this.st, c: this.centre,
     };
   };
   // point du monde → [x écran, y écran, profondeur (plus grande = plus proche)]
@@ -2689,6 +2767,27 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     this.el = Math.max(this.elMin, Math.min(this.elMax, this.el + dEl));
   };
   Sp.replacer = function () { this.az = this.az0; this.el = this.el0; };
+  // Le point du monde qu'on voit en (x, y) sur la dernière image : sur la surface la plus proche de la caméra ou, s'il n'y
+  // en a pas, à la profondeur du centre de la scène. (Pivot de la rotation quand la figure est grossie.)
+  Sp.viser = function (x, y) {
+    const cam = this.camera(this._w, this._h), c = cam.c, st = cam.st, d = cam.d;
+    let prof = null;
+    (this._faces || []).forEach(function (f) {
+      const X = f.X, Y = f.Y;
+      for (let i = 2; i < f.k; i++) {
+        const den = (Y[i - 1] - Y[i]) * (X[0] - X[i]) + (X[i] - X[i - 1]) * (Y[0] - Y[i]);
+        if (Math.abs(den) < 1e-9) continue;
+        const l0 = ((Y[i - 1] - Y[i]) * (x - X[i]) + (X[i] - X[i - 1]) * (y - Y[i])) / den, l1 = ((Y[i] - Y[0]) * (x - X[i]) + (X[0] - X[i]) * (y - Y[i])) / den, l2 = 1 - l0 - l1;
+        if (l0 < 0 || l1 < 0 || l2 < 0) continue;
+        const p = function (j) { return (f.pts[3 * j] - c[0]) * st[0] * d[0] + (f.pts[3 * j + 1] - c[1]) * st[1] * d[1] + (f.pts[3 * j + 2] - c[2]) * st[2] * d[2]; };
+        const pr = l0 * p(0) + l1 * p(i - 1) + l2 * p(i);
+        if (prof == null || pr > prof) prof = pr;
+        break;
+      }
+    });
+    const a = (x - cam.cx) / cam.s, b = -(y - cam.cy) / cam.s;
+    return [0, 1, 2].map(function (i) { return c[i] + (a * cam.dr[i] + b * cam.dh[i] + (prof || 0) * d[i]) / st[i]; });
+  };
 
   // tampons de travail (réutilisés d'une image à l'autre)
   let TX = new Float32Array(30000), TY = new Float32Array(30000), TD = new Float32Array(30000);
@@ -2702,7 +2801,8 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       out[0] = cx + (x * dr[0] + y * dr[1]) * s; out[1] = cy - (x * dh[0] + y * dh[1] + z * dh[2]) * s; out[2] = x * d[0] + y * d[1] + z * d[2];
     };
     const eps = .012 * this.rayon;
-    const objets = this.objets;
+    const Z = this.loupe && this.loupe.z > 1 ? this.loupe.z : 1;
+    const objets = Z < 1.7 ? this.objets : this.objets.map(function (o) { return affiner(o, Z < 4 ? 2 : 3); });
     const tmp = [0, 0, 0];
 
     // ---- 1. les facettes : projection, couleur, tri
@@ -2741,6 +2841,7 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
         prof += surf.biais(gx / k, gy / k, gz / k, d);
       }
       const f = { X, Y, prof, coul, et, surf, pts, k };
+      if (Z > 1) f.hors = Math.max.apply(null, X) < -4 || Math.min.apply(null, X) > w + 4 || Math.max.apply(null, Y) < -4 || Math.min.apply(null, Y) > h + 4;
       faces.push(f);
       if (surf.occulte) nTri += k - 2;
       return f;
@@ -2757,15 +2858,43 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       for (let i = 0; i < niveaux.length; i++) if (v > niveaux[i]) t = i + 1;
       return sensP > 0 ? t : niveaux.length - t;
     };
+    // un polygone « separe » partage aussi l'espace : derrière lui (tranche 0), lui (1), devant lui (2)
+    const mur = axeP < 0 ? objets.find(function (o) { return o.separe && o.visible !== false; }) : null;
+    let mn0 = null, mk = 0, mt = 0;
+    if (mur) {
+      const q = mur.polys[0], sg = q.n[0] * d[0] + q.n[1] * d[1] + q.n[2] * d[2] >= 0 ? 1 : -1;
+      mn0 = [sg * q.n[0] * st[0], sg * q.n[1] * st[1], sg * q.n[2] * st[2]];       // dans les coordonnées du monde
+      mk = mn0[0] * q.p[0] + mn0[1] * q.p[1] + mn0[2] * q.p[2]; mt = 1e-7 * this.rayon;
+    }
+    const auMur = function (p, i) { return mn0[0] * p[i] + mn0[1] * p[i + 1] + mn0[2] * p[i + 2] - mk; };
+    const separer = function (o, q) {
+      let mn = Infinity, mx = -Infinity, som = 0;
+      for (let i = 0; i < q.k; i++) { const v = auMur(q.p, 3 * i); som += v; if (v < mn) mn = v; if (v > mx) mx = v; }
+      if (mn >= -mt || mx <= mt) { ajouterFace(o, q.p, q.et, q.n, q.zc).tranche = som > 0 ? 2 : 0; return; }
+      [-1, 1].forEach(function (c) {
+        const pp = [], et = [];
+        for (let i = 0; i < q.k; i++) {
+          const j = (i + 1) % q.k, a = c * auMur(q.p, 3 * i), b = c * auMur(q.p, 3 * j);
+          if (a >= 0) { pp.push(q.p[3 * i], q.p[3 * i + 1], q.p[3 * i + 2]); et.push(q.et[i]); }
+          if ((a >= 0) !== (b >= 0)) {
+            const t = a / (a - b);
+            for (let m = 0; m < 3; m++) pp.push(q.p[3 * i + m] + t * (q.p[3 * j + m] - q.p[3 * i + m]));
+            et.push(a >= 0 ? 0 : q.et[i]);
+          }
+        }
+        if (et.length >= 3) ajouterFace(o, pp, et, q.n, q.zc).tranche = c > 0 ? 2 : 0;
+      });
+    };
     const fonds = [];
     for (let oi = 0; oi < objets.length; oi++) {
       const o = objets[oi];
       if (o.type !== 'surf' || o.visible === false) continue;
       for (let pi = 0; pi < o.polys.length; pi++) {
         const q = o.polys[pi];
+        if (mur && o !== mur && !o.fond) { separer(o, q); continue; }
         if (axeP < 0 || o.fond) {
           const f = ajouterFace(o, q.p, q.et, q.n, q.zc);
-          f.tranche = 0;
+          f.tranche = o === mur ? 1 : 0;
           if (o.fond) { f.fond = true; fonds.push(faces.pop()); if (o.occulte) nTri -= q.k - 2; }
           continue;
         }
@@ -2795,13 +2924,14 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
       }
     }
     faces.sort(function (a, b) { return (a.tranche - b.tranche) || (a.prof - b.prof); });
+    this._faces = faces; this._w = w; this._h = h;      // pour viser
 
     // ---- 2. index des triangles qui cachent (pour la visibilité des lignes)
     if (TX.length < 3 * nTri + 12) { const n2 = 3 * nTri + 3000; TX = new Float32Array(n2); TY = new Float32Array(n2); TD = new Float32Array(n2); }
     let nt = 0;
     for (let fi = 0; fi < faces.length; fi++) {
       const f = faces[fi];
-      if (!f.surf.occulte) continue;
+      if (!f.surf.occulte || f.hors) continue;
       proj(f.pts[0], f.pts[1], f.pts[2], tmp);
       const x0 = tmp[0], y0 = tmp[1], d0 = tmp[2];
       let xa, ya, da;
@@ -2865,6 +2995,7 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     }
     g.lineJoin = 'round'; g.lineCap = 'round';
     const dessinerFace = function (g, f) {
+      if (f.hors) return;
       const X = f.X, Y = f.Y, k = f.k, surf = f.surf;
       g.beginPath();
       g.moveTo(X[0], Y[0]);
@@ -3230,6 +3361,8 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     jouer: svg('<path d="M5 3.2v13.6L16.5 10z"/>', true),
     pause: svg('<path d="M4.5 3.5h4v13h-4zM11.5 3.5h4v13h-4z"/>', true),
     retour: svg('<path d="M5.2 6.2A6.3 6.3 0 1 1 3.7 10"/><path d="M5.6 2.6v3.9h3.9"/>'),
+    plus: svg('<circle cx="8.6" cy="8.6" r="5.4"/><path d="M12.7 12.7l4.3 4.3M6.3 8.6h4.6M8.6 6.3v4.6"/>'),
+    moins: svg('<circle cx="8.6" cy="8.6" r="5.4"/><path d="M12.7 12.7l4.3 4.3M6.3 8.6h4.6"/>'),
     grand: svg('<path d="M11.5 3.5h5v5M16.5 3.5l-5.6 5.6M8.5 16.5h-5v-5M3.5 16.5l5.6-5.6"/>'),
     petit: svg('<path d="M17 8.5h-5.5V3M11.5 8.5l5.3-5.3M3 11.5h5.500V17M8.5 11.5l-5.3 5.3"/>'),
     fermer: svg('<path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/>'),
@@ -3291,6 +3424,7 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     o = o || {};
     const moi = this;
     this.el = el; this.w = 0; this.h = 0; this.anim = 0; this.attente = 0; this.imprime = false; this.k = 0;
+    this.loupe = { z: 1, x: 0, y: 0 };
     this.vue = creer('div', 'w-vue');
     this.cv = creer('canvas');
     this.cv.setAttribute('role', 'img');
@@ -3304,6 +3438,10 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     this.titre = creer('div', 'w-titre');
     el.appendChild(this.titre);
     const coin = creer('div', 'w-coin');
+    this.bMoins = bouton(IC.moins, 'Zoom arrière (ou la molette)', function () { moi.zoomer(1 / 1.6); });
+    this.bPlus = bouton(IC.plus, 'Zoom avant (ou la molette, sur l’endroit voulu)', function () { moi.zoomer(1.6); });
+    this.bMoins.classList.add('w-zoom'); this.bPlus.classList.add('w-zoom'); this.bMoins.disabled = true;
+    coin.append(this.bMoins, this.bPlus);
     coin.appendChild(bouton(IC.retour, 'Replacer la vue', function () { moi.replacer(); }));
     this.bGrand = bouton(el.classList.contains('volante') ? IC.fermer : IC.grand, el.classList.contains('volante') ? 'Fermer' : 'Agrandir sur la diapositive',
       function () { Deck.agrandir(el); });
@@ -3329,42 +3467,123 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
   Vp.partager = function () {
     const moi = this;
     if (!this.groupe) return;
-    GROUPES[this.groupe].forEach(function (v) { if (v !== moi && v.scene) { v.scene.az = moi.scene.az; v.scene.el = moi.scene.el; v.demander(); } });
+    GROUPES[this.groupe].forEach(function (v) { if (v !== moi && v.scene) { v.orienter(function () { v.scene.az = moi.scene.az; v.scene.el = moi.scene.el; }); v.demander(); } });
   };
   Vp.replacer = function () {
-    if (!this.scene) return;
+    this.sansLoupe();
+    if (!this.scene) { this.demander(); return; }
     this.scene.replacer();
     this.partager();
     this.demander();
   };
+  // ---- la loupe : z, le grossissement (de 1 à ZMAX) ; x et y, le décalage, en fraction de la largeur et de la hauteur.
+  // Une figure 3D la donne à sa caméra (les traits et les lettres gardent leur taille) ; une figure plane est grossie d'un bloc.
+  const ZMAX = 12;
+  Vp.zone = function () { const sc = this.scene; return sc && sc._w ? [sc._w, sc._h] : [this.w || 1, this.h || 1]; };
+  Vp.borner = function () {
+    const L = this.loupe;
+    if (L.z < 1.005) { L.z = 1; L.x = L.y = 0; }
+    else { L.x = Math.min(0, Math.max(1 - L.z, L.x)); L.y = Math.min(0, Math.max(1 - L.z, L.y)); }
+    this.el.classList.toggle('zoome', L.z > 1);
+    this.bMoins.disabled = L.z === 1; this.bPlus.disabled = L.z >= ZMAX - .001;
+  };
+  // grossir r fois : le point (px, py) du canevas ne bouge pas
+  Vp.grossir = function (r, px, py) {
+    const L = this.loupe, Z = this.zone(), z = Math.max(1, Math.min(ZMAX, L.z * r)), q = z / L.z;
+    const u = px > Z[0] ? .5 : px / Z[0], t = py / Z[1];
+    L.x = u - (u - L.x) * q; L.y = t - (t - L.y) * q; L.z = z;
+    this.pivot = null; this.borner(); this.demander();
+  };
+  Vp.deplacer = function (dx, dy) {
+    const L = this.loupe, Z = this.zone();
+    L.x += dx / Z[0]; L.y += dy / Z[1];
+    this.pivot = null; this.borner(); this.demander();
+  };
+  // boutons − et + : un pas, en douceur, autour du centre
+  Vp.zoomer = function (r) {
+    const moi = this, Z = this.zone();
+    let t0 = null, fait = 0;
+    const tic = function (t) {
+      if (t0 == null) t0 = t;
+      const q = Math.min(1, (t - t0) / 160);
+      moi.grossir(Math.pow(r, q - fait), Z[0] / 2, Z[1] / 2); fait = q;
+      if (q < 1) requestAnimationFrame(tic);
+    };
+    requestAnimationFrame(tic);
+  };
+  Vp.sansLoupe = function () { this.loupe.z = 1; this.loupe.x = this.loupe.y = 0; this.pivot = null; this.borner(); };
+  // tourner une figure grossie : le point qu'on voit au centre (sur la surface) reste au centre
+  Vp.orienter = function (agir) {
+    const L = this.loupe, sc = this.scene, Z = this.zone();
+    if (L.z === 1) { agir(); return; }
+    const p = this.pivot || sc.viser(Z[0] / 2, Z[1] / 2);
+    agir();
+    const e = sc.ecran(p, Z[0], Z[1]);
+    L.x += .5 - e[0] / Z[0]; L.y += .5 - e[1] / Z[1];
+    this.borner(); this.pivot = p;
+  };
+  // position du pointeur dans les coordonnées de la figure (une figure plane grossie : on défait la loupe)
+  Vp.pointe = function (e) {
+    const p = this.position(e), L = this.loupe;
+    return this.scene || L.z === 1 ? p : [(p[0] - L.x * this.w) / L.z, (p[1] - L.y * this.h) / L.z];
+  };
   Vp.brancher = function () {
-    const moi = this, cv = this.cv;
-    let actif = null;
+    const moi = this, cv = this.cv, doigts = new Map();
+    let actif = null, pince = null;
+    const mesurer = function () {
+      const a = Array.from(doigts.values());
+      return { d: Math.max(8, Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])), x: (a[0][0] + a[1][0]) / 2, y: (a[0][1] + a[1][1]) / 2 };
+    };
+    const saisie = function (e) { try { cv.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } };
     cv.addEventListener('pointerdown', function (e) {
-      if (e.button) return;
-      const p = moi.position(e);
-      const prise = moi.saisir ? moi.saisir(p[0], p[1]) : null;
-      actif = { x: e.clientX, y: e.clientY, prise };
-      try { cv.setPointerCapture(e.pointerId); } catch (x) { /* rien */ }
+      const zoome = moi.loupe.z > 1;
+      if (e.pointerType === 'touch') {
+        doigts.set(e.pointerId, moi.position(e));
+        if (doigts.size > 1) {              // deux doigts : pincer pour grossir, glisser pour déplacer
+          actif = null; pince = doigts.size === 2 ? mesurer() : null;
+          moi.arreterCamera(); saisie(e); e.preventDefault();
+          return;
+        }
+      }
+      // figure grossie : le bouton droit, ou Maj, déplace la vue ; une figure plane se déplace aussi en glissant
+      const vue = zoome && (e.button === 2 || (e.button === 0 && e.shiftKey));
+      if (e.button && !vue) return;
+      const p = moi.pointe(e), prise = !vue && moi.saisir ? moi.saisir(p[0], p[1]) : null;
+      const plane = !moi.scene || moi.rotation === false;
+      actif = { x: e.clientX, y: e.clientY, p: moi.position(e), prise, vue: vue || (!prise && plane && zoome) };
+      (moi.groupe ? GROUPES[moi.groupe] : [moi]).forEach(function (v) { v.pivot = null; });
+      saisie(e);
       cv.classList.add('saisie');
       e.preventDefault();
     });
     cv.addEventListener('pointermove', function (e) {
+      if (doigts.has(e.pointerId)) {
+        doigts.set(e.pointerId, moi.position(e));
+        if (pince) {
+          const m = mesurer();
+          moi.grossir(m.d / pince.d, pince.x, pince.y); moi.deplacer(m.x - pince.x, m.y - pince.y);
+          pince = m;
+          return;
+        }
+      }
       if (!actif) {
-        if (moi.survol) { const p = moi.position(e); cv.style.cursor = moi.survol(p[0], p[1]) ? 'pointer' : ''; }
+        if (moi.survol && !doigts.size) { const p = moi.pointe(e); cv.style.cursor = moi.survol(p[0], p[1]) ? 'pointer' : ''; }
         return;
       }
-      if (actif.prise) { const p = moi.position(e); moi.glisser(p[0], p[1], actif.prise); }
+      if (actif.prise) { const p = moi.pointe(e); moi.glisser(p[0], p[1], actif.prise); }
+      else if (actif.vue) { const p = moi.position(e); moi.deplacer(p[0] - actif.p[0], p[1] - actif.p[1]); actif.p = p; }
       else if (moi.scene && moi.rotation !== false) {
         const s = Deck.echelle || 1;
         moi.arreterCamera();
-        moi.scene.tourner(-(e.clientX - actif.x) / s * .45, (e.clientY - actif.y) / s * .45);
+        moi.orienter(function () { moi.scene.tourner(-(e.clientX - actif.x) / s * .45, (e.clientY - actif.y) / s * .45); });
         actif.x = e.clientX; actif.y = e.clientY;
         moi.partager();
       }
       moi.demander();
     });
     const fin = function (e) {
+      doigts.delete(e.pointerId);
+      if (pince && doigts.size < 2) pince = null;
       if (!actif) return;
       actif = null;
       cv.classList.remove('saisie');
@@ -3373,6 +3592,15 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     cv.addEventListener('pointerup', fin);
     cv.addEventListener('pointercancel', fin);
     cv.addEventListener('dblclick', function () { moi.replacer(); });
+    cv.addEventListener('contextmenu', function (e) { if (moi.loupe.z > 1) e.preventDefault(); });
+    // la molette (ou le pavé tactile) grossit l'endroit pointé
+    cv.addEventListener('wheel', function (e) {
+      if (!e.deltaY) return;
+      e.preventDefault();
+      const p = moi.position(e);
+      moi.arreterCamera();
+      moi.grossir(Deck.cran(e), p[0], p[1]);
+    }, { passive: false });
   };
   Vp.peindre = function () {
     this.attente = 0;
@@ -3386,6 +3614,9 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     ctx.clearRect(0, 0, W, H);
     ctx.setTransform(W / w, 0, 0, H / h, 0, 0);
     this.w = w; this.h = h;
+    const L = this.loupe;
+    if (this.scene) this.scene.loupe = L;
+    else if (L.z > 1) { ctx.translate(L.x * w, L.y * h); ctx.scale(L.z, L.z); }
     this.dessiner(ctx, w, h);
   };
   Vp.demander = function () {
@@ -3424,12 +3655,13 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     const moi = this, sc = this.scene, a0 = sc.az, e0 = sc.el;
     let da = ((az - a0) % 360 + 540) % 360 - 180;
     this.arreterCamera();
+    this.pivot = null;
     let t0 = null;
     const tic = function (t) {
       if (t0 == null) t0 = t;
       let q = Math.min(1, (t - t0) / 700);
       q = q * q * (3 - 2 * q);
-      sc.az = a0 + da * q; sc.el = e0 + (el - e0) * q;
+      moi.orienter(function () { sc.az = a0 + da * q; sc.el = e0 + (el - e0) * q; });
       moi.maj();
       if (q < 1) moi.animCam = requestAnimationFrame(tic); else { moi.animCam = 0; if (fin) fin(); }
     };
@@ -3446,7 +3678,11 @@ body.impression.deux .som-grille { break-after: page; page-break-after: always; 
     if (oui) {
       this.quitter();
       if (sc) { this.vueAvant = [sc.az, sc.el]; sc.az = sc.az0; sc.el = sc.el0; }
-    } else if (sc && this.vueAvant) { sc.az = this.vueAvant[0]; sc.el = this.vueAvant[1]; this.vueAvant = null; }
+      this.loupeAvant = Object.assign({}, this.loupe); this.sansLoupe();
+    } else {
+      if (sc && this.vueAvant) { sc.az = this.vueAvant[0]; sc.el = this.vueAvant[1]; this.vueAvant = null; }
+      if (this.loupeAvant) { Object.assign(this.loupe, this.loupeAvant); this.loupeAvant = null; this.pivot = null; this.borner(); }
+    }
   };
   Vp.interface = function (plus) {
     const moi = this;
