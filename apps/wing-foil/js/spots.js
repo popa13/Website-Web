@@ -15,9 +15,9 @@
     { label: 'mer plate', chop: 0, H: 0, T: 5, hint: 'Eau plate : le meilleur terrain pour apprendre et pour aller vite.' },
     { label: 'clapot', chop: 0.10, H: 0, T: 5, hint: 'Clapot court d\'une vingtaine de centimètres : il secoue la planche sur l\'eau, le foil passe dessous en vol.' },
     { label: 'petite houle', chop: 0.04, H: 0.6, T: 4, hint: 'Houle de 60 cm toutes les 4 secondes, dans le lit du vent : elle te pousse au portant, il faut l\'accompagner en hauteur.' },
-    { label: 'houle', chop: 0.06, H: 1.3, T: 5.5, hint: 'Houle formée de 1,3 m toutes les 5,5 secondes : elle court à 17 nœuds, trop vite et trop plate pour te porter seule. Elle te pousse au largue, et le foil sort vite dans les creux.' },
+    { label: 'houle', chop: 0.06, H: 1.1, T: 4.0, hint: 'Houle de 1,1 m toutes les 4 secondes, levée par le vent : elle court à 12 nœuds, et son énergie suffit à porter le foil. Descends-la dans son sens, la wing dans une main.' },
     // (kind : 'surf' = un train de vagues net, presque une seule onde ; voir buildSea dans js/physics.js)
-    { label: 'vagues à surfer', chop: 0.04, H: 1.4, T: 4.4, kind: 'surf', hint: 'Vagues de 1,4 m toutes les 4,4 secondes, raides et régulières, qui courent à 13 nœuds dans le lit du vent. Au portant, la wing dans une main, elles te portent ; au près, il faut les escalader une à une.' }
+    { label: 'vagues à surfer', chop: 0.04, H: 1.5, T: 4.4, kind: 'surf', hint: 'Vagues de 1,5 m toutes les 4,4 secondes, raides et régulières, qui courent à 13 nœuds dans le lit du vent. Au portant, la wing dans une main, elles te portent ; au près, il faut les escalader une à une.' }
   ];
   // ---------------- plans d'eau ----------------
   // Positions en mètres autour du point de départ (x = est, z = sud). windDir : d'où vient le vent (degrés, 0 = nord).

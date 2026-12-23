@@ -366,6 +366,49 @@
     g.font = '800 ' + Math.round(14 * s) + 'px system-ui, sans-serif'; w = g.measureText(o.nom).width + 20 * s; this.rr(V.x + m, V.y + m, w, 24 * s, 7 * s); g.fillStyle = o.css; g.fill(); this.text(o.nom, V.x + m + w / 2, V.y + m + 17 * s, 14, '#06202f', 'center', '800');
   };
 
+  // Où l'on est sur la vague : son profil, vu de côté (elle court vers la droite), et la planche dessus. En vert, la partie de sa face avant
+  // qui porte ; la flèche dit si l'on va plus vite qu'elle (on file vers le creux) ou moins vite (on recule vers la crête).
+  FoilHUD.prototype.vague = function (sim, x, y, w, h) {
+    var g = this.g, s = this.s, tel = sim.tel, O = tel.O || [0, 0, 0], V = sim.surLaVague(O[0], O[2]), m = null, i, X, Y, t, c, n, wr, wi;
+    this.panel(x, y, w, h); this.text('VAGUE', x + 14 * s, y + 22 * s, 11.5, COL.dim, 'left', '700');
+    for (i = 0; i < sim.wv.length; i++) if (sim.wv[i].forme) m = sim.wv[i];
+    if (!m || V.a < 0.06) { this.text('pas de houle ici', x + 66 * s, y + 22 * s, 12, COL.dim, 'left', '600'); return; }
+    var x0 = x + 12 * s, x1 = x + w - 12 * s, d0 = -165 * DEG, d1 = 195 * DEG, yc = y + 68 * s, ha = clamp(8 + 11 * V.a, 9, 21) * s, flying = tel.flying;
+    function haut(q) { c = Math.cos(q); n = Math.sin(q); wr = m.bc * c - m.bs * n; wi = m.bc * n + m.bs * c; return c * (1 + wr + wr * wr - wi * wi) - n * (wi + 2 * wr * wi); }
+    function px(q) { return x0 + (q - d0) / (d1 - d0) * (x1 - x0); }
+    function ligne(a, b, k) { for (var j = 0; j <= k; j++) { t = a + (b - a) * j / k; X = px(t); Y = yc - ha * haut(t); if (j) g.lineTo(X, Y); else g.moveTo(X, Y); } }
+    g.save(); this.rr(x + 1, y + 1, w - 2, h - 2, 10 * s); g.clip();
+    g.fillStyle = COL.water; g.globalAlpha = 0.75; g.beginPath(); ligne(d0, d1, 48); g.lineTo(x1, y + h - 24 * s); g.lineTo(x0, y + h - 24 * s); g.closePath(); g.fill(); g.globalAlpha = 1; g.restore();
+    g.lineCap = 'round'; g.lineWidth = 2 * s; g.strokeStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); ligne(d0, d1, 48); g.stroke();
+    g.lineWidth = 5 * s; g.strokeStyle = COL.good; g.beginPath(); ligne(35 * DEG, 150 * DEG, 24); g.stroke();
+    // la planche : à sa place sur le profil, penchée comme l'eau
+    var q = V.ph < d0 ? V.ph + 2 * Math.PI : V.ph, e = 0.05, pe = Math.atan2(-ha * (haut(q + e) - haut(q - e)), px(q + e) - px(q - e)), ec = Math.atan2(Math.sin((tel.heading || 0) - V.cap), Math.cos((tel.heading || 0) - V.cap)), dv = (tel.speed || 0) * Math.cos(ec) - V.c, sens = Math.abs(ec) < 85 * DEG;
+    var pk = flying ? (tel.wavePush || 0) / 9.81 : 0, bon = q > 35 * DEG && q < 150 * DEG;
+    g.save(); g.translate(px(q), yc - ha * haut(q)); g.rotate(pe); g.fillStyle = '#f2f2ee'; this.rr(-13 * s, -15 * s, 26 * s, 5 * s, 2.5 * s); g.fill(); g.fillStyle = '#20242b'; g.fillRect(-1.2 * s, -10 * s, 2.4 * s, 16 * s); g.fillRect(-8 * s, 5 * s, 16 * s, 2.4 * s);
+    g.fillStyle = COL.warn; g.beginPath(); g.arc(0, -25 * s, 4 * s, 0, 7); g.fill(); g.strokeStyle = COL.warn; g.lineWidth = 3.4 * s; g.beginPath(); g.moveTo(0, -21 * s); g.lineTo(0, -15 * s); g.stroke();
+    if (sens && flying && Math.abs(dv) > 0.35) { var dr = dv > 0 ? 1 : -1, lg = clamp(6 + 5 * Math.abs(dv), 7, 20) * s, ax = dr * 18 * s, col = (dr > 0) === (q > 95 * DEG) ? COL.warn : COL.good; g.strokeStyle = g.fillStyle = col; g.lineWidth = 2.6 * s; g.beginPath(); g.moveTo(ax, -20 * s); g.lineTo(ax + dr * lg, -20 * s); g.stroke(); g.beginPath(); g.moveTo(ax + dr * (lg + 6 * s), -20 * s); g.lineTo(ax + dr * lg, -24.5 * s); g.lineTo(ax + dr * lg, -15.5 * s); g.closePath(); g.fill(); }
+    g.restore();
+    this.text(fr(2 * V.a) + ' m · ' + fr(V.c / KN, 0) + ' nœuds', x + 66 * s, y + 22 * s, 12.5, COL.txt, 'left', '700');
+    this.text(pk > 0.5 ? '+' + Math.round(pk) + ' kg de poussée' : (pk < -0.5 ? '−' + Math.round(-pk) + ' kg : elle freine' : ''), x + w - 14 * s, y + 22 * s, 12.5, pk > 0.5 ? COL.good : COL.warn, 'right', '700');
+    // (seul : le rider tient la vague de lui-même, la wing dans une main ou ouverte ; voir tenirLaVague dans js/physics.js)
+    var mot = '', mc = COL.dim, seul = sim.surfN > 0.6 && sim.assist.surfK > 0;
+    if (!flying) mot = 'à prendre en vol, dans son sens';
+    else if (sim.abatT > 0) { mot = 'le rider tourne vers elle, puis lâche la wing'; mc = COL.good; }
+    else if (seul && sim.quitT > 1.2) { mot = 'tu la quittes'; mc = COL.warn; }
+    else if (seul && sim.passe) { mot = 'elle est passée : le rider attend la suivante'; mc = COL.warn; }
+    else if (!sens) mot = 'tu vas contre elle : abats pour la surfer';
+    else if (Math.abs(ec) > 57 * DEG) { mot = seul ? 'le rider se tourne dans son sens' : 'tourne-toi davantage dans son sens'; mc = seul ? COL.good : COL.warn; }
+    else if (sim.pompe > 0) { mot = 'le rider pompe pour rester avec elle'; mc = COL.good; }
+    else if (bon && (seul || Math.abs(dv) < 0.9)) { mot = 'bien placé : elle te porte'; mc = COL.good; }
+    else if (seul) { mot = q > 95 * DEG ? 'il coupe en travers pour l\'attendre' : 'il descend droit pour rester devant'; mc = COL.good; }
+    else if (q > 95 * DEG && dv > -0.5) { mot = 'tu la dépasses : coupe en travers pour l\'attendre'; mc = COL.warn; }
+    else if (q > 95 * DEG) { mot = 'elle te rattrape : laisse-la venir'; mc = COL.good; }
+    else if (q > -20 * DEG && dv > 0.2) { mot = 'tu descends sur sa face'; mc = COL.good; }
+    else if (q > -20 * DEG) { mot = 'elle te laisse derrière : droit dans son sens, et pompe'; mc = COL.warn; }
+    else mot = dv > -1.5 ? 'sur son dos : pompe, ou attends la suivante' : 'sur son dos : attends la suivante';
+    this.text(mot, x + w / 2, y + h - 8 * s, 12.5, mc, 'center', '700');
+  };
+
   FoilHUD.prototype.draw = function (sim, G, dt) {
     this.resize();
     var g = this.g, s = this.s, W = this.w, H = this.h, tel = sim.tel, geo = sim.geo, m = 16 * s, i;
@@ -499,10 +542,13 @@
     else if (tel.feetT > 0) this.text('changement de pieds…', ax + 150 * s, ay + 126 * s, 12, COL.warn, 'left', '700');
     else this.text((tel.stance > 0 ? 'regular' : 'goofy') + ' · tangage ' + fr((tel.pitch || 0) / DEG) + '°', ax + 150 * s, ay + 126 * s, 11.5, COL.dim, 'left', '500');
 
+    // ---------- la vague (à gauche, au-dessus des appuis), quand la mer en a
+    if (G.houle) this.vague(sim, ax, ay - 126 * s, aw, 118 * s);
+
     // ---------- wing (bas droite)
     // (à la manette, une ligne de plus : les deux mains)
-    // (dans la houle, une ligne de plus : ce que la vague donne ; uneMain : la wing est tenue d'une main, en drapeau)
-    var dm = G.mains ? 26 * s : 0, dv = G.houle ? 26 * s : 0, ww = 330 * s, wh = 132 * s + dm + dv, wx = W - m - ww, wy2 = H - m - wh;
+    // (uneMain : la wing est tenue d'une main, en drapeau)
+    var dm = G.mains ? 26 * s : 0, ww = 330 * s, wh = 132 * s + dm, wx = W - m - ww, wy2 = H - m - wh;
     var uneMain = (tel.flag || 0) > 0.5;
     this.panel(wx, wy2, ww, wh);
     this.text('WING', wx + 14 * s, wy2 + 22 * s, 11.5, COL.dim, 'left', '700');
@@ -542,18 +588,8 @@
     g.lineWidth = 10 * s; g.strokeStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(sx, ty); g.lineTo(sx + sw, ty); g.stroke();
     g.strokeStyle = trop ? COL.bad : (frc > 0.8 ? COL.warn : COL.teal); g.beginPath(); g.moveTo(sx, ty); g.lineTo(sx + sw * Math.min(frc, 1), ty); g.stroke();
     this.text(Math.round((tel.wingForce || 0) / 9.81) + ' kg' + (mainsW && tel.overpower ? ' · tes bras donnent tout' : ''), sx + sw, ty - 9 * s, 11, trop ? COL.bad : COL.dim, 'right', '700');
-    // la vague : ce qu'elle donne au foil, en kilos de poussée (elle pousse sur sa face avant, freine sur son dos).
-    // Le zéro est au quart de la barre : 20 kg à droite, 7 à gauche.
-    if (G.houle) {
-      var vgy = wy2 + 112 * s + dm, pk = flying ? (tel.wavePush || 0) / 9.81 : 0, x0v = sx + sw * 0.25, xv = clamp(x0v + pk * sw * 0.75 / 20, sx, sx + sw);
-      this.text('vague', sx - 8 * s, vgy + 5 * s, 12, COL.dim, 'right', '600');
-      g.lineWidth = 10 * s; g.lineCap = 'butt'; g.strokeStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(sx, vgy); g.lineTo(sx + sw, vgy); g.stroke();
-      if (Math.abs(pk) > 0.3) { g.strokeStyle = pk > 0 ? COL.good : COL.warn; g.beginPath(); g.moveTo(x0v, vgy); g.lineTo(xv, vgy); g.stroke(); }
-      g.lineWidth = 2 * s; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.moveTo(x0v, vgy - 7 * s); g.lineTo(x0v, vgy + 7 * s); g.stroke();
-      this.text(pk > 0.5 ? '+' + Math.round(pk) + ' kg · elle te pousse' : (pk < -0.5 ? '−' + Math.round(-pk) + ' kg · elle te freine' : '0 kg'), sx + sw, vgy - 9 * s, 11, pk > 0.5 ? COL.good : COL.dim, 'right', '700');
-    }
     // position de la wing : élévation et avant/arrière
-    var ex = wx + 34 * s, ey = wy2 + 116 * s + dm + dv;
+    var ex = wx + 34 * s, ey = wy2 + 116 * s + dm;
     g.strokeStyle = COL.line; g.lineWidth = 2 * s; g.beginPath(); g.arc(ex, ey, 20 * s, Math.PI, 1.5 * Math.PI); g.stroke();
     var ea = tel.eps || 0.78; g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - 20 * s * Math.cos(ea), ey - 20 * s * Math.sin(ea), 4.5 * s, 0, 7); g.fill();
     this.text('hauteur ' + Math.round(ea / DEG) + '°', ex + 12 * s, ey + 2 * s, 11.5, COL.dim, 'left', '600');

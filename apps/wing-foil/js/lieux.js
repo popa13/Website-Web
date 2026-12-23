@@ -14,9 +14,9 @@
  * dessinés : ce ne sont pas des cartes marines.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.FoilLieux = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./houle.js'));
+  else root.FoilLieux = factory(root.FoilHoule);
+})(typeof self !== 'undefined' ? self : this, function (Houle) {
   'use strict';
   var DEG = Math.PI / 180;
   function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
@@ -123,6 +123,14 @@
   Terrain.prototype.houle = function (x, z) { return (x > C0 && x < LIM && z > C0 && z < LIM) ? bil(this.mh, NM, (x - CM) / PM, (z - CM) / PM) : 1; };
   Terrain.prototype.vent = function (x, z) { return this.mv && x > C0 && x < LIM && z > C0 && z < LIM ? bil(this.mv, NM, (x - CM) / PM, (z - CM) / PM) : 1; };
 
+  // La houle sur le fond (js/houle.js), calculée une fois par houle et gardée. ouvert : elle vient de la mer ; sinon elle naît sur place.
+  Terrain.prototype.lever = function (dir, om, a0, aS) {
+    if (!Houle) return null;
+    var cle = [dir, om, a0, aS].map(function (v) { return v.toFixed(4); }).join(' ');
+    if (this.champCle !== cle) { this.champ = new Houle.Champ(this, dir, om, a0, aS, !!(LIEUX[this.id] && LIEUX[this.id].ouvert)); this.champCle = cle; }
+    return this.champ;
+  };
+
   // L'abri : une terre ou des arbres au vent freinent le vent sur une vingtaine de fois leur hauteur. On remonte le vent depuis chaque point
   // de l'eau et l'on garde le plus grand angle sous lequel on voit une hauteur. dir : d'où vient le vent (radians, 0 = nord).
   var HAUT = [0, 0, 1, 0, 9, 13, 0, 6, 1, 0, 0, 1, 0, 0, 18, 9];      // hauteur ajoutée par l'occupation du sol
@@ -188,7 +196,8 @@
   // Les six lieux
   //   vents : les vents du lieu { nom, dir (d'où il vient, degrés), kn (nœuds), raf (0 à 2), mer (indice de l'état de la mer du jeu),
   //           heure (solaire), mois, txt }. Le premier est celui que l'on propose.
-  //   houleDe : d'où vient la houle (degrés), si ce n'est pas du lit du vent ; courant : [x, z] en m/s.
+  //   houleDe : d'où vient la houle (degrés), si ce n'est pas du lit du vent ; courant : [x, z] en m/s. ouvert : la houle arrive de la mer et se
+  //           lève sur le fond (js/houle.js) ; ailleurs, elle naît sur place, et la carte houle(x, z) dit sa force.
   //   depart : { r, g } point de départ [x, z] en regular (le vent vient de bâbord) et en goofy (de tribord), pour avoir de l'eau devant soi.
   //   amb : l'ambiance pour le rendu (js/render.js) — brume : visibilité en km ; nuages : { c couverture, b altitude de la base (m), e épaisseur,
   //           t taille } ; eau : { k extinction de la lumière (1/m, r v b), fond couleur du fond, r réflectance de l'eau profonde } ; terre : palette.
@@ -200,7 +209,7 @@
       mot: 'L\'alizé, le récif et deux volcans',
       desc: 'Eau turquoise et presque plate entre la plage et la barre de corail, à 450 m du bord. Dehors, l\'alizé lève de vraies vagues à surfer. Le récif affleure : sors par la passe, droit devant le départ, ou vole haut.',
       vents: [{ nom: 'Alizé', dir: 65, kn: 20, raf: 1, mer: 4, heure: 14.6, mois: 7, txt: 'De nord-est à est, presque tous les jours l\'été : l\'effet thermique s\'ajoute à l\'alizé l\'après-midi.' }],
-      depart: { r: [-150, -190], g: [-120, 60] }, plage: [-60, 400], portee: 620,
+      ouvert: true, depart: { r: [-150, -190], g: [-120, 60] }, plage: [-60, 400], portee: 620,
       amb: { brume: 105, nuages: { c: 0.42, b: 900, e: 900, t: 1.0 }, eau: { k: [0.42, 0.068, 0.036], fond: [0.84, 0.80, 0.68], r: [0.003, 0.045, 0.110] }, terre: 'tropique' },
       reperes: [['Plage de Kanahā', -400, 420], ['La passe', -130, -230], ['Port de Kahului', -3000, 700], ['Aéroport', 1900, 700]]
     },
@@ -230,7 +239,7 @@
       desc: 'Sept kilomètres de sable au bord du détroit de Gibraltar, le Maroc à l\'horizon. Le Poniente vient du large, frais et régulier ; le Levante tombe des collines, chaud, fort et en rafales : il aplatit l\'eau et pousse vers l\'Atlantique.',
       vents: [{ nom: 'Poniente', dir: 282, kn: 17, raf: 0, mer: 2, heure: 17.2, mois: 6, txt: 'Vent d\'ouest, de mer, régulier. Il se lève l\'après-midi et amène un peu de houle.' },
               { nom: 'Levante', dir: 98, kn: 26, raf: 2, mer: 1, heure: 11.0, mois: 7, txt: 'Vent d\'est, de terre, souvent très fort. Prends une petite wing, et reste près du bord.' }],
-      depart: { r: [-260, 260], g: [0, 0] },
+      ouvert: true, depart: { r: [-260, 260], g: [0, 0] },
       amb: { brume: 135, nuages: { c: 0.20, b: 1500, e: 500, t: 0.9 }, eau: { k: [0.48, 0.12, 0.10], fond: [0.78, 0.66, 0.44], r: [0.005, 0.034, 0.060] }, terre: 'andalousie' },
       reperes: [['Plage de los Lances', 700, -150], ['Tarifa', 2750, 1950], ['Île de las Palomas', 2300, 3430], ['Valdevaqueros', -2900, -2700]]
     },
@@ -239,7 +248,7 @@
       mot: 'La montagne de la Table et sa nappe de nuages',
       desc: 'L\'été austral, le vent de sud-est longe la plage et accélère toute la journée. Au sud, un nuage coule sur la montagne de la Table : le « Cape Doctor » est levé. La houle de l\'Atlantique casse près du bord, l\'eau est froide.',
       vents: [{ nom: 'Cape Doctor', dir: 152, kn: 23, raf: 1, mer: 3, heure: 16.6, mois: 1, txt: 'Vent de sud-est, de 16 à 35 nœuds l\'été. Il longe la côte : on navigue travers, vers le large et retour.' }],
-      houleDe: 232,
+      ouvert: true, houleDe: 232,
       depart: { r: [40, -40], g: [-330, 190] },
       amb: { brume: 88, nuages: { c: 0.12, b: 1500, e: 400, t: 0.8, nappe: true }, eau: { k: [0.55, 0.15, 0.13], fond: [0.76, 0.70, 0.56], r: [0.004, 0.032, 0.058] }, terre: 'cap' },
       reperes: [['Kite Beach', 480, 60], ['Big Bay', -900, -2900], ['Table View', 1500, 1700]]

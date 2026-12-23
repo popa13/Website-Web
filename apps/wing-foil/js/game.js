@@ -6,15 +6,15 @@
 (function () {
   'use strict';
   var P = window.FoilPhysics, DEG = P.DEG, KN = P.KN;
-  var VERSION = '7.2';              // écrite à l'accueil, dans les réglages et dans le diagnostic de la manette
+  var VERSION = '7.4';              // écrite à l'accueil, dans les réglages et dans le diagnostic de la manette
   document.querySelector('.acc-version').textContent = 'Version ' + VERSION;
   var KEY = 'foilgame.v2.reglages', KEY_V1 = 'foilgame.v1.reglages';
   var DEF = { assist: 'realiste', physics: 'standard', spot: 'baie', brise: 0, choisi: 0, wind: 18, gust: 1, sea: 1, gear: 'freeride', custom: null, stance: 1, start: 'knees', sound: 1, coach: 1, help: 1, gfx: 'auto', carte: 'tout' };
   var GUST = window.FoilSpots.RAFALES, SEA = window.FoilSpots.MERS;
   var ASSIST = {
     assiste: ['Assisté', 'Le rider tient la hauteur et le cap tout seul ; il se lève, remonte sur la planche et change de mains et de pieds automatiquement. Pour découvrir.'],
-    realiste: ['Réaliste', 'Tu gères la hauteur au pied avant / pied arrière (sans appui, la planche vole à plat, mais rien ne la ramène à sa hauteur), la puissance, le départ à genoux, les changements de mains et de pieds, et ton cap : en vol, sans carre du côté du vent, la wing t\'emmène sous le vent.'],
-    expert: ['Expert', 'Réflexes plus lents : le rider tarde à se régler quand la wing le porte plus ou moins, et il résiste encore moins à sa traction : il faut plus de carre pour tenir un cap. Tout se pilote.']
+    realiste: ['Réaliste', 'Tu gères la hauteur au pied avant / pied arrière (sans appui, la planche vole à plat, mais rien ne la ramène à sa hauteur), la puissance, le départ à genoux, les changements de mains et de pieds, et ton cap : en vol, sans carre du côté du vent, la wing t\'emmène sous le vent. Sur une vague, la wing dans une main, le rider garde sa place.'],
+    expert: ['Expert', 'Réflexes plus lents : le rider tarde à se régler quand la wing le porte plus ou moins, et il résiste encore moins à sa traction : il faut plus de carre pour tenir un cap. Tout se pilote, même ta place sur la vague.']
   };
   // modèle physique du foil (voir PHYSIQUE.md, § 13)
   var PHYS = {
@@ -753,7 +753,7 @@
       else if (e.type === 'mounted') { hud.toast('Sur la planche, à genoux', 'info', 1.6); input.resetStates(); }
       else if (e.type === 'swim') { input.resetStates(); }
       else if (e.type === 'respawn') { snap = true; input.resetStates(); }
-      else if (e.type === 'flag') { hud.toast('Wing dans une main : elle suit le vent', 'info', 1.8); input.rumble(0.15, 0.35, 90); }
+      else if (e.type === 'flag') { hud.toast(e.abat ? 'Il tourne vers la vague, puis lâche la wing' : 'Wing dans une main : elle suit le vent', 'info', 1.8); input.rumble(0.15, 0.35, 90); }
       else if (e.type === 'unflag') { if (!sim.crashed && t.posture === 'stand') hud.toast(e.change ? 'Wing reprise, ' + (e.side > 0 ? 'à tribord' : 'à bâbord') : 'Wing reprise à deux mains', 'info', 1.6); }
     }
   }
@@ -811,8 +811,15 @@
   var TIPS_SWELL = [
     'Dans la houle, accompagne la surface : un peu de pied arrière quand la vague monte, de pied avant quand elle redescend.',
     'Au largue, laisse la houle te pousser : sur la face de la vague, la planche accélère toute seule, tu peux relâcher la wing.',
-    'Pour surfer une vague : descends-la dans son sens, à sa vitesse, et tiens la wing d\'une main. Si tu la dépasses, coupe en travers pour l\'attendre.',
-    'Garde de la marge sous la planche dans les creux : c\'est là que le foil sort de l\'eau.'
+    'Pour surfer : file au largue, à peu près dans le sens des vagues, et tiens la wing d\'une main quand l\'une d\'elles te pousse. En Expert, c\'est à toi de garder ta place sur sa face.',
+    'Garde de la marge sous la planche dans les creux : c\'est là que le foil sort de l\'eau.',
+    'La force d\'une vague est sous la surface : l\'eau monte dans sa face avant et porte le foil vers l\'avant. Vole assez haut sur le mât, elle est plus forte près de la surface.',
+    'Le panneau « vague » te montre où tu es sur elle. La partie verte de sa face te porte ; sur la crête et dans le creux, elle te lâche.',
+    'Pas besoin que la vague casse : le foil la surfe dès qu\'elle est raide. Lance-toi sur sa face à au moins sa vitesse, puis tiens la wing d\'une main.',
+    'Quand la vague file devant, quelques coups de jambes te remettent sur sa face. La wing dans une main, le rider les donne de lui-même, sauf en Expert.',
+    'Une vague perdue ? La wing dans une main, le rider la laisse filer, coupe en travers, puis se tourne vers la suivante. Laisse le stick au milieu.'
+  ], TIPS_BORD = [
+    'En arrivant vers le bord, la houle ralentit, se dresse et tourne vers la plage : c\'est là qu\'elle porte le mieux. Sors avant qu\'elle casse, le fond est tout près.'
   ];
   function coach(dt) {
     if (!S.coach) { hud.setCoach(''); return; }
@@ -857,6 +864,8 @@
     hautT = (t.flying && t.rideFrac > 0.80) ? 1.6 : Math.max(0, hautT - 0.4);
     // la wing dans une main, et ce que la vague donne (en kilos de poussée) ; « reprends » : le geste pour la reprendre
     var drapeau = (t.flag || 0) > 0.5, pousse = (t.wavePush || 0) / 9.81, houle = (sim.env.swellH || 0) > 0;
+    var vq = houle ? sim.surLaVague(t.O[0], t.O[2]) : null, ecV = vq ? Math.abs(P.wrapPi((t.heading || 0) - vq.cap)) / DEG : 0;      // la vague que l'on a sous soi, et l'écart entre le cap et son sens
+    var seul = sim.surfN > 0.6 && sim.assist.surfK > 0;      // le rider tient la vague de lui-même
     var tUne = K('U', 'clic du stick gauche'), reprends = mains ? 'en tirant la main arrière (' + bAr + ')' : 'en bordant (E)';
     pousseT = (t.flying && !drapeau && houle && pousse > 5 && at > 100) ? pousseT + 0.4 : 0;
     rasT = (t.flying && t.rideFrac < 0.14 && sim.airT > 2) ? 1.6 : Math.max(0, rasT - 0.4);
@@ -902,12 +911,20 @@
       else if (drapeau) {
         if ((t.stall > 0.35 || v < vS * 1.12) && t.rideFrac < 0.7) msg = 'La planche ralentit : reprends la wing ' + reprends + ', avant de te poser.';
         else if ((t.rideFrac < 0.14 || (rasT > 0 && t.rideFrac < 0.26)) && sim.airT > 2) msg = 'Trop bas : pied arrière (' + K('S', gAr) + ').';
-        else if (pousse > 4) msg = 'Tu surfes : la vague te pousse de ' + Math.round(pousse) + ' kg. Reste sur sa face ; si tu la dépasses, coupe en travers pour l\'attendre.';
-        else if (houle && pousse < -2.5) msg = 'Tu es sur le dos de la vague : elle te freine. Laisse-la filer et prends la suivante, ou reprends la wing ' + reprends + '.';
+        else if (seul && sim.passe) msg = 'La vague est passée devant : le rider la laisse filer en travers, en pompant, et se tournera vers la suivante. Laisse-le faire.';
+        else if (!seul && vq && ecV > 55 && ecV < 130) msg = 'Tourne la planche dans le sens des vagues : de travers, tu avances moins vite qu\'elles et tu les perds.';
+        else if (pousse > 4) msg = 'Tu surfes, porté par la vague. ' + (S.assist === 'expert' ? 'Reste sur sa face ; si tu la dépasses, coupe en travers pour l\'attendre.' :
+                                   K('A et D choisissent ta ligne ; relâchées, le rider garde sa place. Tenues plus d\'une seconde, tu quittes la vague.',
+                                     'Le stick gauche, à gauche et à droite, choisit ta ligne ; lâché, le rider garde sa place. À fond et tenu, tu quittes la vague.'));
+        else if (sim.pompe > 0) msg = 'La vague allait te laisser derrière : le rider donne quelques coups de jambes pour rester avec elle.';
+        else if (houle && pousse < -2.5) msg = 'Tu es sur le dos de la vague : elle te freine. Pompe des jambes (' + K('Maj', 'LB ou RB') + ', en rythme) pour repasser devant, ou reprends la wing ' + reprends + '.';
+        else if (houle && vq.a < 0.2) msg = 'Ici, la houle est trop faible pour te porter : reprends la wing ' + reprends + ', et va chercher les vagues plus au large.';
         else if (houle) msg = 'Wing dans une main : cherche une face qui descend devant toi, dans le sens des vagues. Sans vague pour te pousser, la planche ralentit.';
         else msg = 'Wing dans une main : plus rien ne te tire, la planche glisse puis se repose. Reprends-la ' + reprends + ', ou d\'un second ' + K('appui sur U', 'clic du stick gauche') + '.';
       }
-      // les mains ne tirent pas : la planche ralentit et va se reposer, quelle que soit la suite
+      // les mains ne tirent pas : sur une vague, elle porte ; sinon la planche ralentit et va se reposer, quelle que soit la suite
+      else if (videT > 1 && sim.surfN > 0.6) msg = sim.pompe > 0 && pousse < 4 ? 'La vague allait te laisser derrière : le rider donne quelques coups de jambes pour rester avec elle.' :
+        'Tu surfes, la wing ouverte : c\'est la vague qui te porte. Tiens la wing d\'une main (' + tUne + ') : elle suivra le vent toute seule.';
       else if (videT > 1) msg = 'La wing ne tire pas : tiens la main arrière (' + bAr + '), sinon la planche se repose.';
       else if ((t.stall > 0.35 || v < vS * 0.98) && t.rideFrac < 0.6) msg = 'Trop lent, le foil décroche : ' + (mains && (ctl.sheet || 0) > 0.8 ? 'abats un peu (' + sousVent + ')' : tire + ', ou abats un peu') + ' pour reprendre de la vitesse.';
       // (dans les deux secondes qui suivent le décollage, la planche monte encore d'elle-même : on ne dit rien)
@@ -932,9 +949,9 @@
       else if (at < 38) msg = 'Face au vent : continue le virement ou abats, tu perds ta vitesse.';
       else if (basT > 5) msg = 'Tu voles bas : un peu de pied arrière (' + K('S', gAr) + ') pour monter vers le milieu du mât. Sans appui, la planche garde sa hauteur.';
       // la vague pousse et la wing est encore à deux mains : on dit comment la surfer (tant que le joueur ne l'a pas fait)
-      else if (pousseT > 1.5 && stats.bestSurf < 5) msg = 'La vague te pousse (' + Math.round(pousse) + ' kg) : pour la surfer, tiens la wing d\'une main (' + tUne + '). Elle suivra le vent sans te tirer.';
+      else if (pousseT > 1.5 && stats.bestSurf < 5) msg = 'La vague te pousse : pour la surfer, tiens la wing d\'une main (' + tUne + '). Elle suivra le vent sans te tirer.';
       else {
-        var tips = SEA[S.sea].H > 0 ? TIPS_SWELL.concat(TIPS) : TIPS;
+        var tips = SEA[S.sea].H > 0 ? (curSpot.reel && curSpot.lieu.ouvert ? TIPS_BORD : []).concat(TIPS_SWELL, TIPS) : TIPS;
         tipT += 0.4; if (tipT > 14) { tipT = 0; tipI = (tipI + 1) % tips.length; }
         if (tipT < 6 && stats.time > 25 && calmeT > 4) { msg = tips[tipI % tips.length]; astuce = true; if (mains) msg = msg.replace('wing basse et reculée', 'main arrière à fond'); }      // une astuce ne vient qu'après quatre secondes sans conseil
       }

@@ -637,8 +637,10 @@
     this.horsVol = sim.tel.flying ? 0 : this.horsVol + dt;
     if (o.net || !o.actif) this.coteW = sim.sigma;
     else this.coteW = this.coteW < sim.sigma ? Math.min(sim.sigma, this.coteW + 6 * dt) : Math.max(sim.sigma, this.coteW - 6 * dt);
-    // au clavier, la carre reste où on l'a mise quand c'est elle qui tient le cap (en vol, Réaliste et Expert)
-    return this.poll(dt, { leanPersistent: sim.assist.trimK === 0 && !!o.actif, rollPersistent: sim.assist.rollTrimK === 0 && !!o.actif && this.horsVol < 1.5,
+    // au clavier, la carre reste où on l'a mise quand c'est elle qui tient le cap (en vol, Réaliste et Expert) ; sur une vague, c'est le rider qui le
+    // tient, et A/D choisissent sa ligne : relâchées, il y revient
+    var surLaVague = sim.surfN > 0.6 && sim.assist.surfK > 0;
+    return this.poll(dt, { leanPersistent: sim.assist.trimK === 0 && !!o.actif, rollPersistent: sim.assist.rollTrimK === 0 && !!o.actif && this.horsVol < 1.5 && !surLaVague,
                            cote: this.coteW, genoux: sim.tel.kn || 0 });
   };
   // Remplit ctl, ce que reçoit la simulation, à partir des commandes lues.

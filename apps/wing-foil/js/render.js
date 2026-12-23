@@ -222,7 +222,7 @@
     n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
     for (i = 0; i < n; i++) { var info = gl.getActiveUniform(p, i); u[info.name.replace('[0]', '')] = gl.getUniformLocation(p, info.name); }
     // unités de texture : toujours les mêmes
-    gl.useProgram(p); var T = { uTex: 0, uVag: 1, uCiel: 2, uEnv: 3, uFond: 4, uFondF: 4, uOmb: 5, uRel: 6, uSolC: 7, uImg: 9, uHalo: 10 };
+    gl.useProgram(p); var T = { uTex: 0, uVag: 1, uCiel: 2, uEnv: 3, uFond: 4, uFondF: 4, uOmb: 5, uRel: 6, uSolC: 7, uHou: 8, uImg: 9, uHalo: 10 };
     for (i in T) if (u[i]) gl.uniform1i(u[i], T[i]);
     return (this.progs[cle] = { p: p, u: u, na: attribs.length });
   };
@@ -1152,6 +1152,7 @@
     // ----- eau
     var wv = sim.wv || [], wk = this.wk, TWO_PI = 2 * Math.PI, nS = 0, nC = 3, swA = 0, slot, lv = LEVELS[this.level], L = this.light;
     for (i = 0; i < NWAVE * 4; i++) wk[i] = 0;
+    this.lireChamp(sim, wv);
     for (i = 0; i < wv.length; i++) {
       var w = wv[i];
       if (w.swell) { if (nS >= 3) continue; slot = nS++; swA += w.a; } else { if (nC >= NWAVE) continue; slot = nC++; }
@@ -1160,7 +1161,7 @@
     var lieu = this.reel && this.cote, uw = this.emploie(this.prog(['VS_EAU', 'FS_EAU'], ['aGrid'], (lv.hq ? 'HQ ' : '') + (this.ombres ? 'OMBRES ' : '') + (lieu ? 'LIEU' : ''))), gr = this.grilles[lv.hq ? 0 : 1];
     this.uAir(uw); this.uOndes(uw, origin);
     this.unite(3, this.env.t, true); if (uw.uOmbM) { gl.uniformMatrix4fv(uw.uOmbM, false, this.omb.M); gl.uniform1f(uw.uOmbPx, 1.6 / this.omb.n); this.unite(5, this.omb.t); }
-    gl.uniform2f(uw.uOrigin, origin[0], origin[2]); gl.uniform2f(uw.uGr, gr.a, gr.k); gl.uniform1f(uw.uSwA, swA);
+    gl.uniform2f(uw.uOrigin, origin[0], origin[2]); gl.uniform4f(uw.uGr, gr.a, gr.k, wv.length ? wv[0].kx / wv[0].k : 1, wv.length ? wv[0].kz / wv[0].k : 0); gl.uniform1f(uw.uSwA, swA);
     gl.uniform1f(uw.uFoam, swA > 0.05 ? clamp((sim.env.windSpeed - 6.5) / 5, 0, 1) : 0);
     gl.uniform1f(uw.uTime, sim.t % 4000); gl.uniform1f(uw.uPix, this.pixAng); gl.uniform1f(uw.uEnvT, this.env.n);
     gl.uniform2fv(uw.uWind, wind2); gl.uniform1f(uw.uW0, sim.env.windSpeed); gl.uniform1f(uw.uGust, sim.env.gust);
@@ -1180,9 +1181,13 @@
       gl.uniform4f(uw.uShA, O[0] - L[0] * hb / Ly, O[2] - L[2] * hb / Ly, 1.25, on * 0.45 / (1 + hb * 0.5));
       gl.uniform4f(uw.uShB, wingC[0] - L[0] * hwY / Ly, wingC[2] - L[2] * hwY / Ly, 1.9, on * 0.28 / (1 + hwY * 0.25));
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, gr.b); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); this.tire(gr);
+    // L'eau s'inscrit dans la profondeur : une crête cache le creux qui est derrière elle. (Jusqu'à la version 7.2, elle ne s'y inscrivait pas : à
+    // droite de l'axe de la grille, on voyait les creux à travers les crêtes, et la mer paraissait plate.)
+    gl.bindBuffer(gl.ARRAY_BUFFER, gr.b); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.depthMask(true); this.tire(gr); gl.depthMask(false);
 
     // ----- décalques posés sur l'eau : hauts-fonds et ressac autour des îles, marques, puis le sillage
+    // (rapprochés de l'œil d'un ou deux pixels : la grille de l'eau, faite de triangles plats, passe parfois un peu au-dessus de la vague exacte)
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-3, -8);
     var ud = this.emploie(this.prog(['VS_DEC', 'FS_DEC'], ['aP', 'aC'], lieu ? 'LIEU' : '')), sh2, nwv;
     this.uAir(ud); this.uOndes(ud, origin); gl.uniform2f(ud.uOrigin, origin[0], origin[2]); gl.uniform1f(ud.uTime, sim.t % 4000); gl.uniform3fv(ud.uLum, this.solEau);
     function decal(s) {
@@ -1200,6 +1205,8 @@
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12); gl.drawArrays(gl.TRIANGLES, 0, nwv);
     }
 
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+
     // ----- les hublots de la wing : du film transparent, on voit l'eau et le ciel au travers
     for (i = 0; i < riders.length; i++) {
       f = riders[i].fig; if (!f.hubM || !f.mHublot) continue;
@@ -1216,7 +1223,7 @@
         d[i * 6 + 4] = (p.g ? 0.17 : 0.80) * (1 - a1) * (p.g ? Math.min(1, a1 * 6) : 1); d[i * 6 + 5] = p.g;
       }
       var up = this.emploie(this.prog(['VS_PT', 'FS_PT'], ['aP', 'aA']));
-      this.uAir(up); gl.uniformMatrix4fv(up.uVP, false, this.vp); gl.uniform3fv(up.uCam, this.camPos); gl.uniform1f(up.uScale, this.haut * 0.5 / Math.tan(this.fovA / 2));
+      this.uAir(up); gl.uniformMatrix4fv(up.uVP, false, this.vp); gl.uniform3fv(up.uCam, this.camPos); gl.uniform3fv(up.uOeil, this.camPos); gl.uniform1f(up.uScale, this.haut * 0.5 / Math.tan(this.fovA / 2));
       gl.bindBuffer(gl.ARRAY_BUFFER, this.ptBuf); gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, n * 6), gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16); gl.drawArrays(gl.POINTS, 0, n);
     }
@@ -1227,6 +1234,24 @@
   FoilRenderer.prototype.uOndes = function (u, origin) {
     var gl = this.gl, c = this.cote; gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform4fv(u.uWk, this.wk); if (u.uCam) gl.uniform3fv(u.uCam, this.camPos);
     if (c && u.uFoR) { gl.uniform4f(u.uFoR, c.coin - origin[0], c.coin - origin[2], 1 / c.cote, 0); this.unite(4, c.tFond); }
+    if (u.uHo) gl.uniform4fv(u.uHo, this.ho);
+    if (u.uHoR) { var h = this.champ; if (h) { gl.uniform4f(u.uHoR, h.x0 - origin[0], h.x0 - origin[2], 1 / h.pas, 1); gl.uniform2f(u.uHoP, h.min, h.max - h.min); this.unite(8, this.tHou); } else gl.uniform4f(u.uHoR, 0, 0, 1, 0); }
+  };
+  // Ce que le fond fait à la houle (js/houle.js), pour les programmes graphiques : une image de 512 × 256, refaite quand la houle change.
+  // À gauche : retard de phase sur 24 bits (rouge, vert, bleu) et hauteur (alpha, 0 à 2) ; à droite : la forme (rouge, vert).
+  FoilRenderer.prototype.lireChamp = function (sim, wv) {
+    var gl = this.gl, h = sim.champ || null, i, j, n, q, d, v, e, k = this.ho = this.ho || new Float32Array(4), nS = 0;
+    k[0] = k[1] = k[2] = k[3] = 0; for (i = 0; i < wv.length && nS < 3; i++) if (wv[i].swell) { if (nS === 0) { k[2] = h ? 0 : wv[i].bc; k[3] = h ? 0 : wv[i].bs; } else k[nS - 1] = wv[i].ro; nS++; }
+    if (h === (this.champ || null)) return;
+    this.champ = h; if (!h) return;
+    n = h.n; d = new Uint8Array(n * n * 8); e = h.max - h.min || 1; h.max = h.min + e;
+    for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
+      q = i * n + j; v = Math.round((h.psi[q] - h.min) / e * 16777215); var a = (i * 2 * n + j) * 4, b = a + n * 4;
+      d[a] = v >> 16; d[a + 1] = (v >> 8) & 255; d[a + 2] = v & 255; d[a + 3] = Math.round(clamp(h.A[q] / 2, 0, 1) * 255);
+      d[b] = Math.round(128 + 255 * h.bc[q]); d[b + 1] = Math.round(128 + 255 * h.bs[q]); d[b + 3] = 255;
+    }
+    if (this.tHou) gl.deleteTexture(this.tHou);
+    this.tHou = this.texture(2 * n, d, false, false, { h: n, net: true });
   };
 
   root.FoilRenderer = FoilRenderer;

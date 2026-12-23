@@ -395,10 +395,10 @@
     'garde-portes': [0, 2, 4],
     'garde-banane': [180, 210, 300],
     'garde-triangle': [120, 145, 210],
-    'lecap-large': [125, 140, 200],
-    'lecap-dix': [22.5, 20.5, 16],
-    'lecap-descente': [205, 285, 440],
-    'lecap-triangle': [115, 130, 180]
+    'lecap-large': [130, 150, 200],
+    'lecap-dix': [22, 20, 16],
+    'lecap-descente': [215, 300, 440],
+    'lecap-triangle': [120, 135, 180]
   };
   (function () { for (var k in SEUILS) if (EPREUVES[k]) EPREUVES[k].seuils = SEUILS[k]; })();
   // au milieu de ses marques : la place d'une épreuve sur la carte du lieu

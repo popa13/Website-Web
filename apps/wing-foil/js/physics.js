@@ -231,21 +231,26 @@
     // reflexTau : temps de réaction des appuis ; leanTau : temps de réaction du corps face à la wing
     // swimMin   : après une chute, temps pour rejoindre la planche et récupérer la wing ; mountDur : durée de la remontée
     // waveK     : part de la pente de la houle que le rider accompagne de lui-même (il garde la planche parallèle à l'eau
-    //             qu'il a sous lui) ; waveTau : le temps qu'il met à s'y régler ; waveAv : de combien il la voit venir (s)
+    //             qu'il a sous lui) ; waveTau : le temps qu'il met à s'y régler ; waveAv : de combien il la voit venir (s) ;
+    //             waveKs : ce qu'il prend, en une seconde ou deux, d'une pente qui dure (sur la face d'une vague qu'il descend)
+    // surfK     : sur une vague, la wing dans une main ou les mains relâchées, il y tient sa place de lui-même et le stick choisit sa ligne (0 : tout est au
+    //             joueur) ; surfH : il revient doucement vers le milieu du mât (radians par mètre d'écart ; en Assisté, qui tient déjà la hauteur, pendant
+    //             ses coups de jambes seulement) ; surfP : quand elle va le laisser derrière, il pompe des jambes de lui-même (secondes de souffle, regagnées
+    //             ensuite ; 0 : c'est au joueur de pomper)
     // amorti    : ce que le rider rattrape quand la planche retombe ou pique du nez (1 : les seuils de chute réels)
     // appuiMax  : jusqu'où il porte son poids, en avant ou en arrière du milieu de ses pieds (m) ; en Assisté, il avance ou recule les pieds ;
     //             appuiPas : la même chose pendant un changement de pieds
     if (level === 'assiste' || level === 'debutant') {
       return { level: 'assiste', trimK: 0.22, heightK: 0.12, hTarget: 0.55, rollTrimK: 1.2, heelAuto: 1, eqK: 1, eqTau: 0.3,
-               reflexTau: 0.05, leanTau: 0.10, autoFlip: true, autoFeet: true, liftoffTrim: true, swimMin: 1.5, mountDur: 2.2, waveK: 1, waveTau: 0.2, waveAv: 0.45, amorti: 1.7, appuiMax: 0.48, appuiPas: 0.24 };
+               reflexTau: 0.05, leanTau: 0.10, autoFlip: true, autoFeet: true, liftoffTrim: true, swimMin: 1.5, mountDur: 2.2, waveK: 1, waveTau: 0.2, waveAv: 0.45, waveKs: 1, surfK: 1, surfH: 0.06, surfP: 8, amorti: 1.7, appuiMax: 0.48, appuiPas: 0.24 };
     }
     if (level === 'expert') {
       return { level: 'expert', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0, heelAuto: 0.2, eqK: 1, eqTau: 1.5,
-               reflexTau: 0.14, leanTau: 0.35, autoFlip: false, autoFeet: false, liftoffTrim: false, swimMin: 3.5, mountDur: 3.8, waveK: 0.45, waveTau: 0.5, amorti: 1, appuiMax: 0.35, appuiPas: 0.10 };
+               reflexTau: 0.14, leanTau: 0.35, autoFlip: false, autoFeet: false, liftoffTrim: false, swimMin: 3.5, mountDur: 3.8, waveK: 0.65, waveTau: 0.35, waveAv: 0.25, waveKs: 0.5, surfK: 0, surfH: 0, surfP: 0, amorti: 1, appuiMax: 0.35, appuiPas: 0.10 };
     }
     // « réaliste » : la hauteur de vol se pilote au pied avant / pied arrière, comme en vrai
     return { level: 'realiste', trimK: 0, heightK: 0, hTarget: 0.5, rollTrimK: 0, heelAuto: 0.4, eqK: 1, eqTau: 0.5,
-             reflexTau: 0.08, leanTau: 0.20, autoFlip: false, autoFeet: false, liftoffTrim: false, swimMin: 2.5, mountDur: 3.2, waveK: 0.7, waveTau: 0.3, amorti: 1, appuiMax: 0.35, appuiPas: 0.10 };
+             reflexTau: 0.08, leanTau: 0.20, autoFlip: false, autoFeet: false, liftoffTrim: false, swimMin: 2.5, mountDur: 3.2, waveK: 0.85, waveTau: 0.2, waveAv: 0.3, waveKs: 1, surfK: 1, surfH: 0.06, surfP: 8, amorti: 1, appuiMax: 0.35, appuiPas: 0.10 };
   }
 
   // ------------------------------------------------------------------
@@ -491,7 +496,7 @@
     this.obstacles = [];
     // Un lieu réel (js/lieux.js), ou null (eau profonde partout) : prof(x, z) hauteur d'eau, houle(x, z) part de la houle, vent(x, z)
     // part du vent, courant [x, z] en m/s, eauLibre(x, z, vent) un endroit d'où repartir.
-    this.lieu = null; this._kh = 1; this._kc = 1;
+    this.lieu = null; this.champ = null; this.vg = { ph: 0, a: 0, c: 0, cap: 0, k: 0 };
     this.setGear(opts.gear || 'freeride');
     this.reset({});
   }
@@ -530,9 +535,13 @@
   };
 
   // ------------------------------------------------------------------
-  // Mer : clapot (ondes courtes) + houle (ondes de gravité en eau profonde, ω² = g·k)
-  //   élévation      η = Σ a·cos(k·x − ω·t + φ)
-  //   vitesse de l'eau   horizontale a·ω·cos(…)·e^{k·y} dans le sens de l'onde, verticale a·ω·sin(…)·e^{k·y}
+  // Mer : clapot (ondes courtes) + houle (ondes de gravité, ω² = g·k·th(k·h))
+  //   élévation      η = Σ a·cos θ,  θ = k·x − ω·t + φ
+  //   vitesse de l'eau   horizontale a·ω·cos θ·ch(k·(y+h))/sh(k·h) dans le sens de l'onde, verticale a·ω·sin θ·sh(k·(y+h))/sh(k·h) ;
+  //                      en eau profonde, les deux rapports valent e^{k·y}. y se compte depuis la surface, là où elle est.
+  // L'onde principale de la houle porte deux harmoniques liées (elles courent avec elle) : η = a·[cos θ + b·cos(2θ+Φ) + b²·cos(3θ+2Φ)].
+  // En eau profonde b = k·a/2, Φ = 0 (Stokes : crêtes un peu pointues, creux plats). Dans un lieu réel, le fond la ralentit, la dresse
+  // et la penche vers l'avant : js/houle.js donne en chaque point le retard de phase psi, la hauteur A et la forme (b, Φ).
   // ------------------------------------------------------------------
   var CHOP = [
     { a: 1.00, kx: 0.42, kz: 0.19, om: 2.10, ph: 0.3 },
@@ -540,13 +549,15 @@
     { a: 0.35, kx: 1.31, kz: -0.52, om: 3.70, ph: 4.1 },
     { a: 0.20, kx: 0.80, kz: 2.10, om: 4.70, ph: 2.6 }
   ];
+  // Une houle : une onde principale, et deux autres, plus faibles, de périodes et de directions voisines. Leur somme fait des séries : quelques
+  // vagues plus hautes, puis quelques-unes plus basses.
   var SWELL = [
-    { a: 0.80, T: 1.00, d: 0, ph: 0.9 },
-    { a: 0.34, T: 0.80, d: 18 * DEG, ph: 3.7 },
-    { a: 0.20, T: 1.22, d: -14 * DEG, ph: 5.2 }
+    { a: 0.92, T: 1.00, d: 0, ph: 0.9 },
+    { a: 0.18, T: 0.86, d: 12 * DEG, ph: 3.7 },
+    { a: 0.11, T: 1.17, d: -9 * DEG, ph: 5.2 }
   ];
   // Vagues à surfer (env.swellKind = 'surf') : presque une seule onde, aux crêtes longues. Les deux autres la font
-  // varier d'une vague à l'autre sans casser sa face (la houle ordinaire mêle trois ondes : ses faces vont et viennent).
+  // varier d'une vague à l'autre sans casser sa face.
   var SURF = [
     { a: 0.94, T: 1.00, d: 0, ph: 0.9 },
     { a: 0.15, T: 0.87, d: 10 * DEG, ph: 3.7 },
@@ -554,51 +565,96 @@
   ];
   FoilSim.prototype.buildSea = function () {
     var e = this.env, w = [], i, c;
-    this._sc = e.chop; this._sh = e.swellH; this._sT = e.swellT; this._sd = e.swellDir; this._swd = e.windDir; this._sk = e.swellKind;
+    this._sc = e.chop; this._sh = e.swellH; this._sT = e.swellT; this._sd = e.swellDir; this._swd = e.windDir; this._sk = e.swellKind; this._sl = this.lieu;
+    this.champ = null;
     if (e.swellH > 0) {
       var dir = (e.swellDir === null || e.swellDir === undefined) ? e.windDir + Math.PI : e.swellDir;
-      var ondes = e.swellKind === 'surf' ? SURF : SWELL;
+      var ondes = e.swellKind === 'surf' ? SURF : SWELL, om1 = 2 * Math.PI / (e.swellT * ondes[0].T), aS = 0;
       for (i = 0; i < ondes.length; i++) {
         c = ondes[i];
-        var om = 2 * Math.PI / (e.swellT * c.T), kk = om * om / G, th = dir + c.d;
-        w.push({ a: 0.5 * e.swellH * c.a, kx: kk * Math.sin(th), kz: -kk * Math.cos(th), om: om, ph: c.ph, k: kk,
-                 dx: Math.sin(th), dz: -Math.cos(th), swell: true });
+        var om = 2 * Math.PI / (e.swellT * c.T), kk = om * om / G, th = dir + c.d, am = 0.5 * e.swellH * c.a, dx = Math.sin(th), dz = -Math.cos(th);
+        // l'eau porte la vague : là où il y a du courant, ses crêtes avancent sur le fond à leur vitesse sur l'eau, plus celle de l'eau. La période
+        // demandée est celle que voit quelqu'un qui dérive avec l'eau (sg) ; vue de la rive (om), elle est plus longue quand la vague remonte le courant.
+        var cour = this.lieu && this.lieu.courant ? this.lieu.courant[0] * dx + this.lieu.courant[1] * dz : 0;
+        w.push({ a: am, kx: kk * dx, kz: kk * dz, om: om + kk * cour, sg: om, cour: cour, ph: c.ph, k: kk,
+                 dx: dx, dz: dz, swell: true, ro: om / om1, forme: i === 0 }); aS += am;
       }
+      if (this.lieu && this.lieu.lever) this.champ = this.lieu.lever(dir + ondes[0].d, om1, w[0].a, aS);
     }
     if (e.chop > 0) {
       for (i = 0; i < CHOP.length; i++) {
         c = CHOP[i];
         var kc = Math.sqrt(c.kx * c.kx + c.kz * c.kz);
-        w.push({ a: 0.5 * e.chop * c.a, kx: c.kx, kz: c.kz, om: c.om, ph: c.ph, k: kc, dx: c.kx / kc, dz: c.kz / kc, swell: false });
+        w.push({ a: 0.5 * e.chop * c.a, kx: c.kx, kz: c.kz, om: c.om, sg: c.om, cour: 0, ph: c.ph, k: kc, dx: c.kx / kc, dz: c.kz / kc, swell: false, ro: 0, forme: false });
       }
     }
-    this.wv = w;
+    // les valeurs locales de chaque onde (voir ici) : au large, celles de l'eau profonde
+    for (i = 0; i < w.length; i++) { c = w[i]; c.lx = c.kx; c.lz = c.kz; c.lp = c.ph; c.la = c.a; c.lk = c.k; c.ux = c.dx; c.uz = c.dz; c.q = 0; c.bc = c.forme ? Math.min(0.2, 0.5 * c.k * c.a) : 0; c.bs = 0; }
+    this.wv = w; this._hf = 1e3;
+    if (this.p) this.ici(this.p[0], this.p[2]);
   };
   FoilSim.prototype.checkSea = function () {
     var e = this.env;
-    if (e.chop !== this._sc || e.swellH !== this._sh || e.swellT !== this._sT || e.swellDir !== this._sd || e.windDir !== this._swd || e.swellKind !== this._sk) this.buildSea();
+    if (e.chop !== this._sc || e.swellH !== this._sh || e.swellT !== this._sT || e.swellDir !== this._sd || e.windDir !== this._swd || e.swellKind !== this._sk || this.lieu !== this._sl) this.buildSea();
   };
-  // élévation seule
-  // Dans un lieu réel (this.lieu, voir plus bas), la houle et le clapot sont plus ou moins forts selon l'endroit.
-  FoilSim.prototype.eta = function (x, z) {
-    var w = this.wv, n = w.length, t = this.t, s = 0, i, c, kh = 1, kc = 1;
-    if (this.lieu) { kh = this.lieu.houle(x, z); kc = clapotDe(kh); }
-    for (i = 0; i < n; i++) { c = w[i]; s += c.a * (c.swell ? kh : kc) * Math.cos(c.kx * x + c.kz * z - c.om * t + c.ph); }
-    return s;
+  // Autour du point (x, z), chaque onde de houle est une onde plane : on règle ici sa phase, sa longueur, sa hauteur et sa forme, d'après le
+  // fond. Appelé une fois par pas (le foil, la planche et la coque sont à moins de deux mètres). En eau profonde, il n'y a rien à faire.
+  FoilSim.prototype.ici = function (x, z) {
+    var w = this.wv, n = w.length, i, c, r, kc = 1;
+    if (!this.lieu) return;
+    kc = clapotDe(this.lieu.houle(x, z));
+    r = this.champ ? this.champ.lire(x, z) : null;
+    var psi, px, pz, A, bc, bs, h;
+    if (r) { psi = r[0]; px = r[1]; pz = r[2]; A = r[3]; bc = r[4]; bs = r[5]; h = Math.max(0.3, r[6]); this._hf = h; }
+    for (i = 0; i < n; i++) {
+      c = w[i];
+      if (!c.swell) { c.la = c.a * kc; continue; }
+      if (!r) continue;
+      c.lx = c.kx + c.ro * px; c.lz = c.kz + c.ro * pz; c.lp = c.ph + c.ro * (psi - px * x - pz * z); c.la = c.a * A;
+      c.lk = Math.sqrt(c.lx * c.lx + c.lz * c.lz) || 1e-6; c.ux = c.lx / c.lk; c.uz = c.lz / c.lk; c.q = c.lk * h > 9 ? 0 : Math.exp(-2 * c.lk * h);
+      if (c.forme) { c.bc = bc; c.bs = bs; }
+    }
   };
   // le clapot naît sur place : il ne tombe pas à zéro là où la houle n'entre pas
   function clapotDe(kh) { return 0.45 + 0.55 * Math.min(1, kh); }
-  // élévation + vitesse de l'eau au point (x, y, z) : résultat dans _eta, _ux, _uy, _uz
-  var _eta = 0, _ux = 0, _uy = 0, _uz = 0;
-  FoilSim.prototype.wave = function (x, z, y) {
-    var w = this.wv, n = w.length, t = this.t, i, c, ph, co, aw, am;
-    _eta = 0; _ux = 0; _uy = 0; _uz = 0;
+  // élévation seule, en n'importe quel point
+  FoilSim.prototype.eta = function (x, z) {
+    var w = this.wv, n = w.length, t = this.t, s = 0, i, c, th, co, si, wr, wi, r = null, kc = 1, psi = 0, A = 1, bc, bs;
+    if (this.lieu) { kc = clapotDe(this.lieu.houle(x, z)); if (this.champ) { r = this.champ.lire(x, z); psi = r[0]; A = r[3]; } }
     for (i = 0; i < n; i++) {
-      c = w[i]; ph = c.kx * x + c.kz * z - c.om * t + c.ph; co = Math.cos(ph);
-      am = c.a * (c.swell ? this._kh : this._kc);
-      _eta += am * co;
-      aw = am * c.om * (y < 0 ? Math.exp(c.k * y) : 1);
-      _ux += aw * co * c.dx; _uz += aw * co * c.dz; _uy += aw * Math.sin(ph);
+      c = w[i];
+      if (!c.swell) { s += c.a * kc * Math.cos(c.kx * x + c.kz * z - c.om * t + c.ph); continue; }
+      th = c.kx * x + c.kz * z - c.om * t + c.ph + c.ro * psi; co = Math.cos(th);
+      if (!c.forme) { s += c.a * A * co; continue; }
+      si = Math.sin(th); bc = r ? r[4] : c.bc; bs = r ? r[5] : c.bs; wr = bc * co - bs * si; wi = bc * si + bs * co;       // raison des harmoniques : b·e^{iΦ}·e^{iθ}
+      s += c.a * A * (co * (1 + wr + wr * wr - wi * wi) - si * (wi + 2 * wr * wi));
+    }
+    return s;
+  };
+  // élévation + vitesse de l'eau au point (x, y, z), près du dernier point donné à ici : résultat dans _eta, _ux, _uy, _uz
+  var _eta = 0, _ux = 0, _uy = 0, _uz = 0, _co = new Float64Array(16), _si = new Float64Array(16);
+  FoilSim.prototype.wave = function (x, z, y) {
+    var w = this.wv, n = w.length, t = this.t, i, c, th, co, si, wr, wi, w2r, w2i, e = 0, yy, E, q, d, aw, hu, hv, Q, D;
+    for (i = 0; i < n; i++) {
+      c = w[i]; th = c.lx * x + c.lz * z - c.om * t + c.lp; co = _co[i] = Math.cos(th); si = _si[i] = Math.sin(th);
+      if (c.forme) { wr = c.bc * co - c.bs * si; wi = c.bc * si + c.bs * co; e += c.la * (co * (1 + wr + wr * wr - wi * wi) - si * (wi + 2 * wr * wi)); }
+      else e += c.la * co;
+    }
+    _eta = e; _ux = 0; _uy = 0; _uz = 0;
+    yy = y < e ? y - e : 0;                                 // profondeur sous la surface, là où elle est
+    for (i = 0; i < n; i++) {
+      c = w[i]; co = _co[i]; si = _si[i]; aw = c.la * c.sg; E = yy < 0 ? Math.exp(c.lk * yy) : 1; q = c.q;
+      if (q > 0) { d = 1 / (1 - q); Q = q / E; hu = (E + Q) * d; hv = Math.max(0, E - Q) * d; } else { hu = E; hv = E; }
+      if (!c.forme) { _ux += aw * hu * co * c.ux; _uz += aw * hu * co * c.uz; _uy += aw * hv * si; continue; }
+      // l'onde principale et ses deux harmoniques, chacune avec sa propre décroissance vers le fond
+      wr = c.bc * co - c.bs * si; wi = c.bc * si + c.bs * co; w2r = co * wr - si * wi; w2i = co * wi + si * wr;           // cos(2θ+Φ)·b, sin(2θ+Φ)·b
+      var h2u = E * E, h2v = h2u, h3u = h2u * E, h3v = h3u, w3r = w2r * wr - w2i * wi, w3i = w2r * wi + w2i * wr;
+      if (q > 0) {
+        Q = q * q; D = 1 / (1 - Q); Q /= h2u; h2v = Math.max(0, h2u - Q) * D; h2u = (h2u + Q) * D;
+        Q = q * q * q; D = 1 / (1 - Q); Q /= h3u; h3v = Math.max(0, h3u - Q) * D; h3u = (h3u + Q) * D;
+      }
+      d = aw * (hu * co + 2 * h2u * w2r + 3 * h3u * w3r); _ux += d * c.ux; _uz += d * c.uz;
+      _uy += aw * (hv * si + 2 * h2v * w2i + 3 * h3v * w3i);
     }
   };
 
@@ -606,13 +662,126 @@
   // qu'on l'accompagne, n'y entre pas)
   var _sx = 0, _sz = 0;
   FoilSim.prototype.slopeAt = function (x, z, quand) {
-    var w = this.wv, n = w.length, t = quand === undefined ? this.t : quand, i, c, sn;
+    var w = this.wv, n = w.length, t = quand === undefined ? this.t : quand, i, c, th, co, si, sn, wr, wi, w2r, w2i;
     _sx = 0; _sz = 0;
     for (i = 0; i < n; i++) {
       c = w[i]; if (!c.swell) continue;
-      sn = c.a * this._kh * Math.sin(c.kx * x + c.kz * z - c.om * t + c.ph);
-      _sx -= sn * c.kx; _sz -= sn * c.kz;
+      th = c.lx * x + c.lz * z - c.om * t + c.lp; si = Math.sin(th); sn = si;
+      if (c.forme) { co = Math.cos(th); wr = c.bc * co - c.bs * si; wi = c.bc * si + c.bs * co; w2r = co * wr - si * wi; w2i = co * wi + si * wr; sn += 2 * w2i + 3 * (w2r * wi + w2i * wr); }
+      sn *= c.la; _sx -= sn * c.lx; _sz -= sn * c.lz;
     }
+  };
+
+  // Où l'on est sur la vague, au point (x, z), près du dernier point donné à ici. Résultat dans this.vg :
+  //   ph   place dans la vague, vue dans le sens où elle court : 0 sur la crête, π/2 au milieu de la face avant, ±π dans le creux, −π/2 au milieu du dos
+  //   a    demi-hauteur de la vague que l'on a sous soi (elle change d'une vague à l'autre : les séries), en mètres
+  //   c    sa vitesse sur l'eau (m/s) ; cap : la direction où elle court (radians, 0 = nord)
+  FoilSim.prototype.surLaVague = function (x, z) {
+    var w = this.wv, n = w.length, i, c, th, X = 0, Y = 0, V = this.vg, m = null;
+    for (i = 0; i < n; i++) { c = w[i]; if (!c.swell) continue; if (c.forme) m = c; th = c.lx * x + c.lz * z - c.om * this.t + c.lp; X += c.la * Math.cos(th); Y += c.la * Math.sin(th); }
+    if (!m) { V.a = 0; V.ph = 0; V.c = 0; return V; }
+    V.a = Math.sqrt(X * X + Y * Y); V.ph = Math.atan2(Y, X); V.c = m.om / m.lk - m.cour; V.cap = Math.atan2(m.ux, -m.uz); V.k = m.lk;
+    return V;
+  };
+
+  // ------------------------------------------------------------------
+  // Le surf : ce que le rider fait de lui-même sur une vague, la wing dans une main (ou les mains relâchées). Voir PHYSIQUE.md, section 7.
+  // Réglé sur un banc de 216 lâchers : six places sur la vague, trois vitesses, trois écarts de cap, quatre façons de tenir le stick.
+  // ------------------------------------------------------------------
+  var RIDE = {
+    // sur la face
+    place: 1.75,                                             // où il se tient (radians ; 0 : la crête, π/2 : le milieu de la face) : 100°, un peu plus bas
+    ligne: 0.15, dPlace: 0.45, dVit: 0.55, lent: 0.05,       // son angle avec le sens de la vague : à l'équilibre, par radian d'avance, par radian par seconde d'avance prise, et ce qu'il y ajoute à la longue
+    stick: 0.7,                                              // ce que le stick à fond ajoute à cet angle (radians)
+    // la vague perdue
+    frein: 0.095, jambe: 0.035, perd: 0.8,                   // ce que la planche freine et ce que rendent des coups de jambes, rapportés au poids ; ce qu'un virage d'un radian coûte de vitesse (m/s)
+    travers: 1.3, retour: 2.6,                               // l'angle auquel il la laisse passer, et la place, derrière elle, où il se retourne vers la suivante (radians)
+    // le geste
+    gain: 2.2, amorti: 0.45, carre: 0.95,                    // la carre par radian d'écart de cap, ce qu'il en retire quand la planche tourne déjà (s), et la plus grande qu'il prenne
+    abat: 1.2, prise: 4,                                     // temps qu'il se donne au plus pour abattre avant de lâcher la wing, puis pour se tourner dans le sens de la vague (s)
+    tangage: 5.6 * DEG, vPompe: 1.45                         // l'assiette de ses coups de jambes, entière jusqu'à cette vitesse (en vitesses de décrochage)
+  };
+
+  // Au moment où le joueur lâche la wing d'une main : y a-t-il une vague à prendre, et faut-il d'abord abattre vers elle ? (de 35 à 115° de son sens)
+  FoilSim.prototype.aPrendre = function () {
+    if (!(this.assist.surfK > 0) || !this.wv.length || !this.wv[0].swell || !this.tel.flying) return false;
+    var V = this.surLaVague(this.p[0], this.p[2]), e = wrapPi((this.tel.heading || 0) - V.cap); this.surfE = e; this.surfCote = e > 0 ? 1 : -1;
+    return V.a * V.k > 0.075 && Math.abs(e) > 35 * DEG && Math.abs(e) < 115 * DEG && this.wForceF > 100;
+  };
+
+  // Le rider est-il sur une vague à surfer ? En vol, la wing dans une main : à moins de 80° de son sens, et jusqu'à 115° dans les secondes où il la prend. Les
+  // mains seulement relâchées : à moins de 75° (au travers du vent, ouvrir la wing sert à ralentir, pas à partir sur une vague). Renvoie de 0 (non) à 1 : une
+  // houle trop plate pour porter un foil ne l'occupe presque pas (pente de la face sous 5 %), une vraie face, tout à fait (10 %). Met à jour this.vg,
+  // l'écart de cap surfE, et le côté où il coupe la vague : celui où il va déjà.
+  FoilSim.prototype.champSurf = function (foil, psi, Vh) {
+    if ((this.flag < 0.5 && this.mainsT < 0.8 && !(this.abatT > 0)) || foil < 0.6 || !this.wv.length || !this.wv[0].swell) { this.priseT = RIDE.prise; this.passe = false; this.ligne = 0; return 0; }
+    var V = this.surLaVague(this.p[0], this.p[2]), e = wrapPi(psi - V.cap); this.surfE = e;
+    if (Math.abs(e) > (this.passe || (this.priseT > 0 && (this.flag > 0.5 || this.abatT > 0)) ? 115 : (this.flag > 0.5 || this.surfN > 0 ? 80 : 75)) * DEG || Vh < 0.45 * V.c) { this.passe = false; return 0; }
+    if (Math.abs(e) > 0.12) this.surfCote = e > 0 ? 1 : -1;
+    return smooth01((V.a * V.k - 0.05) / 0.05);
+  };
+
+  // La vague va-t-elle le laisser derrière ? Sur le haut de la face, sur la crête et sur le dos, elle pousse moins que la planche ne freine : il n'y tient que
+  // par l'avance qu'il a. ph : sa place, d : la vitesse à laquelle elle change (rad/s), s : la pente de la vague au niveau du foil. Il passera
+  // devant si son élan (d²/2) vaut plus que ce qu'il perdra jusqu'à la place phe, où la vague le porte. (Mêmes équations que pour un pendule.)
+  function perdue(ph, d, s, om2) {
+    var D = RIDE.frein - RIDE.jambe, phe = s > D ? Math.asin(D / s) : Math.PI / 2;
+    if (ph > phe) return false;
+    return (d > 0 ? 0.5 * d * d : 0) < om2 * (D * (phe - ph) + s * (Math.cos(phe) - Math.cos(ph)));
+  }
+
+  // La route qu'il prend. Sur la face, il descend la vague dans son sens quand il traîne vers la crête, et coupe en travers quand il file vers le creux, ce
+  // qui le ralentit dans le sens de la vague sans rien lui faire perdre de sa vitesse : il se tient là où elle pousse le plus. S'il l'a perdue, rester dans
+  // son sens, ce serait remonter une pente : il la laisse filer en travers, et se retourne à temps vers la suivante. Rend la carre (−1 à 1). pl : celle que
+  // demande le joueur ; en : la valeur de champSurf.
+  FoilSim.prototype.tenirLaVague = function (dt, psi, psiDot, Vh, pl, en) {
+    var A = this.assist, V = this.vg, dv = V.k * (Vh * Math.cos(this.surfE) - V.c), av = wrapPi(V.ph - RIDE.place), g, cap, d, fort, lim, r;
+    this.priseT = Math.max(0, this.priseT - dt);
+    if (this.passe) { if (V.ph > 1 ? V.ph < RIDE.retour : V.ph < -RIDE.retour) { this.passe = false; this.priseT = RIDE.prise; } }
+    else if (this.abatT <= 0 && V.ph > 0.3 - RIDE.retour && V.ph < 0.95) {
+      // (s'il est encore en travers, on compte d'abord le temps de tourner dans son sens, à un radian par seconde, et ce qu'il y perd)
+      var e = Math.abs(this.surfE), mc = e > 0.05 ? Math.sin(e) / e : 1;
+      if (perdue(V.ph + V.k * (Vh * mc - V.c) * e, V.k * (Vh - RIDE.perd * e - V.c), 0.9 * V.a * V.k, G * V.k)) {
+        this.passe = true; this.passeCote = this.surfCote;
+        // quand le vent souffle en travers de la vague, il ne la laisse passer que du côté où le vent l'emmène : de l'autre, il serait face au vent
+        var am = wrapPi(V.cap - this.env.windDir - Math.PI); if (Math.abs(am) > 0.35) this.passeCote = am > 0 ? -1 : 1;
+      }
+    }
+    if (Math.abs(av) < 1.2) this.ligne = clamp(this.ligne + RIDE.lent * av * dt, 0, 0.8);
+    g = this.passe ? RIDE.travers : clamp(RIDE.ligne + this.ligne + RIDE.dPlace * av + RIDE.dVit * dv, 0, 0.95);
+    // le stick du joueur choisit la ligne : il écarte la planche de celle du rider, d'autant plus qu'il est poussé loin ; lâché, elle y revient
+    cap = V.cap + clamp((this.passe ? this.passeCote : this.surfCote) * g + RIDE.stick * (this.passe ? 0.4 : 1) * pl, -1.35, 1.35);
+    // la wing encore à deux mains, il ne passe pas le vent arrière : elle se retrouverait du mauvais côté
+    if (this.flag < 0.5) { var vAr = this.env.windDir + Math.PI, bord = wrapPi(psi - vAr) < 0 ? -1 : 1; if (wrapPi(cap - vAr) * bord < 0.08) cap = vAr + 0.08 * bord; }
+    d = wrapPi(cap - psi); fort = Math.abs(d) > 0.3; lim = fort ? RIDE.carre : 0.6;
+    if (Math.abs(this.surfE) < 0.3 && !this.passe) this.priseT = 0;
+    r = clamp((fort ? RIDE.gain : 1.5) * d - RIDE.amorti * psiDot, -lim, lim);
+    // stick à fond et tenu : le joueur quitte la vague, et sa carre redevient celle du vol ordinaire
+    this.quitT = Math.abs(pl) > 0.9 ? this.quitT + dt : 0;
+    en *= A.surfK * (1 - smooth01((this.quitT - 1.2) / 0.4));
+    return clamp(pl * (1 - en) + r * en, -1, 1);
+  };
+
+  // Coups de jambes pour rester avec la vague. Quand elle va le laisser derrière, quand elle le double sur la face, ou quand il attend la suivante dans le creux,
+  // elle ne pousse pas assez et la planche ralentit. Un rider qui surfe pompe alors deux ou trois fois, sans y penser. Rend la flexion des
+  // jambes (0 à 1) et règle pompTg, l'assiette que ses pieds donnent en même temps : la planche se cabre quand elle monte et pique quand elle redescend (en physique
+  // avancée, les jambes seules ne prolongent presque pas le vol). C'est le pumping du joueur, avec les mêmes forces et le même rendement ; il s'arrête quand la vague porte, quand
+  // le souffle manque (surfP secondes), quand la planche est trop gîtée, ou quand le joueur appuie sur le pied avant pour descendre.
+  FoilSim.prototype.coupsDeJambes = function (dt, u) {
+    var A = this.assist, V = this.vg, veut = false, Vh, vs, c;
+    this.pompTg = 0;
+    if (A.surfP > 0 && this.surfN > 0.6 && (this.flag > 0.9 || this.mainsT > 0.8) && this.souffle > 0 && !(u.crouch > 0.05) && !(u.lean > 0.7) && Math.abs(this.surfE) < 1.9 && Math.abs(this.tel.roll || 0) < 24 * DEG) {
+      Vh = Math.sqrt(this.v[0] * this.v[0] + this.v[2] * this.v[2]); vs = Vh * Math.cos(this.surfE);
+      veut = this.passe || (V.ph < 0.9 ? vs < (1 + 0.14 * (1 - Math.max(0, V.ph) / 0.9)) * V.c : V.ph > 2.7 ? Vh < 1.45 * this.geo.vStall : vs < 0.9 * V.c && Vh < 1.9 * this.geo.vStall);
+    }
+    if (!veut && this.pompe <= 0) { this.souffle = Math.min(A.surfP, this.souffle + 0.5 * dt); return 0; }
+    this.pompe += 1.7 * dt; this.souffle -= dt; c = 2 * Math.PI * this.pompe;
+    if (this.model === 'avance') {      // (l'assiette compte comme le carré de la vitesse : plus on va vite, moins le pied a besoin de bouger)
+      Vh = Math.sqrt(this.v[0] * this.v[0] + this.v[2] * this.v[2]); vs = RIDE.vPompe * this.geo.vStall / Math.max(Vh, 1);
+      this.pompTg = -RIDE.tangage * Math.min(1, vs * vs) * Math.sin(c + 4.28);
+    }
+    if (this.pompe >= 1) this.pompe = 0;
+    return 0.5 - 0.5 * Math.cos(c);
   };
 
   // rayon d'un obstacle dans la direction (dx, dz)
@@ -651,7 +820,7 @@
 
   // état de l'eau en un point (pour les tests et le rendu) : élévation et vitesse de l'eau
   FoilSim.prototype.waterAt = function (x, z, y) {
-    this.wave(x, z, y === undefined ? 0 : y);
+    this.ici(x, z); this.wave(x, z, y === undefined ? 0 : y);
     return { eta: _eta, ux: _ux, uy: _uy, uz: _uz };
   };
 
@@ -718,7 +887,7 @@
     this._flipHeld = false; this._feetHeld = false;
     this.thetaI = 0; this.butee = 0; this.phiI = 0; this.phiFF = 0; this.kHeel = 0.5; this.betaDes = 0; this.betaI = 0;
     this.flag = 0; this.flagWant = false;          // wing à une main : avancement du geste (0 à 1), et ce que le joueur demande
-    this.thetaW = 0; this.wavePw = 0;              // pente de la houle accompagnée par le rider ; puissance reçue de la vague (lissée)
+    this.surfE = 0; this.surfCote = side; this.surfN = 0; this.mainsT = 0; this.pompe = 0; this.pompTg = 0; this.priseT = 0; this.abatT = 0; this.passe = false; this.passeCote = side; this.ligne = 0; this.quitT = 0; this.souffle = this.assist.surfP; this.pentF = 0; this.thetaS = 0; this.thetaW = 0; this.wavePw = 0;              // pente de la houle accompagnée par le rider ; puissance reçue de la vague (lissée)
     this.eqLf = 0.8 * geo.M * G; this.eqXf = 0;                          // charge du foil et incidence « gîte × dérive », telles que le rider les ressent (lissées)
     if (flying) this.eqCurve();
     this.thetaEq = flying ? eqPitch(geo, V, this.eqLf, 0) * this.assist.eqK : 0;     // assiette d'équilibre tenue par le rider
@@ -1016,7 +1185,7 @@
     u = u || NOCTL;
     S.t += dt;
     S.checkSea();
-    if (S.lieu) { S._kh = S.lieu.houle(S.p[0], S.p[2]); S._kc = clapotDe(S._kh); } else { S._kh = 1; S._kc = 1; }
+    S.ici(S.p[0], S.p[2]);
     if (S.crashed) {
       S.crashT += dt;
       var kd = expK(dt, 0.35);
@@ -1058,9 +1227,13 @@
       S.flagWant = wantFlag;
       var chg = !wantFlag && S.flag > 0.5 && S.flipT <= 0 && !!S.tel.windSide && S.tel.aws > 2 && S.tel.windSide !== S.sigma;
       if (chg) S.sigma = S.tel.windSide;
-      S.events.push({ type: wantFlag ? 'flag' : 'unflag', t: S.t, side: S.sigma, change: chg });
+      S.abatT = wantFlag && S.flag < 0.01 && S.aPrendre() ? RIDE.abat : 0;
+      S.events.push({ type: wantFlag ? 'flag' : 'unflag', t: S.t, side: S.sigma, change: chg, abat: S.abatT > 0 });
     }
-    S.flag = wantFlag ? Math.min(1, S.flag + dt / 0.35) : Math.max(0, S.flag - dt / 0.45);
+    // Lancé en travers d'une vague, un rider ne lâche pas la wing d'abord : il abat, wing encore fermée, et ne la lâche qu'une fois tourné dans le sens de la
+    // vague. La traction qu'elle donne pendant ce virage est ce qui le met devant la crête.
+    if (S.abatT > 0) { S.abatT -= dt; if (!wantFlag || Math.abs(S.surfE) < 0.5 || Math.abs(S.tel.twa || 0) > 168 * DEG || S.wForceF < 60) S.abatT = 0; }
+    S.flag = wantFlag && S.abatT <= 0 ? Math.min(1, S.flag + dt / 0.35) : Math.max(0, S.flag - dt / 0.45);
     var fl = smooth01(S.flag);
 
     var heelside = (S.sigma === S.stance);
@@ -1088,7 +1261,9 @@
     S.sheet += ds;
     S.sheetRate += (ds / dt - S.sheetRate) * expK(dt, 0.03);
 
-    var sT = geo.sMax - clamp(u.crouch || 0, 0, 1) * (1 - ks) * (geo.sMax - geo.sMin);
+    // (mainsT : depuis combien de temps les mains ne tirent plus sur la wing, sans pomper non plus)
+    S.mainsT = (u.sheet || 0) <= 0.12 || (u.grip !== undefined && u.grip !== null && u.grip <= 0.25) ? ((u.crouch || 0) > 0.05 ? 0 : S.mainsT + dt) : 0;
+    var sT = geo.sMax - clamp(Math.max(u.crouch || 0, S.coupsDeJambes(dt, u)), 0, 1) * (1 - ks) * (geo.sMax - geo.sMin);
     var sAcc = clamp(256 * (sT - S.s) - 28.8 * S.sVel, -14, 14);
     S.sVel = clamp(S.sVel + sAcc * dt, -0.9, 0.9);
     S.s += S.sVel * dt;
@@ -1414,7 +1589,8 @@
     var lean = clamp(u.lean || 0, -1, 1) * (1 - 0.7 * ks);
     if (foil > 0.5) {
       if (A.trimK > 0) {
-        var dTh = -A.trimK * (S.hRate + lean * 0.9);        // manche = taux de montée demandé
+        // manche = taux de montée demandé (pendant ses propres coups de jambes, il laisse la planche monter et descendre : voir thetaS)
+        var dTh = -A.trimK * ((S.pompe > 0 ? 0 : S.hRate) + lean * 0.9);
         if (A.heightK > 0) dTh += A.heightK * (A.hTarget * geo.gear.mast.len - boardH) * (1 - Math.abs(lean));
         if (Math.abs(S.butee) > 0.98 && S.butee * dTh < 0) dTh *= 0.15;                // appui déjà au maximum : en demander plus ne ferait que dépasser ensuite
         S.thetaI = clamp(S.thetaI + dTh * dt, -6 * DEG, 11 * DEG);
@@ -1445,20 +1621,30 @@
     // au-dessus de l'eau (au premier ordre : la surface monte et l'eau monte avec elle). La part qu'il prend (waveK) et
     // le temps qu'il y met (waveTau) dépendent du niveau ; le reste est aux appuis du joueur. Sur une face que l'on
     // descend à la vitesse de la vague, c'est ce qui laisse la portance pencher vers l'avant : on surfe.
-    // Au niveau Assisté, il la regarde venir (waveAv, en secondes) : il pousse sur le pied avant un peu avant la crête, au lieu de
-    // réagir une fois dessus. Sans cela, en allant à la rencontre d'une houle, la planche montait la face, sautait la crête et enfournait.
+    // Il la regarde venir (waveAv, en secondes, moins loin quand le niveau monte) : il pousse sur le pied avant un peu avant la crête, au lieu
+    // de réagir une fois dessus. Sans cela, en allant à la rencontre d'une houle, la planche montait la face, sautait la crête et enfournait.
     var penteW = slopeA;
     if (A.waveAv > 0 && S.env.swellH > 0 && Vh > 1.5) {
       S.slopeAt(Ox + S.v[0] * A.waveAv, Oz + S.v[2] * A.waveAv, S.t + A.waveAv); penteW = (_sx * S.v[0] + _sz * S.v[2]) / Vh;
     }
-    S.thetaW += (A.waveK * Math.atan(penteW) * foil * (1 - ks) - S.thetaW) * expK(dt, A.waveTau);
-    var thetaCmd = S.thetaI + S.thetaW + (lean > 0 ? S.thetaEq - lean * 6.5 * DEG : Math.min(S.thetaEq - lean * 9 * DEG, 9 * DEG));
+    // Une pente qui dure (on descend une face à la vitesse de la vague), le rider finit par la prendre tout entière, ou presque : l'eau, au
+    // niveau du foil, monte un peu moins vite que la surface, dans le rapport e^(−k·profondeur) ; c'est cette part-là qui garde la hauteur.
+    S.pentF += (Math.atan(penteW) - S.pentF) * expK(dt, 1.2);
+    var kF = S.wv.length ? Math.exp(-S.wv[0].lk * Math.max(0, geo.gear.mast.len - boardH)) : 1;
+    S.thetaW += ((A.waveK * Math.atan(penteW) + A.waveKs * (kF - A.waveK) * S.pentF) * foil * (1 - ks) - S.thetaW) * expK(dt, A.waveTau);
+    // Sur une vague, la wing dans une main, il a l'esprit libre : sans appui du joueur, il revient doucement vers le milieu du mât (surfH ; en
+    // Assisté, il tient déjà sa hauteur partout)
+    var enSurf = S.surfN = S.champSurf(foil, psi, Vh);
+    S.thetaS += ((enSurf > 0 && A.surfH > 0 && (!(A.trimK > 0) || S.pompe > 0) ? enSurf * clamp(A.surfH * (0.52 * geo.gear.mast.len - boardH) - 0.35 * A.surfH * S.hRate, -2.5 * DEG, 2.5 * DEG) * smooth01(1 - Math.abs(lean) / 0.25) : 0) - S.thetaS) * expK(dt, 0.25);
+    var thetaCmd = S.thetaI + S.thetaW + S.thetaS + S.pompTg + (lean > 0 ? S.thetaEq - lean * 6.5 * DEG : Math.min(S.thetaEq - lean * 9 * DEG, 9 * DEG));
 
     // --- consigne de gîte (roulis)
     // La force latérale de la wing est reprise en partie par l'inclinaison du foil (contre-gîte),
     // en partie par le mât (légère dérive), le corps du rider se penchant au vent pour équilibrer.
     // Quand le corps arrive en butée, la planche gîte davantage.
     var rollIn = clamp(u.roll || 0, -1, 1) * (1 - 0.75 * ks);
+    // sur une vague, la wing dans une main (ou les mains relâchées), il garde sa place de lui-même
+    if (enSurf > 0 && A.surfK > 0) rollIn = S.tenirLaVague(dt, psi, psiDot, Vh, rollIn, enSurf);
     var Ylat = Fwx * rhx + Fwz * rhz;
     var Tfwd = (Fwx + Fdx) * fhx + (Fwz + Fdz) * fhz;
     var Fvert = Wt - Fwy;
@@ -1508,11 +1694,13 @@
     var MdesR = (Kpr * (phiCmd - phi) - Kdr * wx) * gR;
     // Deux actionneurs : (a) l'appui talons/orteils, rapide mais limité à la longueur du pied ;
     // (b) l'inclinaison du corps (cz), ample mais lente.
-    var czW = switching ? 0.14 : czMaxW, czL = (switching ? 0.10 : 0.25) * (1 - 0.6 * ks);
+    // (quand la wing ne tire plus, il ne s'y suspend plus : il se penche aussi bien d'un côté que de l'autre, et plus vite)
+    var libre = Math.max(fl, smooth01(S.mainsT / 0.8 - 1)) * (1 - ks);
+    var czW = switching ? 0.14 : czMaxW, czL = (switching ? 0.10 : 0.25 + 0.2 * libre) * (1 - 0.6 * ks);
     var czLo = S.sigma > 0 ? -czW : -czL, czHi = S.sigma > 0 ? czL : czW;
     var tauNeed = MdesR - S.tauX0f;
     var czT = FyTot > 80 ? clamp(tauNeed / FyTot, czLo, czHi) : 0;
-    var czRate = switching ? 0.4 : (heelside ? 0.8 : 0.6);
+    var czRate = switching ? 0.4 : (heelside ? 0.8 : 0.6) + 0.4 * libre;
     var dcz2 = clamp((czT - S.cz) * expK(dt, 0.08), -czRate * dt, czRate * dt);
     S.cz += dcz2; S.czVel = dcz2 / dt;
     var zAnk = switching ? 0.04 : (heelside ? 0.11 : 0.09);
@@ -1792,7 +1980,7 @@
   return {
     FoilSim: FoilSim, GEAR: GEAR, CUSTOM_DEFAULT: CUSTOM_DEFAULT, CUSTOM_RANGE: CUSTOM_RANGE, customGear: customGear,
     makeAssist: makeAssist, buildGeometry: buildGeometry, takeoffTest: takeoffTest, foilBench: foilBench,
-    fsDelta: fsDelta, fsSigma: fsSigma, wagner: wagner,
+    fsDelta: fsDelta, fsSigma: fsSigma, wagner: wagner, RIDE: RIDE,
     DEG: DEG, KN: KN, G: G, RHO_W: RHO_W, RHO_A: RHO_A,
     clamp: clamp, wrapPi: wrapPi, smooth01: smooth01, polar: function (a, p) { polar(a, p); return { cl: _cl, cd: _cd, stall: _st }; }
   };

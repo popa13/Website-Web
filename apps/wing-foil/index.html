@@ -35,7 +35,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 5 5v1a3 3 0 0 1-5.4 1.8L15.5 14h-7l-1.1 1.8A3 3 0 0 1 2 14v-1a5 5 0 0 1 5-5z"/><path d="M7 10.2v2.6M5.7 11.5h2.6M16.3 10.6h.01M18.2 12.4h.01"/></svg><span id="accManette">Manette</span>
     <span class="acc-aide"><kbd>↑</kbd> <kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> ou <kbd>A</kbd> pour valider</span>
   </div>
-  <div class="acc-version">Version 7.2</div>
+  <div class="acc-version">Version 7.4</div>
 </div>
 
 <!-- « Où vas-tu naviguer ? » : la carte du monde et les destinations (js/destinations.js construit tout) -->
@@ -51,7 +51,7 @@
     <header>
       <div>
         <h1 id="menuTitle">Wing Foil Simulation</h1>
-        <p class="sub" id="menuSub">Version 7.2</p>
+        <p class="sub" id="menuSub">Version 7.4</p>
       </div>
       <div class="headBtns">
         <button id="btnFull" class="ghost" type="button">Plein écran</button>
@@ -199,7 +199,7 @@
           <li>Trop de puissance ? Tiens <b>les deux mains</b> (mi-puissance), ou relâche la main arrière : la wing s'ouvre.</li>
           <li>Pas assez de vent ? <b>Pompe</b> la wing et la planche ensemble, en rythme : mains et jambes serrent, puis relâchent.</li>
           <li>Pour virer : de la vitesse, carre au vent, wing au-dessus de la tête, <b>change de mains</b> face au vent, puis <b>change de pieds</b>.</li>
-          <li>Pour surfer (mer « Vagues ») : descends une vague dans son sens, à sa vitesse, et tiens la wing <b>d'une main</b> : elle suit le vent, c'est la vague qui te porte.</li>
+          <li>Pour surfer (mer « Vagues ») : file au largue, dans le sens des vagues, et quand l'une d'elles te pousse, tiens la wing <b>d'une main</b>. Le rider reste sur sa face, et tu choisis ta ligne à gauche et à droite (en Expert, tout est à toi).</li>
           <li>Tombé ? <b>Remonte</b> sur la planche, à genoux, et recommence.</li>
         </ol>
         <div class="keys">
@@ -282,6 +282,7 @@
 <script src="js/physics.js"></script>
 <script src="js/input.js"></script>
 <script src="js/spots.js"></script>
+<script src="js/houle.js"></script>
 <script src="js/lieux.js"></script>
 <script src="js/village.js"></script>
 <script src="js/defis.js"></script>

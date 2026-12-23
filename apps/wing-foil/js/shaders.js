@@ -184,36 +184,60 @@
   // ------------------------------------------------------------------
   // L'eau
   // ------------------------------------------------------------------
-  // uWk[i] = (kx, kz, phase à l'origine de rendu, amplitude) ; i < 3 : houle, sinon clapot. uFond : profondeur, part de houle, part de vent, soleil.
-  var ONDES = [
-    'uniform vec4 uWk[' + NONDE + ']; uniform vec4 uFoR;',                                        // uFoR : coin (x, z) de la carte des fonds, 1/côté, en repère du rendu
+  // uWk[i] = (kx, kz, phase à l'origine de rendu, amplitude) ; i < 3 : houle, sinon clapot. uFond : profondeur, part de clapot, part de vent, soleil.
+  // La houle est celle de la physique (js/physics.js, buildSea) : la première onde porte deux harmoniques liées, de forme vFo = (b·cos Φ, b·sin Φ).
+  // Dans un lieu réel, uHou donne, tous les 24 m, ce que le fond lui fait (js/houle.js) : à gauche, le retard de phase psi (24 bits) et la hauteur A ;
+  // à droite, la forme. On le lit par la même surface quadratique que la physique. uHo : rapport des pulsations des 2e et 3e ondes à la première, puis la forme au large.
+  var HN = '256.0', ONDES = [
+    'uniform vec4 uWk[' + NONDE + ']; uniform vec4 uFoR; uniform vec4 uHo;',                      // uFoR : coin (x, z) de la carte des fonds, 1/côté, en repère du rendu
+    'vec4 hoP = vec4(0.0, 0.0, 0.0, 1.0); vec2 hoF = vec2(0.0);',                                    // au point lu : psi, sa pente, A ; forme
     '#if defined(LIEU) && defined(TEXV)',
-    'uniform sampler2D uFond;',
-    'vec2 parts(vec2 s){ float h = texture2D(uFond, clamp((s - uFoR.xy)*uFoR.z, 0.001, 0.999)).g*1.275; return vec2(h, 0.45 + 0.55*min(h, 1.0)); }',
+    'uniform sampler2D uFond; uniform sampler2D uHou; uniform vec4 uHoR; uniform vec2 uHoP;',      // uHoR : premier nœud (x, z) en repère du rendu, 1/maille, 1 s'il y a de la houle ; uHoP : psi minimal, étendue
+    'void lireHoule(vec2 s){',
+    '  hoF = uHo.zw; if (uHoR.w < 0.5) return;',
+    '  vec2 u = (s - uHoR.xy)*uHoR.z, c = clamp(u, vec2(1.5), vec2(' + HN + ' - 2.501)), d = vec2(u.x == c.x ? 1.0 : 0.0, u.y == c.y ? 1.0 : 0.0), j = floor(c + 0.5), t = c - j;',
+    '  vec3 wx = vec3(0.5*(0.5 - t.x)*(0.5 - t.x), 0.75 - t.x*t.x, 0.5*(0.5 + t.x)*(0.5 + t.x)), wy = vec3(0.5*(0.5 - t.y)*(0.5 - t.y), 0.75 - t.y*t.y, 0.5*(0.5 + t.y)*(0.5 + t.y));',
+    '  vec3 gx = vec3(t.x - 0.5, -2.0*t.x, t.x + 0.5), gy = vec3(t.y - 0.5, -2.0*t.y, t.y + 0.5); vec4 r = vec4(0.0); vec2 f = vec2(0.0);',
+    '  for (int b = 0; b < 3; b++) for (int a = 0; a < 3; a++) {',
+    '    vec2 q = (j + vec2(float(a) - 0.5, float(b) - 0.5))/' + HN + ';',
+    '    vec4 m = texture2D(uHou, vec2(q.x*0.5, q.y)), n = texture2D(uHou, vec2(q.x*0.5 + 0.5, q.y));',
+    '    float p = dot(floor(m.rgb*255.0 + 0.5), vec3(65536.0, 256.0, 1.0))/16777215.0, wa = a == 0 ? wx.x : (a == 1 ? wx.y : wx.z), wb = b == 0 ? wy.x : (b == 1 ? wy.y : wy.z);',
+    '    r += vec4(p*wa*wb, p*(a == 0 ? gx.x : (a == 1 ? gx.y : gx.z))*wb, p*wa*(b == 0 ? gy.x : (b == 1 ? gy.y : gy.z)), m.a*wa*wb); f += (n.rg - 0.50196)*(wa*wb);',
+    '  }',
+    '  hoP = vec4(uHoP.x + r.x*uHoP.y, r.yz*(uHoP.y*uHoR.z)*d, r.w*2.0); hoF = f;',
+    '}',
+    'float partClapot(vec2 s){ return 0.45 + 0.55*min(texture2D(uFond, clamp((s - uFoR.xy)*uFoR.z, 0.001, 0.999)).g*1.275, 1.0); }',
     '#else',
-    'vec2 parts(vec2 s){ return vec2(1.0); }',
+    'void lireHoule(vec2 s){ hoF = uHo.zw; }',
+    'float partClapot(vec2 s){ return 1.0; }',
     '#endif',
     'float eta(vec2 s){',
-    '  float d = length(s), fs = clamp(1.0 - (d - 150.0)/260.0, 0.0, 1.0), fc = clamp(1.0 - d/170.0, 0.0, 1.0), y = 0.0; vec2 k = parts(s)*vec2(fs, fc);',
-    '  for (int i = 0; i < ' + NONDE + '; i++) y += uWk[i].w*cos(uWk[i].x*s.x + uWk[i].y*s.y + uWk[i].z)*(i < 3 ? k.x : k.y);',
+    '  float d = length(s), fs = clamp(1.0 - (d - 150.0)/260.0, 0.0, 1.0), fc = clamp(1.0 - d/170.0, 0.0, 1.0)*partClapot(s), y = 0.0; lireHoule(s); fs *= hoP.w;',
+    '  for (int i = 0; i < ' + NONDE + '; i++) {',
+    '    float a = uWk[i].x*s.x + uWk[i].y*s.y + uWk[i].z + (i == 0 ? hoP.x : (i == 1 ? uHo.x*hoP.x : (i == 2 ? uHo.y*hoP.x : 0.0))), c = cos(a);',
+    '    if (i == 0) { float n = sin(a); vec2 w = vec2(hoF.x*c - hoF.y*n, hoF.x*n + hoF.y*c); c = c*(1.0 + w.x + w.x*w.x - w.y*w.y) - n*(w.y + 2.0*w.x*w.y); }',
+    '    y += uWk[i].w*c*(i < 3 ? fs : fc);',
+    '  }',
     '  return y;',
     '}'
   ].join('\n');
   var VS_EAU = [
     'attribute vec2 aGrid;',
-    'uniform mat4 uVP; uniform vec2 uOrigin; uniform vec2 uGr;',
-    'varying vec3 vRel; varying vec2 vAbs;',
+    'uniform mat4 uVP; uniform vec2 uOrigin; uniform vec4 uGr;',
+    'varying vec3 vRel; varying vec2 vAbs; varying vec4 vHo; varying vec2 vFo;',
     ONDES,
     'void main(){',
-    '  vec2 a = abs(aGrid), s = sign(aGrid)*uGr.x*(exp(uGr.y*a) - 1.0);',                         // maille proportionnelle à la distance
-    '  vRel = vec3(s.x, eta(s), s.y); vAbs = s + uOrigin; gl_Position = uVP*vec4(vRel, 1.0);',
+    // maille proportionnelle à la distance ; la grille est tournée dans le sens de la houle (uGr.zw) : ses crêtes suivent les lignes de la grille. De
+    // biais sur des mailles étirées, elles se découpaient en dents de scie.
+    '  vec2 a = abs(aGrid), s = sign(aGrid)*uGr.x*(exp(uGr.y*a) - 1.0); s = vec2(s.x*uGr.z - s.y*uGr.w, s.x*uGr.w + s.y*uGr.z);',
+    '  vRel = vec3(s.x, eta(s), s.y); vAbs = s + uOrigin; vHo = hoP; vFo = hoF; gl_Position = uVP*vec4(vRel, 1.0);',
     '}'
   ].join('\n');
   var FS_EAU = [
-    'varying vec3 vRel; varying vec2 vAbs;',
+    'varying vec3 vRel; varying vec2 vAbs; varying vec4 vHo; varying vec2 vFo;',
     'uniform sampler2D uTex; uniform sampler2D uVag; uniform sampler2D uFondF; uniform samplerCube uEnv;',
     'uniform vec3 uCam; uniform vec3 uEsol; uniform vec3 uHaut; uniform float uTime; uniform float uPix; uniform float uEnvT;',
-    'uniform vec4 uWk[' + NONDE + ']; uniform vec4 uFoR; uniform float uSwA; uniform float uFoam; uniform float uCaps;',
+    'uniform vec4 uWk[' + NONDE + ']; uniform vec4 uFoR; uniform vec4 uHo; uniform float uSwA; uniform float uFoam; uniform float uCaps;',
     'uniform vec2 uWind; uniform float uW0; uniform float uGust;',
     'uniform vec3 uEauR; uniform vec3 uEauK; uniform vec3 uEauF; uniform vec3 uEauS; uniform float uCorail;',
     'uniform vec4 uShA; uniform vec4 uShB; uniform vec4 uFoil;',                              // uFoil : du mât, là où il perce la surface, à l\'endroit où l\'on voit le foil au travers
@@ -223,17 +247,21 @@
     '  vec3 tc = uCam - vRel; float dist = length(tc); vec3 V = tc/dist; vec2 vh = V.xz/max(length(V.xz), 1e-4);',
     '#ifdef LIEU',
     '  vec4 fo = texture2D(uFondF, clamp((r - uFoR.xy)*uFoR.z, 0.001, 0.999));',
-    '  float prof = fo.r*fo.r*33.0 - 1.0, kh = fo.g*1.275, kv = fo.b, vis = fo.a;',
+    '  float prof = fo.r*fo.r*33.0 - 1.0, kh = vHo.w, kc = 0.45 + 0.55*min(fo.g*1.275, 1.0), kv = fo.b, vis = fo.a;',
     '#else',
-    '  float prof = 40.0, kh = 1.0, kv = 1.0, vis = 1.0;',
+    '  float prof = 40.0, kh = 1.0, kc = 1.0, kv = 1.0, vis = 1.0;',
     '#endif',
-    '  float kc = 0.45 + 0.55*min(kh, 1.0);',
     '  // un pixel couvre une ellipse sur l\'eau, étirée dans le sens du regard : les ondes plus petites qu\'elle deviennent de la rugosité',
     '  float px = dist*uPix, pl = px/max(V.y, 0.015);',
-    '  vec2 g = vec2(0.0); float hs = 0.0, s2 = 0.0;',
+    '  vec2 g = vec2(0.0), cs = vec2(1.0, 0.0); float hs = 0.0, s2 = 0.0;',
     '  for (int i = 0; i < ' + NONDE + '; i++) {',
-    '    vec2 k = uWk[i].xy; float ar = dot(k, r) + uWk[i].z, a = uWk[i].w*(i < 3 ? kh : kc), e = carre(dot(k, vh)*pl) + carre((k.x*vh.y - k.y*vh.x)*px), f = exp(-0.22*e);',
-    '    g -= a*sin(ar)*f*k; s2 += 0.5*a*a*dot(k, k)*(1.0 - f*f); if (i < 3) hs += a*cos(ar);',
+    '    vec2 k = uWk[i].xy; float ro = i == 0 ? 1.0 : (i == 1 ? uHo.x : (i == 2 ? uHo.y : 0.0)), ar = dot(k, r) + uWk[i].z + ro*vHo.x; k += ro*vHo.yz;',
+    '    float a = uWk[i].w*(i < 3 ? kh : kc), e = carre(dot(k, vh)*pl) + carre((k.x*vh.y - k.y*vh.x)*px) + (i < 3 ? 0.0 : dot(k, k)*carre(0.45*pl)), f = exp(-0.22*e), si = sin(ar), co = cos(ar);',      // (le clapot n'a que quatre ondes : au loin, sans ce terme, on les verrait par la tranche, en rayons)
+    '    if (i == 0) {',                                                                              // les deux harmoniques liées : la face avant plus raide, la crête plus pointue
+    '      vec2 w = vec2(vFo.x*co - vFo.y*si, vFo.x*si + vFo.y*co), z2 = vec2(co*w.x - si*w.y, co*w.y + si*w.x), z3 = vec2(z2.x*w.x - z2.y*w.y, z2.x*w.y + z2.y*w.x); float f2 = f*f*f*f;',
+    '      cs = vec2(co, si); g -= a*k*(si*f + 2.0*z2.y*f2 + 3.0*z3.y*f2*f2*f); hs += a*(co + z2.x + z3.x);',
+    '    } else { g -= a*si*f*k; if (i < 3) hs += a*co; }',
+    '    s2 += 0.5*a*a*dot(k, k)*(1.0 - f*f);',
     '  }',
     '  float swl = uSwA*kh, hn = uSwA > 0.01 ? hs/uSwA : 0.0;',
     '  // risées : plaques plus ridées, donc plus sombres, qui descendent le vent (les mêmes que dans la physique)',
@@ -245,7 +273,8 @@
     '  // ce qu\'un pixel couvre s\'efface (k1 à k4) : ses pentes deviennent de la rugosité, sinon l\'eau grésillerait au loin.',
     '  vec2 q2 = vec2(0.94*q.x - 0.34*q.y, 0.34*q.x + 0.94*q.y), q3 = vec2(0.88*q.x + 0.47*q.y, -0.47*q.x + 0.88*q.y);',
     '  float k1 = 1.0/(1.0 + carre(pl*1.5)), k2 = 1.0/(1.0 + carre(pl*0.45)), k3 = 1.0/(1.0 + carre(pl*5.0)), k4 = 1.0/(1.0 + carre(pl*0.13));',
-    '  vec4 br2 = texture2D(uTex, q*0.23 + vec2(0.5, 0.17)), br3 = texture2D(uTex, q*0.97);',
+    '  // (chacune tournée d\'un angle différent : alignées, leurs motifs se répétaient ensemble, et les moutons faisaient des lignes de points)',
+    '  vec4 br2 = texture2D(uTex, vec2(0.91*q.x + 0.42*q.y, -0.42*q.x + 0.91*q.y)*0.23 + vec2(0.5, 0.17)), br3 = texture2D(uTex, vec2(0.71*q.x - 0.71*q.y, 0.71*q.x + 0.71*q.y)*0.89);',
     '  vec2 a1 = texture2D(uVag, q/8.7 - vec2(t*0.172, 0.0), 0.6).rg - 0.5, a2 = texture2D(uVag, q3/29.0 - vec2(t*0.092, 0.0) + 0.37, 0.6).rg - 0.5;',
     '  vec2 sl = a1*(0.46*k1) + vec2(0.88*a2.x - 0.47*a2.y, 0.47*a2.x + 0.88*a2.y)*(0.40*k2);',
     '#ifdef HQ',
@@ -276,9 +305,9 @@
     '#endif',
     '  float f3 = br3.a, f2 = br2.a;',
     '#ifdef LIEU',
-    '  float hd = max(prof + vRel.y, 0.0);',
+    '  float hd = max(prof + hs, 0.0);',
     '  if (hd < 22.0) {',
-    '    float b1 = texture2D(uTex, p*0.0091 + 0.31).a, b2 = texture2D(uTex, p*0.047).a, b3 = texture2D(uTex, p*0.21 + 0.5).a, bm = 0.45*b1 + 0.33*b2 + 0.22*b3;',
+    '    float b1 = texture2D(uTex, p*0.0091 + 0.31).a, b2 = texture2D(uTex, vec2(0.80*p.x - 0.60*p.y, 0.60*p.x + 0.80*p.y)*0.047).a, b3 = mix(0.5, texture2D(uTex, vec2(0.36*p.x + 0.93*p.y, -0.93*p.x + 0.36*p.y)*0.21 + 0.5).a, clamp(1.6 - dist/140.0, 0.0, 1.0)), bm = 0.45*b1 + 0.33*b2 + 0.22*b3;',
     '    vec3 fd = uEauF*(0.66 + 0.68*b2)*(0.86 + 0.28*b3); fd = mix(fd, uEauF*vec3(0.20, 0.28, 0.22), smoothstep(0.52, 0.62, bm)*uCorail*smoothstep(0.35, 1.0, hd));',
     '    float ca = 1.0 - abs(texture2D(uVag, p*0.19 + vec2(t*0.021, t*0.013)).b + texture2D(uVag, p.yx*0.23 - vec2(t*0.017, t*0.024)).b - 1.0)*3.4;',      // caustiques
     '    fd *= 1.0 + 0.62*om*exp(-0.35*hd)*smoothstep(0.05, 0.5, hd)*(max(ca, -0.2) - 0.25)*clamp(1.0 - dist/160.0, 0.0, 1.0);',
@@ -295,16 +324,24 @@
     '  float fs = 0.02 + 0.98*pow(clamp(1.0 - dot(V, H), 0.0, 1.0), 5.0);',
     '  c += uEsol*PI*min(D*fs*0.25/max(nv, 0.10), 16.0)*om;',
     '  // écume : moutons allongés dans le lit du vent, crêtes de la houle, brisants sur les hauts-fonds, frange du rivage',
-    '  float th = mix(0.785, 0.672, uCaps*clamp(kv*1.15 - 0.15, 0.0, 1.0)*(0.75 + 0.25*kc)), fm = 0.40*f1 + 0.35*f2 + 0.25*f3 + 0.10*uFoam*kh*smoothstep(0.55, 1.0, hn) + 0.03*gust;',
     '  float f4 = texture2D(uTex, vec2(0.83*p.x - 0.56*p.y, 0.56*p.x + 0.83*p.y)*0.61 + 0.29).a, f5 = texture2D(uTex, vec2(0.42*p.x + 0.91*p.y, -0.91*p.x + 0.42*p.y)*1.37 + 0.77).a;',
+    '  float pq = texture2D(uTex, q*vec2(0.043, 0.027) + 0.4).a;',                                   // l'écume des crêtes vient par plaques d'une dizaine de mètres
+    '  float th = mix(0.785, 0.672, uCaps*clamp(kv*1.15 - 0.15, 0.0, 1.0)*(0.75 + 0.25*kc)), fm = 0.40*f1 + 0.25*f2 + 0.18*f4 + 0.25*f3 - 0.04 + 0.10*uFoam*kh*smoothstep(0.55, 1.0, hn)*smoothstep(0.42, 0.62, pq) + 0.03*gust;',
     '  float fil = 1.0 - smoothstep(0.02, 0.17, abs(f4 - f5)), dent = 0.34*f4 + 0.30*f5 + 0.36*fil;',
     '  float ec = smoothstep(th, th + 0.085, fm)*smoothstep(0.30, 0.62, dent)*clamp(1.0 - dist/1600.0, 0.0, 1.0);',
-    '  float cr = smoothstep(0.66, 1.10, hn)*smoothstep(0.56, 0.78, 0.55*f2 + 0.45*texture2D(uTex, q*vec2(0.031, 0.071) + 0.4).a)*uFoam*kh;',
-    '  ec = max(ec, smoothstep(0.62 - 0.62*cr, 1.02 - 0.62*cr, dent + 0.10)*min(1.0, cr*1.6));',
+    '  float dn = mix(0.50 + 0.5*(f1 - 0.5), dent, clamp(1.5 - dist/28.0, 0.0, 1.0));',                // de loin, la dentelle, trop fine, se répéterait en points
+    '  float cr = 0.9*smoothstep(0.72, 1.12, hn)*smoothstep(0.54, 0.70, 0.30*f2 + 0.70*pq)*uFoam*kh;',
+    '  ec = max(ec, smoothstep(0.62 - 0.62*cr, 1.02 - 0.62*cr, mix(dn, dent, 0.5) + 0.10)*min(1.0, cr*1.6));',
     '#ifdef LIEU',
-    '  float bris = smoothstep(0.42, 0.80, 2.0*swl/max(prof, 0.25))*step(0.12, swl);',               // la vague casse quand sa hauteur approche celle de l'eau
-    '  float avant = smoothstep(0.15, 0.95, hn + 0.35*(f2 - 0.5));',
-    '  ec = max(ec, bris*clamp(avant*(0.45 + 1.1*dent) + 0.60*smoothstep(0.42, 0.68, 0.50*f2 + 0.50*dent + 0.10*hn), 0.0, 1.0));',
+    // la vague casse quand sa hauteur approche celle de l'eau : un rouleau d'écume sur le haut de la face avant, et derrière la crête une dentelle
+    // qui se défait. age : temps passé depuis la crête, en fraction de période (0 : elle passe ; 0,8 à 1 : la suivante arrive).
+    '  float bris = smoothstep(0.46, 0.74, 2.0*swl/max(prof, 0.25))*step(0.12, swl);',
+    '  if (bris > 0.0) {',
+    '    float age = fract(atan(-cs.y, cs.x)/6.28318 + 1.0), n1 = texture2D(uTex, vec2(0.79*p.x - 0.61*p.y, 0.61*p.x + 0.79*p.y)*0.071 + 0.13).a, n2 = texture2D(uTex, vec2(0.28*p.x + 0.96*p.y, -0.96*p.x + 0.28*p.y)*0.027 + 0.57).a;',
+    '    float roul = max(smoothstep(0.80, 0.94, age + 0.16*(n2 - 0.5)), 1.0 - smoothstep(0.02, 0.12, age));',
+    '    float reste = (1.0 - age)*smoothstep(0.42, 0.64, 0.42*n1 + 0.58*n2 + 0.22*(dn - 0.5) - 0.14*age);',
+    '    ec = max(ec, bris*clamp(roul*(0.50 + 0.9*dn) + reste*(0.30 + 0.9*dn), 0.0, 1.0));',
+    '  }',
     '  float bord = clamp(1.0 - hd/0.55, 0.0, 1.0), va = 0.5 + 0.5*sin(t*0.75 - hd*5.0 + 6.28*texture2D(uTex, p*0.011).a);',
     '  ec = max(ec, smoothstep(0.30, 0.95, bord*(0.62 + 0.55*va) + 0.75*(dent - 0.45))*0.92*clamp(1.0 - dist/2600.0, 0.0, 1.0));',
     '#endif',
@@ -487,8 +524,12 @@
   // Embruns : points ; aA = (opacité, genre : 0 gouttes, 1 brume)
   // ------------------------------------------------------------------
   var VS_PT = [
-    'attribute vec4 aP; attribute vec2 aA; uniform mat4 uVP; uniform float uScale; varying vec2 vA; varying vec3 vW;',
-    'void main(){ vW = aP.xyz; gl_Position = uVP*vec4(aP.xyz, 1.0); gl_PointSize = clamp(aP.w*uScale/max(gl_Position.w, 0.1), 1.0, 160.0); vA = aA; }'
+    'attribute vec4 aP; attribute vec2 aA; uniform mat4 uVP; uniform vec3 uOeil; uniform float uScale; varying vec2 vA; varying vec3 vW;',
+    'void main(){',
+    '  vW = aP.xyz; gl_Position = uVP*vec4(aP.xyz, 1.0); gl_PointSize = clamp(aP.w*uScale/max(gl_Position.w, 0.1), 1.0, 160.0); vA = aA;',
+    '  // une goutte est un disque tourné vers l\'œil : sa profondeur est prise un peu plus près, sinon l\'eau devant elle en couperait le bas',
+    '  vec3 v = uOeil - aP.xyz; float d = length(v); vec4 q = uVP*vec4(aP.xyz + v/d*min(0.6 + 3.0*aP.w, 0.5*d), 1.0); gl_Position.z = q.z/q.w*gl_Position.w;',
+    '}'
   ].join('\n');
   var FS_PT = [
     'varying vec2 vA; varying vec3 vW; uniform vec3 uCam; uniform vec3 uSol; uniform vec3 uEsol; uniform vec3 uHaut; uniform sampler2D uTex;',
