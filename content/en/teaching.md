@@ -21,11 +21,12 @@ description: Courses taught by Pierre-Olivier Parisé, and the interactive appli
 
 <article>
 <details class="dd-section dd-cours" id="UQTR" open>
-<summary class="dd-summary"><span class="dd-summary-title">Université du Québec à Trois-Rivières, assistant professor</span> <span class="dd-count">9</span></summary>
+<summary class="dd-summary"><span class="dd-summary-title">Université du Québec à Trois-Rivières, assistant professor</span> <span class="dd-count">10</span></summary>
 <table class="compact-table">
 <thead><tr><th>Term</th><th>Course</th><th class="course-link">Course page</th><th>Students</th></tr></thead>
 <tbody>
 <tr class="new-term"><td>Winter 2027</td><td>MAP1007 Applied Mathematics II</td><td class="course-link"><a href="map1007.html">Web page</a></td><td>—</td></tr>
+<tr><td></td><td>MPU1045 Analysis in One Real Variable I</td><td class="course-link"><a href="mpu1045.html">Web page</a></td><td>—</td></tr>
 <tr class="new-term"><td>Fall 2026</td><td>MPU1054 Analysis in One Real Variable II</td><td class="course-link"><a href="mpu1054.html">Web page</a></td><td>26</td></tr>
 <tr class="new-term"><td>Winter 2026</td><td>MAP1003 Numerical Analysis</td><td class="course-link"></td><td>21</td></tr>
 <tr><td></td><td>MPU1045 Analysis in One Real Variable I</td><td class="course-link"></td><td>22</td></tr>

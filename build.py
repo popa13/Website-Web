@@ -938,6 +938,7 @@ STANDALONE_DIRS = [
     ("apps/plan-tangent", "apps/plan-tangent"),   # plan tangent, gradient et Lagrange (cours MAP1007, sections 4.1 à 4.5, 5.1 et 5.3)
     ("apps/courbes-surfaces", "apps/courbes-surfaces"),   # courbes et surfaces paramétrées (cours MAP1007, sections 8.2 à 8.4, 10.1 et 10.2)
     ("notes/map1007", "notes/map1007"),   # notes de cours MAP1007 en diapositives, une page par chapitre (section « Notes de cours » de map1007.md)
+    ("apps/questionnaires-mpu1045", "apps/questionnaires-mpu1045"),   # questionnaires du cours MPU1045, un par chapitre (chapitre-N.js) ; section « Questionnaires » de mpu1045.md
     ("apps/wing-foil", "apps/wing-foil"),   # Wing Foil Simulation (page wing-foil.md, Divers) ; mise à jour : sh update-wing-foil.sh
     ("apps/mondial-4-roues", "apps/mondial-4-roues"),   # Mondial 4 Roues (page mondial-4-roues.md, Divers) ; mise à jour : sh update-mondial-4-roues.sh
 ]

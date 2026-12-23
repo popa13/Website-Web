@@ -21,11 +21,12 @@ description: Les cours donnés par Pierre-Olivier Parisé et les applications in
 
 <article>
 <details class="dd-section dd-cours" id="UQTR" open>
-<summary class="dd-summary"><span class="dd-summary-title">Université du Québec à Trois-Rivières, professeur adjoint</span> <span class="dd-count">9</span></summary>
+<summary class="dd-summary"><span class="dd-summary-title">Université du Québec à Trois-Rivières, professeur adjoint</span> <span class="dd-count">10</span></summary>
 <table class="compact-table">
 <thead><tr><th>Session</th><th>Cours</th><th class="course-link">Page du cours</th><th>Étudiants</th></tr></thead>
 <tbody>
 <tr class="new-term"><td>Hiver 2027</td><td>MAP1007 Mathématiques appliquées II</td><td class="course-link"><a href="map1007.html">Page web</a></td><td>—</td></tr>
+<tr><td></td><td>MPU1045 Analyse à une variable réelle I</td><td class="course-link"><a href="mpu1045.html">Page web</a></td><td>—</td></tr>
 <tr class="new-term"><td>Automne 2026</td><td>MPU1054 Analyse à une variable réelle II</td><td class="course-link"><a href="mpu1054.html">Page web</a></td><td>26</td></tr>
 <tr class="new-term"><td>Hiver 2026</td><td>MAP1003 Analyse numérique</td><td class="course-link"></td><td>21</td></tr>
 <tr><td></td><td>MPU1045 Analyse à une variable réelle I</td><td class="course-link"></td><td>22</td></tr>

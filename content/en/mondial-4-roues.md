@@ -48,13 +48,19 @@ wide: true
 	Off a jump, you can throw a trick: a backflip, a front flip or a 360. On a very big jump, keep holding the controls and the rider goes for a second turn. Swingarm City is the track built for that: hit its mega ramps flat out and there is time for a quadruple backflip. A clean landing recharges the nitro. If the jump is too small, the rider does not try.
 </p>
 <p>
+	Every trick you land scores points: 100 per backflip, 150 per front flip, 50 per flat half turn. The total shows during the race, then in the final standings next to your time.
+</p>
+<p>
+	You can also kick an opponent: pull up alongside, kick, and off he goes. He is back on the track two seconds later, protected for a short while.
+</p>
+<p>
 	The menus are in French: <em>Solo</em> and <em>Multijoueur</em> are the two modes, <em>Réglages</em> the settings, <em>Commandes</em> the controls, <em>Tours</em> the number of laps, <em>Niveau</em> the difficulty (<em>Facile</em>, <em>Normal</em>, <em>Difficile</em>) and <em>Championnat</em> the championship.
 </p>
 
 <div class="mq-gal">
 	<figure><img src="apps/mondial-4-roues/captures/saut.jpg" alt="Seven quad bikes in the air above a huge curved dirt ramp, two of them in the middle of a flip, in a desert of grey hills" loading="lazy"><figcaption>A mega jump at Swingarm City.</figcaption></figure>
 	<figure><img src="apps/mondial-4-roues/captures/quatre.jpg" alt="The screen split in four among the dunes: four players, each with a colour, a speedometer and a map" loading="lazy"><figcaption>Four players on the same screen, in Merzouga.</figcaption></figure>
-	<figure><img src="apps/mondial-4-roues/captures/glace.jpg" alt="Two quad bikes on the blue ice of a winter track, with the low sun reflected in front of them" loading="lazy"><figcaption>The Valcourt Grand Prix, on ice.</figcaption></figure>
+	<figure><img src="apps/mondial-4-roues/captures/glace.jpg" alt="On the blue ice of a winter track, the red rider sticks out a leg and the blue rider flies off his machine" loading="lazy"><figcaption>A kick on the ice, at the Valcourt Grand Prix.</figcaption></figure>
 	<figure><img src="apps/mondial-4-roues/captures/foret.jpg" alt="A quad bike jumping in the autumn forest, with orange maples and spruces along the track" loading="lazy"><figcaption>La Tuque, in the middle of autumn.</figcaption></figure>
 </div>
 
@@ -86,7 +92,8 @@ wide: true
 	<tr><td>Steer</td><td>Left stick</td><td>← →</td><td>A / D</td></tr>
 	<tr><td>Drift</td><td>RB or B</td><td>Right Shift</td><td>Left Shift or F</td></tr>
 	<tr><td>Trick, as you take off from a jump</td><td>RB or B, plus the stick: ↓ backflip, ↑ front flip, ← → 360</td><td>Right Shift, plus ↓, ↑, ← or →</td><td>Left Shift or F, plus S, W, A or D</td></tr>
-	<tr><td>Nitro</td><td>A or X</td><td>Enter</td><td>E</td></tr>
+	<tr><td>Nitro</td><td>A</td><td>Enter</td><td>E</td></tr>
+	<tr><td>Kick the opponent beside you</td><td>X</td><td>K</td><td>G</td></tr>
 	<tr><td>Back on track</td><td>Y</td><td>Backspace</td><td>R</td></tr>
 	<tr><td>Look behind</td><td>LB</td><td>End</td><td>Q</td></tr>
 	<tr><td>Change view</td><td>View ⧉</td><td>Page Up</td><td>C</td></tr>

@@ -172,3 +172,5 @@ public/apps/mondial-4-roues/
 public/apps/surfaces-traces/
 # Notes de cours MAP1007 (diapositives, une page par chapitre) : même principe, build.py copie notes/map1007/ dans public/notes/map1007/.
 public/notes/map1007/
+# Questionnaires MPU1045 : même principe, build.py copie apps/questionnaires-mpu1045/ dans public/apps/questionnaires-mpu1045/.
+public/apps/questionnaires-mpu1045/

@@ -1,0 +1,71 @@
+# =====================================================================
+#  Quizzes of the MPU1045 course page — read by build.py
+#
+#  Same file as mpu1054.yml (see the top of that file): in content/<lang>/mpu1045.md,
+#  the token
+#      <!-- PROJECTS:mpu1045/questionnaires -->
+#  becomes a list like the ones of the MPU1054 page: one row per quiz (small picture,
+#  title, sections, languages). Clicking a row opens it: screenshot, description, button.
+#  A link to mpu1045.html#<id> opens that row.
+#
+#  One quiz per chapter of the lecture notes. To add the quiz of Chapter N:
+#    1. apps/questionnaires-mpu1045/chapitre-N.js : the questions (format: see chapitre-0.js);
+#    2. content/fr/ and content/en/mpu1045-questionnaire-N.md : copy the pages of Chapter 0;
+#    3. a new entry below.
+#  Applications or activities can be added as other categories (sections: and projects:),
+#  with their own token in mpu1045.md, as in mpu1054.yml.
+# =====================================================================
+
+# column titles (Type becomes "Part of the course") and the line above the table
+head:
+  kind: {en: "Part of the course", fr: "Partie du cours"}
+hint:
+  en: "Click a row to see the description and the link."
+  fr: "Cliquez sur une ligne pour voir la description et le lien."
+
+sections:
+  questionnaires:
+    id: {en: Quizzes, fr: Questionnaires}          # the quizzes link back to fr/mpu1045.html#Questionnaires
+    title: {en: "Quizzes", fr: "Questionnaires"}
+    head:
+      project: {en: "Quiz", fr: "Questionnaire"}
+    intro:
+      en: >-
+        Interactive quizzes on the lecture notes, with immediate feedback: every wrong answer
+        comes with an explanation. They are not graded, and the answers stay in your browser.
+        The quizzes are in French.
+      fr: >-
+        Des questionnaires interactifs sur les notes de cours, avec rétroaction immédiate :
+        chaque mauvaise réponse est accompagnée d’une explication. Ils ne sont pas notés, et les
+        réponses restent dans votre navigateur.
+    note:
+      en: "“Voir la solution” (show the solution) only appears after two attempts: try by yourself first."
+      fr: "« Voir la solution » n’apparaît qu’après deux essais : essayez d’abord par vous-mêmes."
+
+projects:
+
+  questionnaires:
+
+    - id: QuestionnaireChapitre0
+      title: {en: "Chapter 0 – Logic and sets", fr: "Chapitre 0 – Préalables de logique et d’ensembles"}
+      kind: {en: "Sections 0.1 and 0.2", fr: "Sections 0.1 et 0.2"}
+      languages: [fr]
+      thumb: images/thumbs/mpu1045-questionnaire-0.jpg
+      image: images/mpu1045/questionnaire-0.jpg
+      alt:
+        en: "A question of the quiz: a proof by contradiction written step by step on the left, with the hypotheses and the goal, and the options for the current step on the right"
+        fr: "Une question du questionnaire : à gauche, une preuve par contradiction qui s’écrit étape par étape, avec les hypothèses et le but ; à droite, les options de l’étape en cours"
+      text:
+        en: >-
+          Ten short questions to get back into proofs before the first class: matching concepts with
+          statements, a truth table, a negation to build, a fill-in-the-blanks proof, an induction to
+          put back in order, a computation with sets, Venn diagrams to colour, true or false, and two
+          proofs to write step by step.
+        fr: >-
+          Dix courtes questions pour se remettre dans le bain des preuves avant le premier cours :
+          des concepts à associer à leur énoncé, une table de vérité, une négation à construire, une
+          preuve à trous, une induction à remettre en ordre, un calcul d’ensembles, des diagrammes
+          de Venn à colorier, un vrai ou faux et deux preuves à bâtir étape par étape.
+      links:
+        - page: mpu1045-questionnaire-0.html
+          label: {en: "Open the quiz", fr: "Ouvrir le questionnaire"}
