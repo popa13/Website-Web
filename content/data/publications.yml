@@ -120,7 +120,7 @@ publications:
     title: "Characterization of the Principal 3D Slices Related to the Multicomplex Mandelbar Sets"
     note: {en: "Submitted in December 2026", fr: "Soumis en décembre 2026"}
     links:
-      - {label: PDF, url: "documents/Multicomplex-mandelbar.pdf"}
+      - {label: arXiv, url: "https://arxiv.org/abs/2612.36311"}
     abstract: >-
       For every order \(n \geq 2\) and each of the \(2^n\) conjugations \(\ddagger_q\) of the
       multicomplex algebra \(\mathbb{M}\mathbb{C}(n)\), obtained by composing the multicomplex
