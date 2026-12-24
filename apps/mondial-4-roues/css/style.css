@@ -14,7 +14,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .accueil { background: linear-gradient(90deg, rgba(23,17,12,.86) 0, rgba(23,17,12,.55) 30%, rgba(23,17,12,0) 58%); justify-content: space-between; }
 .logo { line-height: .84; }
 .logo b { display: block; font: 400 clamp(54px, 13.5vh, 158px)/.92 var(--titre); text-transform: uppercase; color: var(--craie); }
-.logo b + b { color: var(--plaque); }
+.logo b + b { color: #ffbf1f; }
 .logo small { display: block; font-size: clamp(17px, 2.4vh, 24px); color: var(--craie); margin-top: 1em; line-height: 1.25; max-width: 30ch; font-weight: 500; }
 .menu { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 /* plaque de numéro : le bouton du jeu */
