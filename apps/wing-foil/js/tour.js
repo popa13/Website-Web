@@ -279,7 +279,7 @@
         if (!course || (etat !== 'course' && etat !== 'pause')) return;
         course.riders.forEach(function (r) { r.net = false; });
         var s = hud.s, V = { x: 0, y: 0, w: hud.w, h: hud.h, mg: (course.rangs ? 272 : 140) * s, md: 232 * s }, haut; if (etat === 'pause') return;
-        course.noms(hud, moi, V, null); course.repere(hud, moi, V, null); haut = course.bandeau(hud, moi, V, false); this.haut = haut; course.annonces(hud, moi, V, haut + (hud.coachShown ? 50 * s : 0)); course.classement(hud, 142 * s, 188 * s, 124 * s);
+        course.noms(hud, moi, V, null); course.repere(hud, moi, V, null); haut = course.bandeau(hud, moi, V, false); this.haut = haut; course.annonces(hud, moi, V, haut + (hud.coachShown ? 50 * s : 0)); course.classement(hud, (hud.allege ? 16 : 142) * s, (hud.allege ? 16 : 188) * s, 124 * s);
       },
       hautConseil: function () { return ((this.haut || 88) + 8 * hud.s) * (hud.c.clientWidth || hud.w) / hud.w; }
     };

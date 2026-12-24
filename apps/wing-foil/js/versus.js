@@ -137,9 +137,9 @@
         var kit = D.kitSpec(D.kitDe(KITS[ch.kit][1], d.vent)), riders = joueurs.map(function (j, k) { return { nom: 'Joueur ' + (k + 1), livree: LIVREES[k], humain: true, input: j.input, pilotage: j.pilotage, physique: S.physics, kit: kit }; }), n = FORCE[ch.force][1], i, r;
         for (i = 0; i < ch.rivaux; i++) { r = D.RIVAUX[i]; riders.push({ nom: r.nom, id: r.id, livree: RIV[i], niveau: n + r.h, kit: kit }); }
         course = new C.Course({ def: d, riders: riders, rendu: R, modele: sim, son: jeu.son, rangs: true });
-        var D0 = disposition(joueurs.length), un = course.evenement; vues = joueurs.map(function (j, k) { var r0 = course.riders[k], q = D0[k]; r0.cam = R.camera(); return { r: k, sim: r0.sim, cam: r0.cam, view: { dt: 0.016, snap: true, noGrid: true, passage: 0 }, x: q[0], y: q[1], w: q[2], h: q[3] }; });
+        var D0 = disposition(joueurs.length), un = course.evenement; vues = joueurs.map(function (j, k) { var r0 = course.riders[k], q = D0[k]; r0.cam = R.camera(); r0.joueur = j; r0.cam.camMode = j.vue || 0; return { r: k, sim: r0.sim, cam: r0.cam, view: { dt: 0.016, snap: true, noGrid: true, passage: 0 }, x: q[0], y: q[1], w: q[2], h: q[3] }; });
         course.evenement = function (rr, e) { un.call(course, rr, e); if (rr.humain) { if (e.type === 'crash') { jeu.eclabousser(rr.sim, 110, 1.5); rr.input.rumble(1, 1, 400); } else if (e.type === 'touchdown') { jeu.eclabousser(rr.sim, 30, 0.8); rr.input.rumble(0.6, 0.4, 150); } } };
-        course.riders.forEach(function (x) { if (x.input) { x.input.resetStates(); x.input.kb.sheetBase = 0.6; } }); jeu.bruit(course.riders[0].sim); etat = 'course'; pauseDe = null; jeu.reprendre();
+        course.riders.forEach(function (x) { if (x.input) { x.input.resetStates(); x.input.kb.sheetBase = 0.6; } }); jeu.bruit(course.riders[0].sim, course.riders[0].cam); etat = 'course'; pauseDe = null; jeu.reprendre();
       });
     }
     // une manette débranchée en pleine course met en pause ; si l'on reprend sans elle, on ne le redit pas tant qu'elle n'est pas revenue
@@ -154,7 +154,7 @@
       if (etat === 'pause') { jeu.input.poll(dt, {}); var pm = jeu.input.pressed; if (pm.pause || pm.back) { reprendre(); return true; } nav.entree(pm); if (etat !== 'pause') return true; dessiner(0); return true; }
       course.riders.forEach(function (r) {
         if (!r.humain) return; r.input.naviguer(r.sim, dt, { net: r.net, actif: true }); r.input.gestes(r.sim, r.ctl);
-        var pr = r.input.pressed, o = r.input.out; if (pr.pause) pauseDe = r; if (pr.camera) { r.cam.camMode = (r.cam.camMode + 1) % 4; r.cam.camOrb = [0, 0]; } if (pr.camReset) r.cam.camOrb = [0, 0]; if (o.camX || o.camY) R.orbite.call(r.cam, o.camX, o.camY, dt);
+        var pr = r.input.pressed, o = r.input.out; if (pr.pause) pauseDe = r; if (pr.camera) r.joueur.vue = root.FoilRenderer.changerVue(r.cam); if (pr.camReset) r.cam.camOrb = [0, 0]; if (o.camX || o.camY) R.orbite.call(r.cam, o.camX, o.camY, dt);
       });
       sim.t += dt; course.apres(dt); course.riders.forEach(function (r) { if (r.humain) jeu.embruns(dt, r.sim); });
       dessiner(dt);
@@ -231,7 +231,7 @@
     root.addEventListener('resize', function () { if (etat === 'ferme') return; if (!B.hidden) UI.echelle(B); if (vues.length && (etat === 'course' || etat === 'pause')) disposition(vues.length).forEach(function (q, k) { vues[k].x = q[0]; vues[k].y = q[1]; vues[k].w = q[2]; vues[k].h = q[3]; }); });
 
     return {
-      nom: 'versus', ouvrir: function () { joueurs = []; fermerSources(); brancher(); avis = ''; salon(); }, etat: function () { return etat; }, enMer: function () { return etat === 'course'; }, pause: function () { pause(); }, boucle: boucle, course: function () { return course; }, joueurs: function () { return joueurs; }, choix: function () { return ch; },
+      nom: 'versus', ouvrir: function () { joueurs = []; fermerSources(); brancher(); avis = ''; salon(); }, etat: function () { return etat; }, enMer: function () { return etat === 'course'; }, camera: function () { var k, r = null; for (k = 0; k < joueurs.length; k++) if (joueurs[k].id === 'clavier' && course) r = course.riders[k]; return r && r.cam; }, pause: function () { pause(); }, boucle: boucle, course: function () { return course; }, joueurs: function () { return joueurs; }, choix: function () { return ch; },
       titre: function () { return ''; }, evenement: function () { /* chaque rider a les siens */ }, image: function () { return null; }, apres: function () { /* rien */ },
       entree: function (pr, dt) {
         if (etat === 'salon') { entreeSalon(dt); return; }

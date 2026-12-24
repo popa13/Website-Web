@@ -611,7 +611,9 @@
     }
     M.push(M[0]); return M;
   }
-  function buildWing(geo, hublots, liv) {                                       // hublots : seulement les deux fenêtres, dessinées à part, en transparence
+  // hublots : seulement les deux fenêtres, dessinées à part, en transparence ; fin : la wing du joueur vue par ses yeux, à portée de main (js/yeux.js) :
+  // des tubes bien ronds, les coutures, les gaines des poignées, la taille de la wing écrite sur la latte
+  function buildWing(geo, hublots, liv, fin) {
     var mb = new MeshBuilder(), bw = geo.wSpan, cR = cordeWing(geo), K = KW, NC = NW, i, j, P = [], b, t, col = [], le = [], u;
     liv = liv || LIVREES[0]; var EMERAUDE = liv.a, SAPIN = liv.b, TENDRE = liv.c, BLEUNUIT = liv.n;
     function toile(b, u, t) { var p = lerp3(b.le, b.te, u); p[1] += (0.105 * Math.sin(Math.PI * u) * (1.24 - 0.50 * u) + 0.050 * (1 - u)) * (1 - 0.62 * t * t); return p; }
@@ -622,6 +624,7 @@
       function anneau(f, dy) { return CO.map(function (q) { var a = f(q); return pt(cote * (tc + a[0] / eT), uc + a[1] / eU, dy); }); }
       if (hublots) mb.nappe([1, 0.7, 0.4, 0.12, 0.004].map(function (k) { return anneau(function (q) { return [q.i[0] * k, q.i[1] * k]; }, 0); }), HUBLOT, { sens: -cote });
       else mb.nappe([anneau(function (q) { return q.e; }, 0.0015), anneau(function (q) { return q.i; }, 0.0015)], BLEUNUIT, { sens: -cote });
+      if (fin && !hublots) mb.nappe([anneau(function (q) { return [lerp(q.e[0], q.i[0], 0.72), lerp(q.e[1], q.i[1], 0.72)]; }, -0.0012), anneau(function (q) { return [lerp(q.e[0], q.i[0], 0.80), lerp(q.e[1], q.i[1], 0.80)]; }, -0.0012)], scl(add(BLEUNUIT, [0.30, 0.32, 0.34]), 0.8), { sens: -cote });      // la piqûre du cadre
     });
     if (hublots) return mb;
     for (i = 0; i <= K; i++) {
@@ -634,27 +637,68 @@
       col.push(pan < 1 ? BLEUNUIT : ((pan === 4 || pan === 5) ? TENDRE : (pan % 4 < 2 ? EMERAUDE : SAPIN)));
     }
     var fonce = col.map(function (c) { return scl(c, 0.74); });
+    function vide(a, j) { return a > HB[0] && a < HB[1] && j >= 6 && j <= 12; }                        // la place des hublots
     mb.nappe(P, function (i, j) {
       var a = Math.abs((i + 0.5) / K * 2 - 1);
-      if (a > HB[0] && a < HB[1] && j >= 6 && j <= 12) return null;                                  // la place des hublots
+      if (vide(a, j)) return null;
       if (j >= NC - 1 && a > 0.78) return BLEUNUIT;
       return j === 0 || j === NC - 1 ? fonce[i] : col[i];                                            // le tissu est doublé le long du bord d'attaque et du bord de fuite
     }, { sens: -1 });
     // ourlet du bord de fuite, lattes près des oreilles (posées sur l'extrados, sans percer la toile)
-    var l = []; for (i = 0; i <= K; i++) l.push(P[i][NC]); mb.tuyau(l, 0.009, BLEUNUIT, 5, true);
-    [14, 22, K - 14, K - 22].forEach(function (i) { l = []; for (j = 11; j <= NC; j++) l.push(add(P[i][j], [0, 0.011, 0])); mb.tuyau(l, 0.007, [0.90, 0.93, 0.92], 5); });
+    var l = []; for (i = 0; i <= K; i++) l.push(P[i][NC]); mb.tuyau(l, 0.009, BLEUNUIT, fin ? 10 : 5, true);
+    [14, 22, K - 14, K - 22].forEach(function (i) { l = []; for (j = 11; j <= NC; j++) l.push(add(P[i][j], [0, 0.011, 0])); mb.tuyau(l, 0.007, [0.90, 0.93, 0.92], fin ? 10 : 5); });
     // bord d'attaque gonflé, latte centrale, leurs renforts clairs ; un embout clair au bout de la latte : elle ne se confond pas avec un bras
-    mb.tuyau(le.filter(function (p, k) { return k % 2 === 0; }), function (k) { return lerp(0.122, 0.040, Math.pow(Math.abs(-1 + 4 * k / K), 1.25)); }, BLEUNUIT, 16);
-    [-0.34, 0.34].forEach(function (t) { var b0 = bordsWing(cR, bw, t - 0.012), b1 = bordsWing(cR, bw, t + 0.012); mb.tuyau([b0.le, b1.le], lerp(0.122, 0.040, Math.pow(0.34, 1.25)) + 0.004, TENDRE, 16, true); });
+    var NB = fin ? 32 : 16, NL = fin ? 30 : 14, tube = fin ? add(BLEUNUIT, [0.012, 0.016, 0.022]) : BLEUNUIT, couture = add(scl(BLEUNUIT, 1.25), [0.05, 0.06, 0.075]);
+    function rLE(t) { return lerp(0.122, 0.040, Math.pow(Math.abs(t), 1.25)); }
+    if (fin) mb.tuyau(le, function (k) { return rLE(-1 + 2 * k / K); }, tube, NB);
+    else mb.tuyau(le.filter(function (p, k) { return k % 2 === 0; }), function (k) { return rLE(-1 + 4 * k / K); }, BLEUNUIT, 16);
+    [-0.34, 0.34].forEach(function (t) { var b0 = bordsWing(cR, bw, t - 0.012), b1 = bordsWing(cR, bw, t + 0.012); mb.tuyau([b0.le, b1.le], rLE(0.34) + 0.004, TENDRE, NB, true); });
     var LX = [0.50, 0.25, 0, -0.25, -0.445], LY = [0.005, 0, 0, 0.004, -0.035], LR = [0.082, 0.080, 0.074, 0.062, 0.043];      // elle descend vers l'arrière : la toile s'amincit, elle ne doit pas la percer
     function latte(x, k) { for (var n = 0; n < 3 && x < LX[n + 1]; n++); return lerp(k[n], k[n + 1], (x - LX[n]) / (LX[n + 1] - LX[n])); }
-    mb.tuyau(LX.map(function (x, k) { return [cR * x, LY[k], 0]; }), function (k) { return LR[k]; }, BLEUNUIT, 14);
-    [0.36, -0.375].forEach(function (x) { mb.tuyau([x + 0.006, x - 0.006].map(function (v) { return [cR * v, latte(v, LY), 0]; }), latte(x, LR) + 0.0035, TENDRE, 14, true); });
-    mb.tuyau([[-0.432, 0.046], [-0.452, 0.0445], [-0.470, 0.039]].map(function (v) { return [cR * v[0], -0.039, 0]; }), function (k) { return [0.0465, 0.0450, 0.040][k]; }, TENDRE, 14);
+    var LS = fin ? [] : LX; if (fin) for (i = 0; i <= 28; i++) LS.push(lerp(LX[0], LX[4], i / 28));
+    mb.tuyau(LS.map(function (x) { return [cR * x, latte(x, LY), 0]; }), function (k) { return latte(LS[k], LR); }, tube, NL);
+    [0.36, -0.375].forEach(function (x) { mb.tuyau([x + 0.006, x - 0.006].map(function (v) { return [cR * v, latte(v, LY), 0]; }), latte(x, LR) + 0.0035, TENDRE, NL, true); });
+    mb.tuyau([[-0.432, 0.046], [-0.452, 0.0445], [-0.470, 0.039]].map(function (v) { return [cR * v[0], -0.039, 0]; }), function (k) { return [0.0465, 0.0450, 0.040][k]; }, TENDRE, NL);
     // poignées : deux arceaux sous la latte, et celle du bord d'attaque (la wing dans une main)
-    function arceau(x0, x1, y) { var pts = [], k; for (k = 0; k <= 10; k++) { var a = Math.PI * k / 10; pts.push([(x0 + x1) / 2 + (x1 - x0) / 2 * Math.cos(a), y - 0.052 * Math.pow(Math.sin(a), 0.6), 0]); } mb.tuyau(pts, 0.0145, [0.10, 0.11, 0.13], 8); }
+    var NA = fin ? 26 : 10;
+    function arceau(x0, x1, y) {
+      var pts = [], k; for (k = 0; k <= NA; k++) { var a = Math.PI * k / NA; pts.push([(x0 + x1) / 2 + (x1 - x0) / 2 * Math.cos(a), y - 0.052 * Math.pow(Math.sin(a), 0.6), 0]); }
+      if (!fin) { mb.tuyau(pts, 0.0145, [0.10, 0.11, 0.13], 8); return; }
+      mb.tuyau(pts, function (k) { return 0.0118 + 0.0030 * smooth(Math.min(k, NA - k) / 5); }, function (i) { var k = i - 2; return k < 4 || k >= NA - 4 ? [0.13, 0.14, 0.16] : (k === 4 || k === NA - 5 ? TENDRE : [0.055, 0.06, 0.07]); }, 18);      // la gaine, entre deux liserés
+      [pts[0], pts[NA]].forEach(function (p) { mb.tuyau([add(p, [-0.030, 0.006, 0]), add(p, [0, 0.002, 0]), add(p, [0.030, 0.006, 0])], function (k) { return k === 1 ? 0.0185 : 0.012; }, [0.09, 0.10, 0.12], 14); });      // les pattes cousues sur le tube
+    }
     arceau(0.13, 0.34, -0.052); arceau(-0.41, -0.19, -0.050); arceau(cR * 0.52 + 0.02, cR * 0.52 + 0.15, 0.02);
+    if (fin) coutures();
     return mb;
+
+    // de près : ce qui assemble la toile et les tubes
+    function coutures() {
+      var k, s, a, x, n, B, q; function fil(i) { return lerp3(scl(col[i - 1], 0.9), [0.80, 0.86, 0.83], 0.42); }
+      for (i = 4; i < K; i += 4) {                                                                     // entre deux panneaux, une bande de renfort à deux piqûres, sous la toile
+        if (Math.abs(i - K / 2) < 2) continue; t = -1 + 2 * i / K; a = Math.abs(t);
+        [[-0.0085, 0.0085, scl(lerp3(col[i - 1], col[i], 0.5), 0.80), -0.0016], [-0.0062, -0.0046, fil(i), -0.0024], [0.0046, 0.0062, fil(i), -0.0024]].forEach(function (z) {
+          B = [z[0], z[1]].map(function (dz) { q = []; for (j = 0; j <= NC; j++) q.push(pt(t + dz * 2 / bw, Math.pow(j / NC, UW), z[3])); return q; });
+          mb.nappe(B, function (i2, j2) { return vide(a, j2) || (a < HB[1] + 0.012 && a > HB[0] - 0.012 && j2 >= 6 && j2 <= 12) ? null : z[2]; }, { sens: 1 });
+        });
+      }
+      for (k = 2; k < K - 1; k += 8) { s = -1 + 2 * k / K; mb.tuyau([-0.0045, 0.0045].map(function (e) { return bordsWing(cR, bw, s + e * 2 / bw).le; }), rLE(s) + 0.0011, couture, NB, true); }      // les tronçons du bord d'attaque
+      [0.44, 0.30, 0.05, -0.10, -0.28].forEach(function (x) { mb.tuyau([x + 0.0022, x - 0.0022].map(function (v) { return [cR * v, latte(v, LY), 0]; }), latte(x, LR) + 0.0010, couture, NL, true); });
+      // les coutures en long de la latte
+      [-1, 1].forEach(function (c) { q = []; for (k = 0; k <= 24; k++) { x = lerp(0.46, -0.425, k / 24); a = 1.47 * c; n = latte(x, LR) + 0.0004; q.push([cR * x, latte(x, LY) - n * Math.cos(a), n * Math.sin(a)]); } mb.tuyau(q, 0.0022, couture, 6); });
+      // la taille de la wing, des deux côtés de la latte, entre les deux poignées
+      [-1, 1].forEach(function (c) { ecrire(mb, String(Math.round(geo.wS * 10) / 10).replace('.', ',') + (geo.wS % 1 ? '' : ',0'), function (h, v) { var X = c * (h - 0.062) - 0.03, w = X / cR, R = latte(w, LR) + 0.0012, a = c * (0.86 + (v - 0.028) / R); return [X, latte(w, LY) - R * Math.cos(a), R * Math.sin(a)]; }, 0.056, TENDRE); });
+    }
+  }
+  // Des chiffres en relief, posés sur une surface : F(h, v) donne le point pour une distance h le long de la ligne et une hauteur v
+  var TRAITS = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+  function ecrire(mb, texte, F, H, col) {
+    var h = 0, L = H * 0.58, e = H * 0.17, i, k, c, T;
+    function pave(x0, y0, x1, y1) { var n = 3, m = 3, P = [], a, b, q; for (a = 0; a <= n; a++) { q = []; for (b = 0; b <= m; b++) q.push(F(h + lerp(x0, x1, a / n), lerp(y0, y1, b / m))); P.push(q); } mb.nappe(P, col, { sens: 1 }); }
+    for (i = 0; i < texte.length; i++) {
+      c = texte.charAt(i); if (c === ',') { pave(0, -e * 0.5, e * 1.05, e * 0.9); h += e * 1.9; continue; }
+      T = { a: [0, H - e, L, H], g: [0, (H - e) / 2, L, (H + e) / 2], d: [0, 0, L, e], f: [0, H / 2, e, H], b: [L - e, H / 2, L, H], e: [0, 0, e, H / 2], c: [L - e, 0, L, H / 2] };
+      for (k = 0; k < TRAITS[c].length; k++) pave.apply(null, T[TRAITS[c].charAt(k)]); h += L + e * 0.8;
+    }
   }
 
   root.FoilFormes = {

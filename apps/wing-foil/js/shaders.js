@@ -115,6 +115,9 @@
     '  vec3 p = aPos, n = aNor; vObj = aPos; vVis = 1.0;',
     '#ifdef OS',
     '  plier(p, n); vCol = vec4(lin(uPal[int(aCol.x + 0.5)])*(0.22 + 0.78*aCol.y/255.0), 1.0)*uTint; vMat = uMats[int(aCol.z + 0.5)];',
+    '#ifdef SOI',                                                                              // la peau, de près : dans les creux, l\'ombre est chaude
+    '  if (abs(aCol.z - 2.0) < 0.5) vCol.rgb = lin(uPal[int(aCol.x + 0.5)])*mix(vec3(0.50, 0.17, 0.12), vec3(1.0), pow(aCol.y/255.0, 1.4));',
+    '#endif',
     '#else',
     '  vCol = vec4(lin(aCol.rgb), aCol.a)*uTint;',
     '#endif',
@@ -139,8 +142,14 @@
     '#ifdef HQ',
     'uniform samplerCube uEnv;',
     '#endif',
+    '#ifdef SOI',
+    'uniform vec4 uEauP;',                                                                      // la surface de l\'eau autour du joueur, comme un plan
+    '#endif',
     COMMUN, SORTIE, AIR, OMBRE,
     'void main(){',
+    '#ifdef SOI',
+    '  if (vW.y < dot(uEauP.xyz, vec3(vW.x, vW.z, 1.0))) discard;',                             // vu par les yeux du rider : ce qui est sous l\'eau ne se dessine pas par-dessus elle
+    '#endif',
     '  vec3 tc = uCam - vW; float dist = length(tc); vec3 V = tc/max(dist, 0.001);',
     '  vec3 n = normalize(vNor);',
     '#ifndef INST',
@@ -150,7 +159,24 @@
     '  if (dot(n, V) < -0.05) n = -n;',
     '#endif',
     '  if (uMat.w > 0.0) { vec3 g = texture2D(uTex, vObj.xz*1.7 + vObj.y*0.9).rga - 0.5; n = normalize(n + uMat.w*g); }',      // le grain : néoprène, toile froissée
-    '  vec3 vc = max(vCol.rgb, vec3(0.0)), teinte = vc; if (uMat.w < 0.0) { vec2 q = vObj.xz + vObj.y*vec2(0.71, 0.43); float pr = clamp(1.2 - dist/160.0, 0.0, 1.0); teinte *= 1.0 - uMat.w*(0.9*(texture2D(uTex, q*0.027).a - 0.5) + pr*(0.7*(texture2D(uTex, q*0.19).a - 0.5) + 0.7*(texture2D(uTex, q*1.31 + 0.37).a - 0.5))); }',      // matières brutes : herbe, bois, crépi
+    '#ifdef SOI',                                                                              // ce que l\'on ne voit que de près
+    '#ifdef OS',
+    '  { vec3 g = texture2D(uTex, vObj.xy*9.0 + vObj.z*vec2(7.0, 5.0)).rga - 0.5; n = normalize(n + (uMat.w > 0.0 ? 0.20 : 0.09)*g); }',      // la maille du néoprène, le grain de la peau
+    '#else',
+    '  if (uMat.z > 0.5) { vec3 g = texture2D(uTex, vec2(vObj.x*0.31, vObj.z*1.7)).rga - 0.5; n = normalize(n + 0.13*g); }',                  // la toile, tendue, garde de longs plis
+    '#endif',
+    '#endif',
+    '  vec3 vc = max(vCol.rgb, vec3(0.0)), teinte = vc;',
+    '#ifdef SOI',
+    '#ifdef OS',
+    '  if (uMat.w <= 0.0 && uMat.z > 0.1) teinte *= mix(vec3(0.93, 0.80, 0.76), vec3(1.06, 1.05, 1.04), smoothstep(0.30, 0.66, texture2D(uTex, vObj.xy*2.3 + vObj.z*1.7).a));',      // la peau n\'est pas unie
+    '#else',
+    '#ifdef GL3',
+    '  if (uMat.z > 0.5) { vec2 q = vObj.xz/0.0085, w = fwidth(q), g = abs(fract(q) - 0.5); float a = 1.0 - smoothstep(0.18, 0.75, max(w.x, w.y)); g = smoothstep(vec2(0.42) - w, vec2(0.46), g); teinte *= 1.0 - 0.16*a*max(g.x, g.y); }',      // les fils du ripstop
+    '#endif',
+    '#endif',
+    '#endif',
+    '  if (uMat.w < 0.0) { vec2 q = vObj.xz + vObj.y*vec2(0.71, 0.43); float pr = clamp(1.2 - dist/160.0, 0.0, 1.0); teinte *= 1.0 - uMat.w*(0.9*(texture2D(uTex, q*0.027).a - 0.5) + pr*(0.7*(texture2D(uTex, q*0.19).a - 0.5) + 0.7*(texture2D(uTex, q*1.31 + 0.37).a - 0.5))); }',      // matières brutes : herbe, bois, crépi
     '#else',
     '  if (dot(n, V) < -0.2) n = -n; vec3 vc = max(vCol.rgb, vec3(0.0)), teinte = vc;',
     '#endif',
@@ -158,7 +184,11 @@
     '  vec3 amb = mix(uBas, uHaut, 0.5 + 0.5*n.y);',
     '  vec3 lum = amb + uEsol*(max(nl, 0.0)*om);',
     '#ifdef OS',                                                                               // les personnages : une lumière d'appoint, comme un réflecteur à côté de l'appareil. À contre-jour, on voit encore le modelé
+    '#ifdef SOI',
+    '  lum += (uHaut*0.38 + uEsol*0.045)*(0.25 + 0.75*max(dot(n, V), 0.0));',                   // (ses propres bras n\'en ont presque pas besoin)
+    '#else',
     '  lum += (uHaut*0.85 + uEsol*0.14)*(0.25 + 0.75*max(dot(n, V), 0.0));',
+    '#endif',
     '#endif',
     '  vec3 c = teinte*lum;',
     '  c += vc*sqrt(vc)*uEsol*(uMat.z*max(-nl, 0.0)*om);',                        // lumière à travers la toile
@@ -175,6 +205,27 @@
     '  c = mix(c, c*vec3(0.25, 0.62, 0.68) + uEauR*(uEsol*0.7 + uHaut), sous*0.85*(1.0 - uUnlit));',                                 // et la couleur se perd
     '  c = brume(c, -V, dist, max(vW.y, uCam.y));',
     '  sortie(c, vCol.a);',
+    '}'
+  ].join('\n');
+  // L'écran de la montre du rider (js/yeux.js) : il renvoie la lumière du jour, sous un verre
+  var VS_MONTRE = 'attribute vec3 aPos; attribute vec2 aUv; uniform mat4 uVP; uniform mat4 uModel; varying vec2 vUv; varying vec3 vW; varying vec3 vNor; void main(){ vec4 w = uModel*vec4(aPos, 1.0); vW = w.xyz; vNor = uModel[2].xyz; vUv = aUv; gl_Position = uVP*w; }';
+  var FS_MONTRE = [
+    'varying vec2 vUv; varying vec3 vW; varying vec3 vNor; uniform sampler2D uMontre; uniform vec3 uCam; uniform vec3 uEsol; uniform vec3 uHaut; uniform vec3 uBas; uniform vec4 uEauP;',
+    '#ifdef HQ',
+    'uniform samplerCube uEnv;',
+    '#endif',
+    COMMUN, SORTIE, AIR, OMBRE,
+    'void main(){',
+    '  if (vW.y < dot(uEauP.xyz, vec3(vW.x, vW.z, 1.0))) discard;',
+    '  vec3 n = normalize(vNor), V = normalize(uCam - vW); if (dot(n, V) < 0.0) discard;',
+    '  vec3 lum = mix(uBas, uHaut, 0.5 + 0.5*n.y) + uEsol*(max(dot(n, uSol), 0.0)*ombre(vW + n*0.012, 0.0012)), c = lin(texture2D(uMontre, vUv).rgb)*(0.55*lum + 0.55*uHaut + 0.10*uEsol);',
+    '  float F = 0.03 + 0.97*pow(1.0 - max(dot(n, V), 0.0), 5.0); vec3 R = reflect(-V, n);',
+    '#ifdef HQ',
+    '  c += lireCube(cubeNiv(uEnv, vec3(R.x, abs(R.y), R.z), 1.0))*(F*0.7);',
+    '#else',
+    '  c += uHaut*(F*0.7);',
+    '#endif',
+    '  sortie(c, 1.0);',
     '}'
   ].join('\n');
   // l'ombre portée : seule la profondeur compte
@@ -561,13 +612,76 @@
   ].join('\n');
   var FS_FINAL = [
     'varying vec2 vUv; uniform sampler2D uImg; uniform sampler2D uHalo; uniform float uExpo; uniform float uHaloK; uniform float uAsp;',
+    '#ifdef VERRE',
+    'uniform sampler2D uGout; uniform vec3 uClair;',                                             // ce que les gouttes dévient (voir FS_GOUTTE)
+    '#endif',
     COMMUN,
     'void main(){',
-    '  vec2 uv = vUv*0.5 + 0.5; vec3 c = texture2D(uImg, uv).rgb + texture2D(uHalo, uv).rgb*uHaloK;',
+    '  vec2 uv = vUv*0.5 + 0.5;',
+    '#ifdef VERRE',
+    '  vec4 g = texture2D(uGout, uv); uv = clamp(uv + g.xy, 0.0, 1.0); vec2 r = vec2(1.0, uAsp)*(0.0011 + 0.0016*g.a)*step(0.004, g.a);',
+    '  vec3 c = 0.25*(texture2D(uImg, uv + vec2(r.x, 0.0)).rgb + texture2D(uImg, uv - vec2(r.x, 0.0)).rgb + texture2D(uImg, uv + vec2(0.0, r.y)).rgb + texture2D(uImg, uv - vec2(0.0, r.y)).rgb);',      // ce qui est contre l\'œil est flou
+    '  c = min(c, vec3(24.0))*(1.0 - 0.75*max(-g.z, 0.0)) + uClair*max(g.z, 0.0) + texture2D(uHalo, uv).rgb*uHaloK;',
+    '#else',
+    '  vec3 c = texture2D(uImg, uv).rgb + texture2D(uHalo, uv).rgb*uHaloK;',
+    '#endif',
     '  float v = dot(vUv*vec2(min(uAsp, 1.9)/1.9, 1.0), vUv*vec2(min(uAsp, 1.9)/1.9, 1.0)); c *= 1.0 - 0.16*smoothstep(0.55, 2.0, v);',
-    '  c = film(c*uExpo); float g = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(g), c, 1.08), 0.0);',
+    '  c = film(c*uExpo); float g0 = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(g0), c, 1.08), 0.0);',
     '  float d = fract(52.9829*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));',        // un grain d'un demi-niveau évite les bandes dans le ciel
     '  gl_FragColor = vec4(ecran(c) + (d - 0.5)/255.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  // ------------------------------------------------------------------
+  // La vue par les yeux du rider (js/yeux.js) : gouttes et nappe d'eau sur les lunettes, et le dessous de l'eau
+  // ------------------------------------------------------------------
+  // une goutte : une petite lentille, qui montre à l'envers ce qui est derrière elle ; sortie : (déviation x, y, éclat ou bord sombre, couverture)
+  var VS_GOUTTE = 'attribute vec2 aP; attribute vec2 aQ; attribute vec3 aS; varying vec2 vQ; varying vec3 vS; void main(){ vQ = aQ; vS = aS; gl_Position = vec4(aP, 0.0, 1.0); }';
+  var FS_GOUTTE = [
+    'varying vec2 vQ; varying vec3 vS;',
+    '#ifdef DIRECT',
+    'uniform vec3 uHaut; uniform vec3 uEsol;', COMMUN, SORTIE,
+    '#endif',
+    'void main(){',
+    '  float a = atan(vQ.y, vQ.x), R = 0.80 + 0.09*sin(2.0*a + vS.x) + 0.06*sin(3.0*a + vS.x*2.3) + 0.04*sin(5.0*a + vS.x*1.7), d = length(vQ)/R; if (d > 1.0) discard;',
+    '  float bord = smoothstep(0.55, 1.0, d), plein = 1.0 - smoothstep(0.88, 1.0, d);',
+    '  float ecl = smoothstep(0.30, 0.0, length(vQ - vec2(-0.26, 0.36)*R))*0.55 + 0.16*bord*max(0.0, dot(normalize(vQ + 1e-4), vec2(-0.45, 0.89))) - 0.42*bord*max(0.0, dot(normalize(vQ + 1e-4), vec2(0.35, -0.94)));',
+    '#ifdef DIRECT',
+    '  sortie((uHaut + 0.12*uEsol)*(0.9 + 1.6*max(ecl, 0.0)), vS.y*plein*(0.10 + 0.55*max(ecl, 0.0) + 0.16*bord));',
+    '#else',
+    '  gl_FragColor = vec4(-vQ*vS.z*(0.35 + 0.95*d*d), ecl, vS.y*plein);',
+    '#endif',
+    '}'
+  ].join('\n');
+  // la nappe : au sortir de l'eau, elle couvre tout, puis se déchire et descend
+  var FS_NAPPE = [
+    'varying vec2 vUv; uniform sampler2D uTex; uniform vec3 uEtat;',                               // (temps, force, rapport de l'image)
+    'vec3 T(vec2 p){ return texture2D(uTex, p).rga - 0.5; }',
+    'void main(){',
+    '  vec2 p = vec2(vUv.x*uEtat.z, vUv.y); float f = uEtat.y;',
+    '  vec3 a = T(vec2(p.x*0.17, p.y*0.060 + uEtat.x*0.115)), b = T(vec2(p.x*0.46 + 0.3, p.y*0.15 + uEtat.x*0.21) + a.xy*0.10);',
+    '  float m = smoothstep(1.02 - f*1.15, 1.32 - f*1.15, 0.5 + 0.75*a.z + 0.35*b.z);',
+    '  gl_FragColor = vec4((a.xy*vec2(0.15, 0.17) + b.xy*vec2(0.045, 0.085))*m*(0.35 + 0.65*f), (0.55*b.z + 0.25*a.z)*m, m);',
+    '}'
+  ].join('\n');
+  // le dessous de l'eau, dans la direction d de chaque pixel : la surface claire au-dessus, les rais du soleil, les bulles qui montent, la mousse du plongeon
+  var FS_PLONGE = [
+    'varying vec2 vUv; uniform sampler2D uTex; uniform vec3 uFx; uniform vec3 uFy; uniform vec3 uFz; uniform vec4 uEtat; uniform vec3 uFondE; uniform float uAsp;',      // uEtat : (temps, opacité, bulles, mousse)
+    'uniform vec3 uSol; uniform vec3 uEsol; uniform vec3 uHaut;',
+    COMMUN, SORTIE,
+    'float B(vec2 p, float n, float v, float s){',                                               // une couche de bulles : n par demi-hauteur, vitesse v
+    '  p = p*n + vec2(0.35*sin(uEtat.x*1.7 + s + p.y*2.0), -uEtat.x*v*n); p.x += 0.37*floor(p.y); vec2 c = floor(p); vec4 h = fract(texture2D(uTex, (c*vec2(37.0, 59.0) + s*17.0 + 0.5)/256.0, -8.0)*vec4(23.7, 31.1, 17.3, 41.9)); vec2 q = fract(p) - 0.5 - (h.rg - 0.5)*0.62; float r = 0.035 + 0.15*h.b*h.b, d = length(q)/r;',
+    '  return step(1.0 - uEtat.z*0.72, h.a)*(0.30*smoothstep(1.0, 0.8, d) + 1.0*smoothstep(0.55, 0.9, d)*smoothstep(1.05, 0.95, d) + 1.2*smoothstep(0.35, 0.0, length(q/r - vec2(-0.3, 0.4)))); }',
+    'void main(){',
+    '  vec3 d = normalize(uFz + vUv.x*uFx + vUv.y*uFy); float h = d.y, haut = smoothstep(-0.75, 0.95, h); vec3 E = uEsol*0.55 + uHaut;',
+    '  vec3 c = uFondE*mix(0.16, 1.15, haut*haut) + uFondE*E*0.05;',
+    '  vec2 s = d.xz - uSol.xz*(h/max(uSol.y, 0.2)); float l = length(s); vec2 e = s/max(l, 1e-3);',                                  // les rais partent du soleil : on lit le bruit sur un cercle
+    '  float r = texture2D(uTex, e*0.11 + vec2(uEtat.x*0.013, 0.2)).a*texture2D(uTex, e*0.29 + vec2(0.6, uEtat.x*0.019)).a; c += E*(uFondE + 0.015)*1.7*smoothstep(0.16, 0.46, r)*smoothstep(0.02, 0.22, l)*exp(-1.15*l);',
+    '  float v = max(h, 0.0); vec2 w = d.xz/max(h + 0.12, 0.10); float ri = texture2D(uTex, w*0.055 + uEtat.x*0.016).a + 0.5*texture2D(uTex, w*0.14 - uEtat.x*0.021).a;',
+    '  c += (uHaut*0.75 + uFondE*3.0)*pow(v, 2.2)*smoothstep(0.55, 1.05, ri + 0.25*v) + (uEsol*0.16 + uHaut*0.5)*exp(-5.5*l)*(0.55 + 0.9*ri);',      // la surface, vue de dessous
+    '  vec2 p = vec2(vUv.x*uAsp, vUv.y); c += (uHaut*0.55 + uFondE)*(B(p, 2.6, 0.55, 1.0) + 0.8*B(p, 5.0, 0.42, 2.0) + 0.5*B(p, 10.0, 0.30, 3.0));',
+    '  float m = uEtat.w; if (m > 0.0) { float n = texture2D(uTex, p*0.10 + vec2(0.0, uEtat.x*0.31)).a*0.6 + texture2D(uTex, p*0.31 - vec2(0.02, uEtat.x*0.42)).a*0.4; c = mix(c, (uHaut*1.15 + uEsol*0.26)*(0.72 + 0.45*texture2D(uTex, p*0.62 + vec2(0.0, uEtat.x*0.5)).a) + uFondE*0.4, 0.97*smoothstep(0.88 - 0.76*m, 1.16 - 0.66*m, n)); }',
+    '  sortie(c, uEtat.y);',
     '}'
   ].join('\n');
   // texture d'ondes, calculée par la carte graphique : pentes (r, v) et hauteur (b) d'une somme d'ondes répétable
@@ -578,7 +692,7 @@
     '  gl_FragColor = vec4(0.5 + s*uKs, 0.5 + h*uKh, 1.0); }'
   ].join('\n');
 
-  root.FoilShaders = { NONDE: NONDE, VS_OBJ: VS_OBJ, FS_OBJ: FS_OBJ, VS_OMB: VS_OMB, FS_OMB: FS_OMB, VS_EAU: VS_EAU, FS_EAU: FS_EAU, VS_DEC: VS_DEC, FS_DEC: FS_DEC, VS_PLEIN: VS_PLEIN,
+  root.FoilShaders = { NONDE: NONDE, VS_OBJ: VS_OBJ, FS_OBJ: FS_OBJ, VS_MONTRE: VS_MONTRE, FS_MONTRE: FS_MONTRE, VS_OMB: VS_OMB, FS_OMB: FS_OMB, VS_EAU: VS_EAU, FS_EAU: FS_EAU, VS_DEC: VS_DEC, FS_DEC: FS_DEC, VS_PLEIN: VS_PLEIN,
     FS_CUIRE: CUBE + '\n' + FS_CUIRE, FS_CIEL: FS_CIEL, VS_SOL: VS_SOL, FS_SOL: FS_SOL, VS_LOIN: VS_LOIN, FS_LOIN: FS_LOIN, VS_BANC: VS_BANC, FS_BANC: FS_BANC, VS_PT: VS_PT, FS_PT: FS_PT,
-    FS_REDUIT: FS_REDUIT, FS_GRANDIT: FS_GRANDIT, FS_FINAL: FS_FINAL, FS_VAGUES: FS_VAGUES };
+    FS_REDUIT: FS_REDUIT, FS_GRANDIT: FS_GRANDIT, FS_FINAL: FS_FINAL, FS_VAGUES: FS_VAGUES, VS_GOUTTE: VS_GOUTTE, FS_GOUTTE: FS_GOUTTE, FS_NAPPE: FS_NAPPE, FS_PLONGE: FS_PLONGE };
 })(typeof self !== 'undefined' ? self : this);

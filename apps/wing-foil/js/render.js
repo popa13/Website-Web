@@ -15,7 +15,7 @@
 (function (root) {
   'use strict';
   var F = root.FoilFormes, G = root.FoilShaders, K = root.FoilCorps, DEG = Math.PI / 180, NWAVE = G.NONDE;
-  var add = F.add, sub = F.sub, scl = F.scl, mad = F.mad, dot = F.dot, cross = F.cross, len = F.len, nrm = F.nrm, lerp = F.lerp, lerp3 = F.lerp3, clamp = F.clamp, smooth = F.smooth, hash = F.hash,
+  var Yeux = root.FoilYeux || null, add = F.add, sub = F.sub, scl = F.scl, mad = F.mad, dot = F.dot, cross = F.cross, len = F.len, nrm = F.nrm, lerp = F.lerp, lerp3 = F.lerp3, clamp = F.clamp, smooth = F.smooth, hash = F.hash,
       ik2 = F.ik2, basis = F.basis, MeshBuilder = F.MeshBuilder, DecalBuilder = F.DecalBuilder, FOAM = F.FOAM, V = root.FoilVillage;
   function lin1(c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
   function lin(c) { return [lin1(c[0]), lin1(c[1]), lin1(c[2])]; }
@@ -82,13 +82,15 @@
   // matériaux : (reflet, rugosité, translucidité, grain)
   // ce que le rendu garde d'un rider d'une image à l'autre (voir figure), et ce qu'il garde d'une caméra : ces champs sont échangés d'un rider,
   // d'une vue à l'autre
-  var CH_RIDER = ['angB', 'dirW', 'mainDrap', 'leveDrap', 'tourneW', 'leveW', 'tete', 'sq', 'os', 'pal', 'ptsW', 'ptsWCle', 'wingChordR', 'geoKey', 'mBoard', 'mFoil', 'mWing', 'mHublot', 'hubM', 'liste', 'nListe', 'livree', 'wake', 'eauIci', 'wingPose'];
-  var CH_CAM = ['camMode', 'camYaw', 'camPos', 'camTgt', 'camOrb', 'camLib', 'camEl0', 'lastOrigin', 'sigVis'];
+  var CH_RIDER = ['angB', 'dirW', 'mainDrap', 'leveDrap', 'tourneW', 'leveW', 'tete', 'sq', 'os', 'pal', 'ptsW', 'ptsWCle', 'wingChordR', 'geoKey', 'mBoard', 'mFoil', 'mWing', 'mHublot', 'hubM', 'liste', 'nListe', 'livree', 'wake', 'eauIci', 'wingPose', 'leveY'];
+  var CH_CAM = ['camMode', 'camYaw', 'camPos', 'camTgt', 'camOrb', 'camLib', 'camEl0', 'lastOrigin', 'sigVis', 'oeil'];
   function prendre(R, o, L) { for (var i = 0; i < L.length; i++) R[L[i]] = o[L[i]]; }
   function rendre(R, o, L) { for (var i = 0; i < L.length; i++) o[L[i]] = R[L[i]]; }
   var MAT = { def: [0.35, 0.62, 0, -0.42], gloss: [1.0, 0.30, 0, 0], board: [1.0, 0.26, 0, 0], carbon: [1.6, 0.20, 0, 0], helm: [1.5, 0.16, 0, 0], wing: [0.55, 0.40, 0.62, 0.05], film: [1.3, 0.14, 0.2, 0.03], mat: [0, 1, 0, 0] };
   // le corps : (reflet, rugosité, translucidité, grain) du néoprène, du gilet, de la peau, du casque et des lunettes
   var MATS_CORPS = new Float32Array([0.22, 0.70, 0, 0.15, 0.34, 0.58, 0, 0.12, 0.40, 0.55, 0, 0, 1.4, 0.18, 0, 0, 2.4, 0.08, 0, 0]);
+  // le même, vu par ses propres yeux : la peau laisse passer un peu de lumière
+  var MATS_SOI = new Float32Array([0.24, 0.66, 0, 0.12, 0.38, 0.52, 0, 0.10, 0.62, 0.44, 0.14, 0, 1.4, 0.18, 0, 0, 2.4, 0.08, 0, 0]);
   var WAKE_MAX = 280, WAKE_E = [-1, -0.6, 0, 0.6, 1];
   // niveaux de rendu, du plus riche au plus léger : programmes complets ou allégés, part de la résolution de l'écran, échantillons par pixel
   var LEVELS = [{ hq: true, sc: 1, ms: 4 }, { hq: true, sc: 0.8, ms: 4 }, { hq: false, sc: 0.8, ms: 2 }, { hq: false, sc: 0.6, ms: 0 }];
@@ -111,7 +113,7 @@
     // caméra
     this.camMode = 0; this.camYaw = null; this.camPos = [0, 3, 8]; this.camTgt = [0, 1, 0]; this.camOrb = [0, 0]; this.camLib = 9; this.camEl0 = 0.25;      // camOrb : cap et hauteur ajoutés par le joueur ; camLib : depuis quand il a lâché le stick
     this.proj = new Float32Array(16); this.view = new Float32Array(16); this.vp = new Float32Array(16); this.m = new Float32Array(16); this.wk = new Float32Array(NWAVE * 4);
-    this.sigVis = 1; this.curMat = MAT.def; this.liste = []; this.nListe = 0; this.vueListe = []; this.figures = [];
+    this.oeil = null; this.sigVis = 1; this.curMat = MAT.def; this.liste = []; this.nListe = 0; this.vueListe = []; this.figures = [];
     this.maxPt = 1400; this.pt = []; this.ptData = new Float32Array(this.maxPt * 6);
     this.wakeData = new Float32Array((WAKE_MAX + 2) * 24 * 7); this.wkT = []; for (var a = 0; a < 7; a++) this.wkT.push(new Float32Array(WAKE_MAX + 2));
     this.defSpot = null; this.defMarks = null; this.spotKey = null; this.village = null;
@@ -128,6 +130,7 @@
   FoilRenderer.prototype.initGL = function () {
     var gl = this.gl, self = this, x;
     this.progs = {}; this.cib = null; this.geoKey = null; this.meshes = [];
+    this.ciel = this.env = this.envPos = this.champ = this.tHou = null;      // le ciel, les reflets et ce que le fond fait à la houle se refont à la première image (jusqu'à la 7.4, la mer restait fausse après une mise en veille)
     this.fl = null; this.direct = true; this.cube8 = true; this.ombres = false;
     if (this.gl2) {
       x = gl.getExtension('EXT_color_buffer_float'); var h = x || gl.getExtension('EXT_color_buffer_half_float');
@@ -162,22 +165,22 @@
   // Celui du joueur est fig0 ; il en faut un de plus par adversaire ou par joueur de plus. oublier(fig) rend sa mémoire.
   FoilRenderer.prototype.figure = function (livree) {
     var f = { livree: livree || F.LIVREES[0], angB: undefined, dirW: [0, 1, 0], mainDrap: 0, leveDrap: 0, tourneW: 0, leveW: 0, tete: null, sq: squelette(), os: null, pal: null, ptsW: null, ptsWCle: null,
-              wingChordR: 2, geoKey: null, mBoard: null, mFoil: null, mWing: null, mHublot: null, hubM: null, liste: [], nListe: 0, wake: [], eauIci: 0, wingPose: null, origine: [0, 0, 0], tetard: null, pose: null };
+              wingChordR: 2, droiteX: null, cd: [null, null], geoKey: null, mBoard: null, mFoil: null, mWing: null, mHublot: null, hubM: null, liste: [], nListe: 0, wake: [], eauIci: 0, wingPose: null, leveY: 0, leveC: 0, haute: false, vuYeux: false, yeux: false, glW: {}, glH: {}, glM: [{}, {}], dou: 0, mFin: null, montre: null, origine: [0, 0, 0], tetard: null, pose: null };
     this.figures.push(f); if (this.progs) this.monterFigure(f); return f;
   };
   FoilRenderer.prototype.monterFigure = function (f) {
-    f.geoKey = null; f.mBoard = f.mFoil = f.mWing = f.mHublot = null; f.pal = K.palette(f.livree);
+    f.geoKey = null; f.mBoard = f.mFoil = f.mWing = f.mHublot = f.mFin = f.montre = null; f.pal = K.palette(f.livree);
   };
   FoilRenderer.prototype.oublier = function (f) {
     var i = this.figures.indexOf(f), R = this; if (i < 0 || f === this.fig0) return; this.figures.splice(i, 1);
-    [f.mBoard, f.mFoil, f.mWing, f.mHublot].forEach(function (m) { R.free(m); });
+    [f.mBoard, f.mFoil, f.mWing, f.mHublot, f.mFin && f.mFin.m].forEach(function (m) { R.free(m); }); if (f.montre) R.gl.deleteTexture(f.montre.t); f.mFin = f.montre = null;
   };
   // change les couleurs d'un rider (un coloris gagné dans le Tour du monde)
   FoilRenderer.prototype.habiller = function (f, livree) {
     if (f.livree === livree) return; f.livree = livree; f.geoKey = null; f.pal = K.palette(livree);
   };
   // une caméra de plus (écran partagé)
-  FoilRenderer.prototype.camera = function () { return { camMode: 0, camYaw: null, camPos: [0, 3, 8], camTgt: [0, 1, 0], camOrb: [0, 0], camLib: 9, camEl0: 0.25, lastOrigin: null, sigVis: 1, vp: new Float32Array(16), rect: null }; };
+  FoilRenderer.prototype.camera = function () { return { camMode: 0, camYaw: null, camPos: [0, 3, 8], camTgt: [0, 1, 0], camOrb: [0, 0], camLib: 9, camEl0: 0.25, lastOrigin: null, sigVis: 1, oeil: null, vp: new Float32Array(16), rect: null }; };
 
   // ---------------- textures, programmes, maillages ----------------
   FoilRenderer.prototype.texture = function (n, data, rep, mip, o) {
@@ -222,7 +225,7 @@
     n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
     for (i = 0; i < n; i++) { var info = gl.getActiveUniform(p, i); u[info.name.replace('[0]', '')] = gl.getUniformLocation(p, info.name); }
     // unités de texture : toujours les mêmes
-    gl.useProgram(p); var T = { uTex: 0, uVag: 1, uCiel: 2, uEnv: 3, uFond: 4, uFondF: 4, uOmb: 5, uRel: 6, uSolC: 7, uHou: 8, uImg: 9, uHalo: 10 };
+    gl.useProgram(p); var T = { uTex: 0, uVag: 1, uCiel: 2, uEnv: 3, uFond: 4, uFondF: 4, uOmb: 5, uRel: 6, uSolC: 7, uHou: 8, uImg: 9, uMontre: 9, uHalo: 10, uGout: 11 };
     for (i in T) if (u[i]) gl.uniform1i(u[i], T[i]);
     return (this.progs[cle] = { p: p, u: u, na: attribs.length });
   };
@@ -341,7 +344,7 @@
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
   FoilRenderer.prototype.passeOmbre = function (c) {
-    var gl = this.gl, O = this.omb, L = this.air.sol, z = L, x = nrm(cross([0, 1, 0], z)), y = cross(z, x), R = 3.9, D = 9, M = O.M, i, o, u;
+    var gl = this.gl, O = this.omb, L = this.air.sol, z = L, x = nrm(cross([0, 1, 0], z)), y = cross(z, x), R = 3.9, D = 9, M = O.M, i, j, o, u, Yc, L1;
     if (Math.abs(L[1]) > 0.995) { x = [1, 0, 0]; y = cross(z, x); }
     for (i = 0; i < 3; i++) { M[i * 4] = x[i] / R; M[i * 4 + 1] = y[i] / R; M[i * 4 + 2] = -z[i] / D; M[i * 4 + 3] = 0; }
     M[12] = -dot(x, c) / R; M[13] = -dot(y, c) / R; M[14] = dot(z, c) / D; M[15] = 1;
@@ -350,16 +353,19 @@
     for (i = 0; i < this.nListe; i++) { o = this.liste[i]; if (!o.ombre || o.os) continue; gl.uniformMatrix4fv(u.uModel, false, o.M); gl.bindBuffer(gl.ARRAY_BUFFER, o.m.b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0); this.tire(o.m); }
     for (i = 0, u = null; i < this.nListe; i++) {
       o = this.liste[i]; if (!o.ombre || !o.os) continue; if (!u) { u = this.emploie(this.prog(['VS_OMB', 'FS_OMB'], ['aPos', 'aOs', 'aPds'], 'OS')); gl.uniformMatrix4fv(u.uVP, false, M); }
-      gl.uniformMatrix4fv(u.uModel, false, o.M); gl.uniform4fv(u.uOs, o.os); gl.bindBuffer(gl.ARRAY_BUFFER, this.mCorps[1].b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, false, 28, 20); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 24); this.tire(this.mCorps[1]);
+      gl.uniformMatrix4fv(u.uModel, false, o.M); gl.uniform4fv(u.uOs, o.os);
+      Yc = o.soi ? Yeux.maillages(this) : null; L1 = Yc ? [Yc.fin || Yc.corps, Yc.tete] : [this.mCorps[1]];      // (le corps du joueur vu par ses yeux : l'ombre du modèle fin, et celle de sa tête)
+      for (j = 0; j < L1.length; j++) { gl.bindBuffer(gl.ARRAY_BUFFER, L1[j].b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, false, 28, 20); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 24); this.tire(L1[j]); }
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
   // Les corps, avec leurs os : le modèle complet de près, le modèle allégé au-delà de 24 mètres
-  FoilRenderer.prototype.passeCorps = function () {
+  // (soi : seulement celui du joueur, dans le maillage donné ; sinon tous, sauf le sien quand on voit par ses yeux)
+  FoilRenderer.prototype.passeCorps = function (soi, maille) {
     var gl = this.gl, i, o, u = null, m, c = this.camPos, dx, dy, dz;
     for (i = 0; i < this.nListe; i++) {
-      o = this.liste[i]; if (!o.os) continue; if (!u) { u = this.objets(false, true); gl.uniform4fv(u.uMats, MATS_CORPS); gl.uniform4fv(u.uTint, BLANC); }
-      dx = o.os[3] + o.M[12] - c[0]; dy = o.os[7] + o.M[13] - c[1]; dz = o.os[11] + o.M[14] - c[2]; dx += o.os[1] * 0.8; dy += o.os[5] * 0.8; dz += o.os[9] * 0.8; m = this.mCorps[dx * dx + dy * dy + dz * dz > 576 ? 1 : 0];      // (l'image de la place des hanches au repos)
+      o = this.liste[i]; if (!o.os || !o.soi !== !soi) continue; if (!u) { u = this.objets(false, true); gl.uniform4fv(u.uMats, this.soi ? MATS_SOI : MATS_CORPS); gl.uniform4fv(u.uTint, BLANC); }
+      dx = o.os[3] + o.M[12] - c[0]; dy = o.os[7] + o.M[13] - c[1]; dz = o.os[11] + o.M[14] - c[2]; dx += o.os[1] * 0.8; dy += o.os[5] * 0.8; dz += o.os[9] * 0.8; m = maille || this.mCorps[dx * dx + dy * dy + dz * dz > 576 ? 1 : 0];      // (l'image de la place des hanches au repos)
       gl.uniform1f(u.uWaterY, o.eau); gl.uniformMatrix4fv(u.uModel, false, o.M); gl.uniform4fv(u.uOs, o.os); gl.uniform3fv(u.uPal, o.pal); gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 28, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 28, 20); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 28, 24); this.tire(m);
     }
@@ -457,6 +463,7 @@
   };
 
   // ---------------- qualité du rendu ----------------
+  FoilRenderer.prototype.complet = function () { return LEVELS[this.level].hq; };
   FoilRenderer.prototype.applyLevel = function () { this.scale = LEVELS[this.level].sc; this.cib = this.libereCibles(); };
   // mode : 'auto' (rendu complet, allégé de lui-même si l'image saccade), 'haut' (toujours complet), 'bas' (allégé)
   FoilRenderer.prototype.setQualityMode = function (mode) {
@@ -490,7 +497,7 @@
   FoilRenderer.prototype.libereCibles = function () {
     var gl = this.gl, C = this.cib; if (!C) return null;
     if (C.ms) { gl.deleteRenderbuffer(C.ms); gl.deleteFramebuffer(C.fbMs); } gl.deleteRenderbuffer(C.z); gl.deleteFramebuffer(C.fb); gl.deleteTexture(C.t);
-    C.halo.forEach(function (h) { gl.deleteTexture(h.t); gl.deleteFramebuffer(h.fb); }); return null;
+    C.halo.forEach(function (h) { gl.deleteTexture(h.t); gl.deleteFramebuffer(h.fb); }); if (C.verre) { gl.deleteTexture(C.verre.t); gl.deleteFramebuffer(C.verre.fb); } return null;
   };
   FoilRenderer.prototype.cibles = function () {
     var gl = this.gl, C = this.cib, w = this.larg, h = this.haut, lv = LEVELS[this.level], f = this.fl, self = this, i;
@@ -513,7 +520,7 @@
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); void self; this.cib = C; return C;
   };
   FoilRenderer.prototype.imageFinale = function (C) {
-    var gl = this.gl, u, i, h = C.halo, src;
+    var gl = this.gl, u, i, h = C.halo, src, ve;
     if (C.ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, C.fbMs); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, C.fb); gl.blitFramebuffer(0, 0, C.w, C.h, 0, 0, C.w, C.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
     u = this.emploie(this.prog(['VS_PLEIN', 'FS_REDUIT'], ['aGrid']));
@@ -521,8 +528,9 @@
     for (i = 0; i < h.length; i++) { gl.bindFramebuffer(gl.FRAMEBUFFER, h[i].fb); gl.viewport(0, 0, h[i].w, h[i].h); this.unite(9, src.t); gl.uniform2f(u.uPx, 1 / src.w, 1 / src.h); gl.uniform1f(u.uSeuil, i === 0 ? 2.1 / Math.max(this.expo, 0.3) : 0); this.quad(); src = h[i]; }
     u = this.emploie(this.prog(['VS_PLEIN', 'FS_GRANDIT'], ['aGrid'])); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (i = h.length - 1; i > 0; i--) { gl.bindFramebuffer(gl.FRAMEBUFFER, h[i - 1].fb); gl.viewport(0, 0, h[i - 1].w, h[i - 1].h); this.unite(9, h[i].t); gl.uniform2f(u.uPx, 1 / h[i].w, 1 / h[i].h); this.quad(); }
-    gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(this.coin[0], this.coin[1], C.w, C.h);
-    u = this.emploie(this.prog(['VS_PLEIN', 'FS_FINAL'], ['aGrid'])); this.unite(9, C.t); this.unite(10, h[0].t); gl.uniform1f(u.uExpo, this.expo); gl.uniform1f(u.uHaloK, 0.030); gl.uniform1f(u.uAsp, this.aspect); this.quad();
+    gl.disable(gl.BLEND); ve = this.yeuxIci ? Yeux.verre(this, C) : null;                  // (les gouttes sur les lunettes, dans la vue du rider)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(this.coin[0], this.coin[1], C.w, C.h);
+    u = this.emploie(this.prog(['VS_PLEIN', 'FS_FINAL'], ['aGrid'], ve ? 'VERRE' : '')); if (ve) { this.unite(11, ve); gl.uniform3fv(u.uClair, add(this.air.haut, scl(this.air.esol, 0.10))); } this.unite(9, C.t); this.unite(10, h[0].t); gl.uniform1f(u.uExpo, this.expo); gl.uniform1f(u.uHaloK, 0.030); gl.uniform1f(u.uAsp, this.aspect); this.quad();
   };
 
   // ---------------- embruns ----------------
@@ -565,11 +573,12 @@
   };
   // programme des objets, avec la lumière du moment
   FoilRenderer.prototype.objets = function (inst, os) {
-    var gl = this.gl, hq = LEVELS[this.level].hq && !this.cubeEnCours, d = (hq ? 'HQ ' : '') + (this.ombres && !this.cubeEnCours && !inst ? 'OMBRES ' : '') + (inst ? 'INST' : (os ? 'OS' : ''));
+    var gl = this.gl, hq = LEVELS[this.level].hq && !this.cubeEnCours, d = (hq ? 'HQ ' : '') + (this.ombres && !this.cubeEnCours && !inst ? 'OMBRES ' : '') + (this.soi ? 'SOI ' : '') + (inst ? 'INST' : (os ? 'OS' : ''));
     var u = this.emploie(this.prog(['VS_OBJ', 'FS_OBJ'], inst ? ['aPos', 'aNor', 'aCol', 'aI0', 'aI1'] : (os ? ['aPos', 'aNor', 'aCol', 'aOs', 'aPds'] : ['aPos', 'aNor', 'aCol']), d));
     if (!inst && !os) this.uObj = u;
     this.uAir(u); gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform3fv(u.uCam, this.camPos); gl.uniform1f(u.uUnlit, 0); gl.uniform1f(u.uWaterY, -50);
     if (u.uVent) gl.uniform3f(u.uVent, this.vent2[0], this.vent2[1], this.temps);
+    if (u.uEauP) gl.uniform4fv(u.uEauP, this.planEau);
     if (u.uOmbM) { gl.uniformMatrix4fv(u.uOmbM, false, this.omb.M); gl.uniform1f(u.uOmbPx, 1.1 / this.omb.n); this.unite(5, this.omb.t); }
     return u;
   };
@@ -636,8 +645,19 @@
   // ---------------- caméra ----------------
   // Le joueur tourne la caméra (stick droit) : dx > 0, elle regarde plus à droite (elle tourne autour du rider) ;
   // dy > 0, elle monte. Vitesses à fond de course : 110° et 63° par seconde. Le stick lâché, elle revient (voir retour).
+  FoilRenderer.VUES = [0, 4, 1, 2, 3]; FoilRenderer.NOMS_VUES = { 0: 'Vue : derrière toi', 4: 'Vue : à travers tes yeux', 1: 'Vue : de côté', 2: 'Vue : d\'en haut', 3: 'Vue : de face' };
+  // la vue suivante d'une caméra (celle du moteur, ou celle d'un joueur en écran partagé)
+  FoilRenderer.changerVue = function (cam) { var V = FoilRenderer.VUES; cam.camMode = V[(V.indexOf(cam.camMode) + 1) % V.length]; cam.camOrb = [0, 0]; return cam.camMode; };
+  // À la souris (ou du doigt), on glisse : dx, dy en radians. Dans la vue des yeux, c'est la tête qui tourne : ±130° et de quoi voir ses pieds ou le ciel.
+  FoilRenderer.prototype.tourner = function (dx, dy) {
+    var o = this.camOrb; this.camLib = 0;
+    if (this.camMode === 4) { o[0] = clamp(o[0] + dx, -2.27, 2.27); o[1] = clamp(o[1] - dy, -1.12, 1.15); return; }
+    o[0] += dx; if (o[0] > Math.PI) o[0] -= 2 * Math.PI; else if (o[0] < -Math.PI) o[0] += 2 * Math.PI;
+    o[1] = clamp(o[1] + dy, Math.min(0, 0.03 - this.camEl0), Math.max(0, 1.4 - this.camEl0));
+  };
   FoilRenderer.prototype.orbite = function (dx, dy, dt) {
     var o = this.camOrb; this.camLib = 0;
+    if (this.camMode === 4) { FoilRenderer.prototype.tourner.call(this, dx * 2.7 * dt, dy * 1.7 * dt); return; }      // tourner la tête va plus vite que tourner autour du rider
     o[0] += dx * 1.9 * dt;
     if (o[0] > Math.PI) o[0] -= 2 * Math.PI; else if (o[0] < -Math.PI) o[0] += 2 * Math.PI;
     o[1] = clamp(o[1] + dy * 1.1 * dt, Math.min(0, 0.03 - this.camEl0), Math.max(0, 1.4 - this.camEl0));
@@ -647,10 +667,11 @@
   // plus : ce que l'on voit droit devant est donc, à cet instant près, ce vers quoi l'on va, et ce que montre la flèche de la carte.
   // (Jusqu'à la version 7.0 elle restait où on l'avait laissée : tournée vers la côte, on croyait y aller alors qu'on allait au large.)
   var RET_ATT = 0.8, RET_V = 2.6;
-  function retour(cam, dt) {
+  // (tete : dans la vue des yeux, on regarde de nouveau devant soi plus tôt)
+  function retour(cam, dt, tete) {
     var o = cam.camOrb, i, a, k; cam.camLib += dt; if (!o[0] && !o[1]) return;
-    k = clamp((cam.camLib - RET_ATT) / 0.5, 0, 1); if (!k) return;
-    for (i = 0; i < 2; i++) { a = Math.abs(o[i]); o[i] = a < 0.001 ? 0 : (o[i] < 0 ? -1 : 1) * (a - k * Math.min(a * (1 - Math.exp(-dt / 0.35)), RET_V * dt)); }
+    k = clamp((cam.camLib - (tete ? 0.30 : RET_ATT)) / (tete ? 0.35 : 0.5), 0, 1); if (!k) return;
+    for (i = 0; i < 2; i++) { a = Math.abs(o[i]); o[i] = a < 0.001 ? 0 : (o[i] < 0 ? -1 : 1) * (a - k * Math.min(a * (1 - Math.exp(-dt / (tete ? 0.24 : 0.35))), (tete ? 4 : RET_V) * dt)); }
   }
   // Où regarde la caméra (cap, en radians) et la moitié de ce qu'elle embrasse en largeur : pour la carte (js/hud.js). cam : une caméra d'écran partagé.
   FoilRenderer.prototype.regard = function (cam) {
@@ -672,8 +693,8 @@
     return 2 * Math.atan(t);
   }
   FoilRenderer.champ = champ;
-  FoilRenderer.prototype.cadre = function (eye, tgt, fov) {
-    F.perspective(this.proj, fov, this.aspect, 0.3, 90000); F.lookAt(this.view, eye, tgt, [0, 1, 0]); F.mul(this.vp, this.proj, this.view);
+  FoilRenderer.prototype.cadre = function (eye, tgt, fov, pres, haut) {
+    F.perspective(this.proj, fov, this.aspect, pres || 0.3, 90000); F.lookAt(this.view, eye, tgt, haut || [0, 1, 0]); F.mul(this.vp, this.proj, this.view);
     this.pixAng = 2 * Math.tan(fov / 2) / this.haut; this.fovA = fov;
     var v = this.view, t = Math.tan(fov / 2), a = t * this.aspect; this.axes = [[v[0] * a, v[4] * a, v[8] * a], [v[1] * t, v[5] * t, v[9] * t], [-v[2], -v[6], -v[10]]];
     // plans de la pyramide de vue (pour ne pas dessiner ce qui est hors champ)
@@ -709,19 +730,46 @@
   FoilRenderer.prototype.fondEau = function (sim, origin, Ow) {
     var gl = this.gl, u = this.uObj, A = this.air, E = add(scl(A.esol, 0.97 * Math.max(A.sol[1], 0.05)), A.haut), c = mulv(this.eau.r, E), h = this.reel && sim.lieu ? Math.max(0, sim.lieu.prof(Ow[0], Ow[2])) : 40, f = lin(this.eau.f), k, t;
     if (h < 22) for (k = 0; k < 3; k++) { t = Math.exp(-2.35 * this.eau.k[k] * h); c[k] = c[k] * (1 - t) + 0.8 * f[k] * E[k] * t; }
-    gl.uniform1f(u.uUnlit, 1); this.drawMesh(this.mFondEau, basis(this.m, [1, 0, 0], [0, 1, 0], [0, 0, 1], [Ow[0] - origin[0], -1.6, Ow[2] - origin[2]]), [c[0], c[1], c[2], 1], MAT.mat); gl.uniform1f(u.uUnlit, 0);
+    this.couleurEau = c; gl.uniform1f(u.uUnlit, 1); this.drawMesh(this.mFondEau, basis(this.m, [1, 0, 0], [0, 1, 0], [0, 0, 1], [Ow[0] - origin[0], -1.6, Ow[2] - origin[2]]), [c[0], c[1], c[2], 1], MAT.mat); gl.uniform1f(u.uUnlit, 0);
   };
 
   // ---------------- le rider à l'écran ----------------
   var ID3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]];
   // les articulations d'un rider : ce qu'attend FoilCorps.matrices ([0] : la droite, [1] : la gauche)
   function squelette() { var q = {}; ['S', 'E', 'M', 'ax', 'dm', 'he', 'J', 'K', 'A', 'hj', 'P', 'av', 'ph'].forEach(function (k) { q[k] = [null, null]; }); return q; }
+  // Ce qui changerait de place d'un coup, d'une image à l'autre (la wing qui passe d'une main à l'autre, ou de l'eau aux mains du rider ; une main qui change
+  // de poignée) glisse vers sa nouvelle place. g : l'état gardé ; p : où il devrait être, par rapport à la planche ; seuil (m) : à partir de quand c'est un saut ; T : durée (s).
+  // Rend la part qui reste à parcourir (1 : on vient de partir, 0 : on y est), et déplace p d'autant.
+  function glisser(g, p, seuil, T, dt, net) {
+    var k = 0, i, d;
+    if (net || !g.vu) { g.reste = 0; } else { d = sub(p, g.but); if (dot(d, d) > seuil * seuil) { g.de = sub(g.vu, p); g.t = 0; g.T = T; g.reste = 1; } }
+    g.but = p.slice();
+    if (g.reste > 0) { g.t += dt; k = g.reste = 1 - smooth(g.t / g.T); if (k < 1e-3) k = g.reste = 0; for (i = 0; i < 3; i++) p[i] += g.de[i] * k; }
+    g.vu = p.slice(); return k;
+  }
   // une jambe : hanche, cheville, où pointe le genou, orteils, dessus du pied
   FoilRenderer.prototype.jambe = function (c, J, A, hint, av, haut) {
     var q = this.sq; q.J[c] = J; q.K[c] = ik2(J, A, K.CUISSE, K.TIBIA, hint); q.A[c] = A; q.hj[c] = hint; q.av[c] = av; q.ph[c] = haut; q.P[c] = mad(mad(A, haut, -0.088), av, 0.030);
   };
-  // un bras : épaule, poignée tenue, axe de cette poignée, où tombe le coude, vers où est tourné le dos de la main
-  FoilRenderer.prototype.bras = function (c, S, M, ax, hint, dos) { var q = this.sq; q.S[c] = S; q.M[c] = M; q.E[c] = ik2(S, M, K.BRAS, K.AVANT, hint); q.ax[c] = ax; q.he[c] = hint; q.dm[c] = dos; };
+  // Un bras : l'épaule S, la main M serrée sur une poignée d'axe ax, le dos de la main vers dos, le coude vers hint.
+  // cd (la mémoire des coudes d'un rider) : le coude peut tourner autour de l'axe épaule-main quand la prise le demande, comme celui de tout le monde. L'avant-bras
+  // ne se tord que d'un quart de tour de chaque côté, le poignet ne se couche pas le long de la poignée, et le coude ne rentre pas dans les côtes. Il y va en douceur.
+  FoilRenderer.prototype.bras = function (c, S, M, ax, hint, dos, cd, dt) {
+    var q = this.sq, u = nrm(sub(M, S)), h = nrm(sub(hint, scl(u, dot(u, hint)))), v = cross(u, h), e = [], i, r, m = 0, y, z;
+    q.S[c] = S; q.M[c] = M; q.ax[c] = ax; q.dm[c] = dos;
+    function coude(r) { q.he[c] = add(scl(h, Math.cos(r)), scl(v, Math.sin(r))); q.E[c] = ik2(S, M, K.BRAS, K.AVANT, q.he[c]); }
+    if (!cd) { coude(0); return; }
+    for (i = 0; i <= 18; i++) {
+      r = 0.16 * (i - 9); coude(r); y = nrm(sub(M, q.E[c])); z = sub(q.E[c], q.H);
+      e[i] = 0.05 * r * r + 3 * Math.pow(Math.max(0, Math.abs(K.torsion(q, c) + 0.12) - 1.25), 2) + 8 * Math.pow(Math.max(0, Math.abs(dot(ax, y)) - 0.72), 2) + 30 * Math.pow(Math.max(0, 0.22 - len(sub(z, scl(q.u, clamp(dot(z, q.u), 0, K.EP))))), 2);
+      if (e[i] < e[m]) m = i;
+    }
+    r = 0.16 * (m - 9); if (m > 0 && m < 18 && (y = e[m - 1] - 2 * e[m] + e[m + 1]) > 1e-9) r += 0.08 * (e[m - 1] - e[m + 1]) / y;      // (entre deux essais : le sommet de la parabole)
+    if (cd[c] && dt > 0) {      // de là où il était, par le plus court, à 8 radians par seconde au plus
+      i = Math.atan2(dot(cd[c], v), dot(cd[c], h)); y = Math.atan2(Math.sin(r - i), Math.cos(r - i)) * (1 - Math.exp(-dt / 0.09)); r = i + clamp(y, -8 * dt, 8 * dt);
+    }
+    coude(r); cd[c] = q.he[c];
+  };
   // tête au bout du cou ; regard : direction (lissée d'une image à l'autre)
   FoilRenderer.prototype.poserTete = function (c, haut, regard, dt, net) {
     var t = this.tete, q = this.sq; if (!t || net) t = regard; else t = nrm(add(t, scl(sub(regard, t), 1 - Math.exp(-dt / 0.18)))); this.tete = t; q.c = c; q.th = haut; q.tz = t;
@@ -742,8 +790,11 @@
     if (this.perdu || gl.isContextLost()) return;
     this.resize(); W = this.larg; H = this.haut; this.n++; if (this.cielVieux) this.cuireCiel();
     this.nVues = vues.length;
+    for (i = 0; i < riders.length; i++) riders[i].fig.yeux = false;
+    for (i = 0; i < vues.length; i++) { v = vues[i]; if (Yeux && riders[v.r] && (v.cam || this).camMode === 4 && !v.view.cam && !v.view.centre) riders[v.r].fig.yeux = true; }      // ceux que l'on voit de l'intérieur
     for (i = 0; i < riders.length; i++) this.poserRider(riders[i], dt);
     this.stepParticles(dt, vues[0].sim);
+    var mienne = {}; rendre(this, mienne, CH_CAM);
     for (i = 0; i < vues.length; i++) {
       v = vues[i]; this.larg = Math.max(2, Math.floor(W * v.w)); this.haut = Math.max(2, Math.floor(H * v.h)); this.aspect = this.larg / this.haut;
       this.coin = [Math.round(W * v.x), Math.max(0, H - Math.round(H * v.y) - this.haut)];                       // le coin bas gauche de la vue, dans le canevas
@@ -751,6 +802,7 @@
       this.dessinerVue(v, riders, dt, i);
       if (v.cam) { rendre(this, v.cam, CH_CAM); v.cam.vp.set(this.vp); v.cam.rect = v; }
     }
+    if (vues.length && vues[0].cam) prendre(this, mienne, CH_CAM);      // (la caméra du moteur n'est pas celle du dernier joueur)
     this.larg = W; this.haut = H; this.aspect = W / H;
   };
 
@@ -780,11 +832,32 @@
     // Le rider et son matériel : tout est posé dans la liste, puis dessiné deux fois (ombre, image)
     // ------------------------------------------------------------------
     var wingC, Xw, Yw, Zw, crashed = !!sim.crashed, swim = tel.posture === 'swim', Q = this.sq;
+    var allure = crashed || swim ? 1 : ((tel.kn || 0) > 0.5 ? 2 : 3); fig.pas = !!fig.allure && fig.allure !== allure; if (fig.pas) fig.dou = fig.allure; fig.allure = allure;      // (se lever, se remettre à genoux : la pose change de formule)
     this.eauIci = seaY;
     var MB = basis(new Float32Array(16), Fx, U, Rt, O);
     this.poser(this.mBoard, MB, null, MAT.board); this.poser(this.mFoil, MB, null, MAT.carbon);
     var kn = tel.kn || 0, st = tel.stance || 1, face = st;               // regular : face à tribord
     var lift = tel.lift || [0, 1, 0], app = tel.app || [0, 0, 1], al = tel.wingAlpha || 0;
+    // Vu par ses yeux, le rider a deux tenues, comme en vrai. Au près, la wing est à côté de lui, et il voit sa route devant le bord d'attaque. Du travers au
+    // vent arrière, elle lui boucherait la vue : il la lève à plat au-dessus de lui, les deux mains devant, et regarde entre ses bras. Pas de demi-mesure :
+    // entre les deux, c'est son bras avant qui passe devant ses yeux. xN : d'où vient le vent apparent (-1 : de face, 0 : de travers, 1 : de derrière).
+    var xN = dot(app, NF), leveY = 0;
+    if (fig.yeux) {
+      if (view.snap || !fig.vuYeux) fig.haute = xN > -0.69; else if (fig.haute ? xN < -0.72 : xN > -0.66) fig.haute = !fig.haute;
+      leveY = fig.haute ? 1.10 * (1 - clamp(tel.flag || 0, 0, 1)) : 0;
+    }
+    if (view.snap || !fig.yeux || !fig.vuYeux) this.leveY = fig.leveC = leveY;
+    else { var kL = 1 - Math.exp(-dt / 0.12); fig.leveC += (leveY - fig.leveC) * kL; this.leveY += (fig.leveC - this.leveY) * kL; }      // (deux filtres à la suite : le geste part et s'arrête en douceur)
+    fig.vuYeux = fig.yeux;
+    var hY = smooth(this.leveY / 0.7);
+    if (hY > 1e-3) {
+      // vent dans le dos, une main serait derrière l'autre, dans l'axe de la route : il tient la wing en travers, comme un parachute
+      var sgY = tel.sigma || 1, eY = Math.atan2(dot(app, NR) * sgY, xN), dY = sgY * hY * Math.max(0, 1.76 - eY) * smooth((eY + 1.5) / 0.7), cY = Math.cos(dY), sY = Math.sin(dY);
+      app = [app[0] * cY - app[2] * sY, app[1], app[0] * sY + app[2] * cY]; lift = [lift[0] * cY - lift[2] * sY, lift[1], lift[0] * sY + lift[2] * cY];
+      var kY = cross(app, lift); if (kY[1] < 0) kY = scl(kY, -1);                                   // elle se lève en tournant autour du vent apparent : elle garde son incidence
+      var elY = Math.atan2(lift[1], Math.max(1e-6, Math.sqrt(lift[0] * lift[0] + lift[2] * lift[2]))), tY = Math.min(this.leveY, Math.max(0, 1.48 + 0.42 * Math.sqrt(Math.max(0, 1 - dot(app, NF) * dot(app, NF))) - elY));
+      lift = nrm(add(scl(lift, Math.cos(tY)), scl(kY, Math.sin(tY))));
+    }
     var cxv = clamp(sim.cx, -0.45, 0.3) * 0.75, czv = clamp(sim.cz, -0.6, 0.6) * 0.62;
 
     // La wing ne traverse pas la planche. sousPont : de combien un point (monde) est enfoncé sous le pont, 0 s'il n'est
@@ -820,14 +893,46 @@
       return pire ? { q: pire, pen: pen } : null;
     };
 
+    // La wing passe d'une main à l'autre, de l'eau aux mains du rider, ou change de bord au-dessus de sa tête : elle y va, au lieu d'y sauter. De l'ancienne
+    // orientation à la nouvelle, il y a une rotation (axe g.ax, angle g.an) : elle s'annule peu à peu, comme l'écart de position.
+    function glisserWing(T) {
+      var g = fig.glW, w = sub(wingC, O), X0 = g.X, Y0 = g.Y, vire = !view.snap && g.Xb && dot(g.Xb, Xw) < 0.5, k; g.Xb = Xw; if (vire) g.haut = 0.35; else if (!g.reste) g.haut = 0;      // (en changeant de bord, elle passe plus haut, au-dessus de sa tête)
+      k = glisser(g, w, fig.pas ? 0.02 : (vire ? 1e-6 : 0.45), vire ? 0.5 : T, dt, view.snap); var Z0, c, r, n;
+      if (g.reste === 0 || !X0) g.ax = null;
+      else if (!g.ax || g.t <= dt + 1e-6) {
+        Z0 = cross(X0, Y0); c = clamp((dot(Xw, X0) + dot(Yw, Y0) + dot(Zw, Z0) - 1) / 2, -1, 1); g.an = Math.acos(c); g.ax = add(cross(Xw, X0), add(cross(Yw, Y0), cross(Zw, Z0)));
+        if (len(g.ax) < 0.1) { g.ax = add(Xw, X0); [add(Yw, Y0), add(Zw, Z0)].forEach(function (v) { if (len(v) > len(g.ax)) g.ax = v; }); }      // (un demi-tour exact)
+        g.ax = nrm(g.ax);
+      }
+      if (k && g.ax) {
+        r = k * g.an; c = Math.cos(r); n = Math.sin(r);
+        var tourne = function (v) { return add(add(scl(v, c), scl(cross(g.ax, v), n)), scl(g.ax, dot(g.ax, v) * (1 - c))); };
+        Xw = nrm(tourne(Xw)); Yw = tourne(Yw); Yw = nrm(sub(Yw, scl(Xw, dot(Yw, Xw)))); Zw = cross(Xw, Yw); w[1] += g.haut * 4 * k * (1 - k); wingC = add(w, O); g.vu = w.slice();
+      }
+      g.X = Xw; g.Y = Yw; return k;
+    }
+
+    // Le bassin et le dos aussi : à genoux et debout, ils ne sont pas au même endroit (15 cm) ; il y va en un cinquième de seconde, et se redresse en une
+    // demi-seconde quand il vient de se hisser à bord
+    function glisserCorps(p, u) {
+      var g = fig.glH, w = sub(p, O), k = glisser(g, w, fig.pas ? 0.02 : 9, fig.dou === 1 ? 0.5 : 0.22, dt, view.snap); if (fig.pas) g.u0 = Q.u.slice();
+      for (var i = 0; i < 3; i++) p[i] = w[i] + O[i]; if (k && g.u0) { w = nrm(lerp3(u, g.u0, k)); u[0] = w[0]; u[1] = w[1]; u[2] = w[2]; }
+    }
+
     // où regarde la poitrine : angle depuis le nez de la planche, vers tribord (lissé). Entre le nez et la wing : de trois quarts au travers ;
     // au vent arrière, la wing est devant, et le buste la suit, sinon une main passerait derrière l'épaule. Les pieds, eux, ne tournent pas :
-    // on ne se tord que jusqu'à 26° du côté des talons.
-    var cibleB = 0;
-    if (kn <= 0.5) {
-      var angD = tel.sigma === st ? 0.86 * face : 0.20 * tel.sigma, tient = 1 - clamp(tel.flag || 0, 0, 1), dH = nrm([lift[0] + 0.22 * app[0], lift[1] + 0.22 * app[1], lift[2] + 0.22 * app[2]]);
-      var versN = 0.6 * Math.cos(angD) + tient * (dot(dH, NF) + 1.4 * clamp(tel.fa || 0, -0.55, 0.55)), versT = 0.6 * Math.sin(angD) + tient * dot(dH, NR);
-      cibleB = face * clamp((1 - 0.15 * tient) * Math.atan2(versT, versN) * face, -0.45, 1.0);
+    // debout, on ne se tord que jusqu'à 26° du côté des talons ; à genoux, face à la route, jusqu'à 52° de chaque côté.
+    var genoux = kn > 0.5, angD = genoux ? 0 : (tel.sigma === st ? 0.86 * face : 0.20 * tel.sigma), tient = 1 - clamp(tel.flag || 0, 0, 1), dH = nrm([lift[0] + 0.22 * app[0], lift[1] + 0.22 * app[1], lift[2] + 0.22 * app[2]]);
+    var tordu = function (b) { return genoux ? clamp(b, -0.9, 0.9) : face * clamp(b * face, -0.45, 1.35); };
+    var versN = 0.6 * Math.cos(angD) + tient * (dot(dH, NF) + 1.4 * clamp(tel.fa || 0, -0.55, 0.55)), versT = 0.6 * Math.sin(angD) + tient * dot(dH, NR);
+    var cibleB = tordu((1 - 0.15 * tient) * Math.atan2(versT, versN));
+    if (fig.yeux) cibleB *= 1 - 0.72 * this.leveY / 1.15;                       // la wing levée devant lui : il se met face à la route, un bras de chaque côté du regard
+    // Le boudin central doit rester en travers de ses épaules, une poignée devant chacune : dans l'axe du regard, une main serait devant l'autre, et les
+    // bras se toucheraient. Il se tourne donc vers la wing tant qu'elle n'est pas à moins de 54° d'être bien en face.
+    var xh = [Math.sin(al) * lift[0] - Math.cos(al) * app[0], 0, Math.sin(al) * lift[2] - Math.cos(al) * app[2]], xhN = dot(xh, NF), xhR = dot(xh, NR);
+    if (xhN * xhN + xhR * xhR > 0.05) {
+      var ecX = cibleB - Math.atan2(xhR, xhN) - (tel.sigma || 1) * Math.PI / 2; ecX = Math.atan2(Math.sin(ecX), Math.cos(ecX));
+      if (Math.abs(ecX) > 0.95) cibleB = tordu(cibleB + tient * ((ecX > 0 ? 0.95 : -0.95) - ecX));
     }
     if (this.angB === undefined || view.snap) this.angB = cibleB; this.angB += (cibleB - this.angB) * (1 - Math.exp(-dt / 0.16));
     // Tronc, tête, bras et wing à partir des hanches. acrossBoard : épaules en travers (à genoux, on regarde devant) ; debout, le buste
@@ -843,20 +948,35 @@
       self.dirW = view.snap ? dirT : nrm(add(self.dirW, scl(sub(dirT, self.dirW), 1 - Math.exp(-dt / 0.10))));
       var shC = mad(hips, tors, K.EP);
       wingC = add(mad(shC, self.dirW, 0.72 - 0.34 * clamp(tel.sheet || 0, 0, 1)), scl(NF, 0.82 * clamp(tel.fa || 0, -0.55, 0.55)));
+      if (hY > 1e-3) wingC = lerp3(wingC, add(mad(shC, NF, 0.50 - 0.18 * clamp(tel.sheet || 0, 0, 1) + 0.25 * clamp(tel.fa || 0, -0.55, 0.55)), [0, 0.40, 0]), hY);      // la tenue haute : devant ses yeux, à bout de bras
+      if (fig.yeux) {                                          // vue de si près, elle vit : elle flotte un peu, et tremble dans ses mains, avec le vent apparent
+        var vV = clamp((tel.aws || 0) / 9, 0, 1.3), tV = sim.t;
+        wingC = add(wingC, [vV * (0.008 * Math.sin(1.9 * tV) + 0.0020 * Math.sin(31 * tV + 1)), vV * (0.007 * Math.sin(2.7 * tV + 1) + 0.0024 * Math.sin(37 * tV)), vV * 0.008 * Math.cos(1.6 * tV)]);
+      }
       Xw = nrm([-Math.cos(al) * app[0] + Math.sin(al) * lift[0], -Math.cos(al) * app[1] + Math.sin(al) * lift[1], -Math.cos(al) * app[2] + Math.sin(al) * lift[2]]);
       Yw = nrm([Math.cos(al) * lift[0] + Math.sin(al) * app[0], Math.cos(al) * lift[1] + Math.sin(al) * app[1], Math.cos(al) * lift[2] + Math.sin(al) * app[2]]);
       Zw = nrm(cross(Xw, Yw)); Yw = cross(Zw, Xw);
-      // ax : l'axe des épaules, vers celle qui est du côté du nez (à genoux : vers tribord)
-      ax = acrossBoard ? NR : (dot(droite, NF) >= 0 ? droite : scl(droite, -1));
+      // ax : l'axe des épaules, vers celle qui est du côté du nez (à genoux : vers la droite)
+      ax = acrossBoard || dot(droite, NF) >= 0 ? droite : scl(droite, -1);
       var shA = mad(shC, ax, K.DEMI), shB = mad(shC, ax, -K.DEMI), hF, hB, hA, hBk, it, trop;
-      for (it = 0; it < 4; it++) {
-        hF = add(wingC, add(scl(Xw, 0.235), scl(Yw, -0.103))); hB = add(wingC, add(scl(Xw, -0.30), scl(Yw, -0.101)));
-        if (acrossBoard) {                                     // chaque main prend la poignée la plus proche
-          var d1 = len(sub(shA, hF)) + len(sub(shB, hB)), d2 = len(sub(shA, hB)) + len(sub(shB, hF));
-          hA = d1 <= d2 ? hF : hB; hBk = d1 <= d2 ? hB : hF;
-        } else {                                               // l'épaule avant est celle du côté du nez
-          var frontIsX = dot(Xw, NF) >= 0; hA = frontIsX ? hF : hB; hBk = frontIsX ? hB : hF;
-        }
+      // Quelle main tient la poignée du bord d'attaque ? Celle dont l'épaule est de ce côté : les bras ne se croisent pas, quelle que soit l'allure. (Jusqu'à
+      // la 7.6, c'était la main du côté du nez de la planche ; vent dans le dos, le bord d'attaque est derrière, et les bras se croisaient.) Quand la wing est
+      // dans l'axe du regard, aucune épaule n'est plus près : vent de tribord, c'est la droite ; et il ne change pas de mains pour un rien (fig.droiteX).
+      var choisirMain = function (X, net) {
+        var veut = tel.sigma < 0, x = veut ? dot(X, droite) : -dot(X, droite);
+        if (net || fig.droiteX === null) fig.droiteX = x > -0.15 ? veut : !veut; else if (fig.droiteX !== veut ? x > 0 : x < -0.15) fig.droiteX = !fig.droiteX;
+      };
+      var prendrePoignees = function (C, X, Y) {
+        hF = add(C, add(scl(X, 0.235), scl(Y, -0.103))); hB = add(C, add(scl(X, -0.30), scl(Y, -0.101)));
+        var avA = fig.droiteX === (dot(ax, droite) >= 0); hA = avA ? hF : hB; hBk = avA ? hB : hF;
+      };
+      if (view.snap || fig.droiteX === null) choisirMain(Xw, true);
+      // La wing reste devant sa poitrine, même reculée ou avancée au maximum : chaque main reste de son côté, et aucune ne passe derrière une épaule.
+      var dvW = dot(sub(wingC, shC), a), ltW = dot(sub(wingC, shC), droite), xD = dot(Xw, droite); if (dvW < 0.20) wingC = mad(wingC, a, 0.20 - dvW);
+      wingC = mad(wingC, droite, clamp(ltW, xD > 0 ? -0.235 * xD : 0.30 * xD, xD > 0 ? 0.30 * xD : -0.235 * xD) - ltW);
+      for (it = 0; it < 7; it++) {
+        prendrePoignees(wingC, Xw, Yw);
+        if (it < 3) { trop = 0.30 - Math.min(len(sub(hA, shA)), len(sub(hBk, shB))); if (trop > 0.002) wingC = mad(wingC, a, trop); else it = 3; if (it < 3) continue; }
         // les bras ne s'allongent pas : si une poignée est hors de portée, la wing revient d'autant vers les épaules
         trop = Math.max(len(sub(hA, shA)), len(sub(hBk, shB))) - 0.612;
         if (trop <= 0.002) break;
@@ -871,11 +991,20 @@
         if (!self.mainDrap || Math.abs(dAx) > 0.3) self.mainDrap = dAx >= 0 ? 1 : -1;
         cote1 = self.mainDrap;
         var sh1 = cote1 > 0 ? shA : shB, bras = nrm(add(add(scl(NU, 0.80), scl(appH, 0.48)), scl(ax, 0.22 * cote1)));
+        // Vu par ses yeux et poussé par le vent, il la tient bas et sur le côté : elle vole à plat devant lui, sous l'horizon, et ne cache pas la vague.
+        // Le vent vient de derrière : elle partirait droit devant. Il la laisse aller de côté, à 48° de la route au moins.
+        var bas = fig.yeux ? smooth((dot(appH, NF) - 0.10) / 0.5) : 0, coteN = dot(ax, NR) * cote1 >= 0 ? 1 : -1, appD = app;
+        if (bas) {
+          var ecN = Math.atan2(dot(appH, NR) * coteN, dot(appH, NF)), tN = coteN * bas * Math.max(0, 0.84 - ecN), cN = Math.cos(tN), sN = Math.sin(tN);
+          appD = [app[0] * cN - app[2] * sN, app[1], app[0] * sN + app[2] * cN]; appH = nrm([appD[0], 0, appD[2]]);
+          bras = nrm(lerp3(bras, nrm(add(add(scl(NU, -0.06), scl(appH, 0.42)), scl(NR, 0.60 * coteN))), bas));
+        }
         // lever : de 0 à 1, le bras plus haut et la wing plus à plat, pour qu'elle ne touche ni la planche ni l'eau
         var pose = function (lever) {
-          var mainP = mad(sh1, bras, 0.52 + 0.06 * lever);
+          var mainP = mad(mad(sh1, bras, 0.52 + 0.06 * lever), NU, 0.42 * lever * bas);
           var tombe = 0.20 + 1.5 * Math.pow(1 - clamp(aws / 6, 0, 1), 2) - 0.45 * lever, bat = 0.05 * clamp(aws / 5, 0.2, 1);
-          var d = nrm([app[0] + bat * Math.sin(9.1 * t1) * appH[2], app[1] - tombe + bat * Math.sin(6.3 * t1 + 1), app[2] - bat * Math.sin(9.1 * t1) * appH[0]]);
+          if (bas) tombe *= 1 - 0.8 * bas;
+          var d = nrm([appD[0] + bat * Math.sin(9.1 * t1) * appH[2], appD[1] - tombe + bat * Math.sin(6.3 * t1 + 1), appD[2] - bat * Math.sin(9.1 * t1) * appH[0]]);
           var X1 = scl(d, -1), Y1 = sub([0, 1, 0], scl(X1, X1[1]));
           if (len(Y1) < 0.25) Y1 = sub(NR, scl(X1, dot(NR, X1)));
           Y1 = nrm(Y1);
@@ -922,12 +1051,13 @@
         var Y3 = add(scl(Yw, cs), scl(Zw, sn)); Zw = nrm(add(scl(Zw, cs), scl(Yw, -sn))); Yw = nrm(Y3);
         wingC = mad(wingC, U, self.leveW);
       }
-      // les mains suivent : poignées de la wing ainsi placée ; d'une main, la poignée du bord d'attaque, et l'autre bras libre
-      if (fl > 0.001 || Math.abs(self.tourneW) > 1e-4 || self.leveW > 1e-4) {
-        hF = add(wingC, add(scl(Xw, 0.235), scl(Yw, -0.103))); hB = add(wingC, add(scl(Xw, -0.30), scl(Yw, -0.101)));
-        if (acrossBoard) { var e1 = len(sub(shA, hF)) + len(sub(shB, hB)), e2 = len(sub(shA, hB)) + len(sub(shB, hF)); hA = e1 <= e2 ? hF : hB; hBk = e1 <= e2 ? hB : hF; }
-        else { var devX = dot(Xw, NF) >= 0; hA = devX ? hF : hB; hBk = devX ? hB : hF; }
-      }
+      // Les mains suivent : poignées de la wing ainsi placée ; d'une main, la poignée du bord d'attaque, et l'autre bras libre. Il choisit ses mains d'après la
+      // wing telle qu'on la voit ; pendant qu'il la lâche ou la reprend, il garde son choix. Quand elle change de bord au-dessus de lui (glisserWing), il la
+      // laisse tourner : ses mains l'attendent là où les poignées vont revenir, au lieu de lui passer devant les yeux.
+      var Cm = wingC, Xm = Xw, Ym = Yw, vire = fig.glW.haut > 0; glisserWing(0.40); vire = !vire && fig.glW.haut > 0;
+      if (!(fig.glW.haut > 0)) { Cm = wingC; Xm = Xw; Ym = Yw; }
+      if (fl < 0.02) choisirMain(Xm, false); else if (fl > 0.98) fig.droiteX = tel.sigma < 0;
+      prendrePoignees(Cm, Xm, Ym);
       if (fl > 0.001) {
         var hLE = add(wingC, add(scl(Xw, cRW * 0.52 + 0.085), scl(Yw, -0.03)));
         var repos = function (sh, sg) { return add(add(sh, scl(NU, -0.40)), add(scl(ax, 0.10 * sg), scl(appH, -0.10))); };
@@ -939,10 +1069,14 @@
       // quand les bras sont devant, vers le rider quand ils sont levés. La main libre (la wing dans l'autre)
       // pend, le pouce devant et la paume vers la cuisse.
       var cA = dot(ax, droite) >= 0 ? 0 : 1, prise = nrm(sub(scl(NU, 0.75), scl(a, 0.65)));
-      [[cA, shA, hA, cote1 < 0, 1], [1 - cA, shB, hBk, cote1 > 0, -1]].forEach(function (m) {
-        var lib = m[3] ? fl : 0; self.bras(m[0], m[1], m[2], lib ? nrm(lerp3(Xw, a, lib)) : Xw, mad(eh, ax, 0.32 * m[4]), lerp3(prise, scl(ax, m[4]), lib));
-      });
       Q.H = hips; Q.u = tors; Q.a = a;
+      [[cA, shA, hA, cote1 < 0, 1], [1 - cA, shB, hBk, cote1 > 0, -1]].forEach(function (m) {
+        // une main qui change de poignée met un quart de seconde, et passe de son côté : les deux se croisent sans se toucher
+        var lib = m[3] ? fl : 0, w = sub(m[2], O), g = fig.glM[m[0]], k = glisser(g, w, fig.pas || vire ? 0.02 : 0.22, fig.pas ? 0.40 : 0.26, dt, view.snap), v, l;
+        if (k && !fig.pas && len(g.de) > 0.3) { w = mad(w, droite, (m[0] ? -0.56 : 0.56) * k * (1 - k) * (1 - fl)); g.vu = w.slice(); }
+        v = sub(add(w, O), m[1]); l = len(v); m[2] = l > 0.612 ? mad(m[1], v, 0.612 / l) : add(w, O);
+        self.bras(m[0], m[1], m[2], lib ? nrm(lerp3(Xm, a, lib)) : Xm, mad(eh, ax, (0.32 + (fig.yeux ? 1.15 * self.leveY : 0)) * m[4]), lerp3(prise, scl(ax, m[4]), lib), fig.cd, view.snap ? 0 : dt);
+      });
       var regard = nrm(add(add(scl(NF, 1.0), scl(NR, 0.28 * tel.sigma)), scl(NR, clamp(-(tel.psiDot || 0) * -0.35, -0.5, 0.5)))), hautT = nrm(add(scl(tors, 0.45), [0, 0.75, 0])); regard[1] -= 0.05;
       self.poserTete(add(mad(hips, tors, K.COU), scl(hautT, K.TET)), hautT, nrm(regard), dt, view.snap);
     };
@@ -962,18 +1096,20 @@
       });
       [1, -1].forEach(function (sg) {
         var sj = add(mad(hn, hautN, K.EP), scl(dn, sg * K.DEMI)), av = dot(dn, NF) * sg >= 0 ? 1 : -1, hj = bp(av > 0 ? 0.28 : -0.22, 0.02 + 0.03 * pm, lerp(F.contourPlanche(Bd, 0) * 0.80, 0.12, pm) * ws), v = sub(hj, sj), l = len(v);
-        if (l > 0.61) hj = mad(sj, v, 0.61 / l); self.bras(sg > 0 ? 0 : 1, sj, hj, NF, add(scl(hautN, -0.5), scl(dn, sg * 0.8)), U);
+        if (l > 0.61) hj = mad(sj, v, 0.61 / l); self.bras(sg > 0 ? 0 : 1, sj, hj, NF, add(scl(hautN, -0.5), scl(dn, sg * 0.8)), U); fig.cd[sg > 0 ? 0 : 1] = Q.he[sg > 0 ? 0 : 1];
       });
       Q.H = hn; Q.u = Q.bh = hautN; Q.a = an; Q.bd = dn;
+      fig.glH.reste = 0; fig.glH.vu = sub(hn, O); fig.glH.but = fig.glH.vu.slice();
       this.poserTete(tete, nrm(add(hautN, [0, 0.9, 0])), nrm(add(an, scl(NF, pm))), dt, view.snap);
       var wc0 = [O[0] + wind2[0] * 2.6 + NF[0] * 0.3, 0, O[2] + wind2[1] * 2.6 + NF[2] * 0.3];
       wingC = [wc0[0], sea(wc0) + 0.16 + wob, wc0[2]];
-      Xw = [-wind2[0], 0, -wind2[1]]; Yw = [0, 1, 0]; Zw = cross(Xw, Yw);
+      Xw = [-wind2[0], 0, -wind2[1]]; Yw = [0, 1, 0]; Zw = cross(Xw, Yw); glisserWing(0.55); [0, 1].forEach(function (c) { var g = fig.glM[c]; g.reste = 0; g.vu = sub(Q.M[c], O); g.but = g.vu.slice(); });      // (elle s'envole, puis se pose sur l'eau)
     } else if (kn > 0.5) {
       // à genoux : genoux et tibias sur le pont, buste droit, face à la route
       var upK = (1 - kn) * 2;                                  // 0 = à genoux, 1 = à mi-chemin en se levant
       var hipsK = np(-0.14 + cxv * 0.4, 0.37 + 0.27 * upK, czv * 0.45);
       var torsK = nrm([NU[0] + NF[0] * (0.16 + cxv * 0.25) + NR[0] * czv * 0.5, NU[1], NU[2] + NF[2] * (0.16 + cxv * 0.25) + NR[2] * czv * 0.5]);
+      glisserCorps(hipsK, torsK);
       [-1, 1].forEach(function (sg) {
         var hanche = mad(hipsK, NR, sg * K.HAN), genou = bp(0.20, 0.080, sg * 0.14), chev = bp(-0.235, 0.085, sg * 0.13);
         self.jambe(sg > 0 ? 0 : 1, hanche, chev, add(scl(Fx, 0.9), scl(U, -0.3)), nrm(add(scl(Fx, -0.97), scl(U, -0.18))), nrm(add(scl(U, -0.97), scl(Fx, 0.18)))); Q.K[sg > 0 ? 0 : 1] = genou;
@@ -985,6 +1121,7 @@
       var legs = sim.s, hipH = (0.52 + (legs - geo.sMin) * 1.35) * (1 - 0.56 * kn);
       var hips = np(cxv, hipH, czv - face * 0.02);
       var tors = nrm([NU[0] + NF[0] * cxv * 0.35 + NR[0] * czv * 0.55, NU[1], NU[2] + NF[2] * cxv * 0.35 + NR[2] * czv * 0.55]);
+      glisserCorps(hips, tors);
       // pieds en travers de la planche : l'arrière d'équerre, l'avant ouvert vers le nez
       var pB = bp(-geo.xFoot, 0.009, -face * 0.035), pF = bp(geo.xFoot, 0.009, -face * 0.030), dB = nrm(add(scl(Rt, face * 0.98), scl(Fx, 0.10))), dF = nrm(add(scl(Rt, face * 0.80), scl(Fx, 0.60)));
       var fb = mad(mad(pB, U, 0.088), dB, -0.030), ff = mad(mad(pF, U, 0.088), dF, -0.030);
@@ -1030,6 +1167,8 @@
   // La caméra d'une vue : elle suit son rider (caméra du joueur), ou va où view.cam = { eye, tgt, fov } le dit (repère du plan d'eau).
   FoilRenderer.prototype.viser = function (sim, view, origin, O, seaY, dt) {
     var tel = sim.tel;
+    if (this.yeuxIci) { retour(this, dt, true); Yeux.viser(this, sim, view, origin, O, seaY, dt); return; }      // par les yeux du rider : js/yeux.js
+    this.oeil = null;
     function sea(p) { return sim.eta(p[0] + origin[0], p[2] + origin[2]); }
     // ----- caméra
     var psi = tel.heading, vdir = Math.atan2(sim.v[0], -sim.v[2]);
@@ -1091,14 +1230,14 @@
     var wd = sim.env.windDir, wind2 = this.vent2 = [-Math.sin(wd), Math.cos(wd)]; this.temps = sim.t;
     // l'eau détaillée et le décor proche suivent le rider, ou view.centre
     var Ow = view.centre ? [view.centre[0], tel.O[1], view.centre[1]] : tel.O, origin = moi && !view.centre ? moi.origine : [Math.round(Ow[0]), 0, Math.round(Ow[2])];
-    var O = [Ow[0] - origin[0], Ow[1], Ow[2] - origin[2]], seaY = tel.eta || 0;
-    this.viser(sim, view, origin, O, seaY, dt);
+    var O = [Ow[0] - origin[0], Ow[1], Ow[2] - origin[2]], seaY = tel.eta || 0, yeux = this.yeuxIci = !!moi && !!Yeux && this.camMode === 4 && !view.cam && !view.centre, nage = yeux && (!tel.flying || !!sim.crashed);      // (la planche, les pieds ou le corps sont en partie sous l'eau)
+    this.moi = moi; this.viser(sim, view, origin, O, seaY, dt);
     // les riders, ramenés à l'origine de cette vue
     var liste = this.vueListe, nL = 0, dx, dz;
     for (i = 0; i < riders.length; i++) {
       f = riders[i].fig; dx = f.origine[0] - origin[0]; dz = f.origine[2] - origin[2]; L0 = f.liste; f.dx = dx; f.dz = dz;
       if (dx * dx + dz * dz > 9e6) continue;                                                                        // à plus de 3 km : on ne le voit pas
-      for (j = 0; j < f.nListe; j++) { it = liste[nL]; if (!it) it = liste[nL] = { M: new Float32Array(16) }; nL++; it.M.set(L0[j].M); it.M[12] += dx; it.M[14] += dz; it.m = L0[j].m; it.tint = L0[j].tint; it.mat = L0[j].mat; it.ombre = L0[j].ombre; it.eau = L0[j].eau; it.os = L0[j].os; it.pal = L0[j].pal; }
+      for (j = 0; j < f.nListe; j++) { it = liste[nL]; if (!it) it = liste[nL] = { M: new Float32Array(16) }; nL++; it.M.set(L0[j].M); it.M[12] += dx; it.M[14] += dz; it.m = L0[j].m; it.tint = L0[j].tint; it.mat = L0[j].mat; it.ombre = L0[j].ombre; it.eau = L0[j].eau; it.os = L0[j].os; it.pal = L0[j].pal; it.soi = yeux && f === moi && it.m !== f.mFoil; if (it.soi && it.m === f.mWing) it.m = Yeux.wing(this, f, geo); }
     }
     this.liste = liste; this.nListe = nL; this.curMat = MAT.def;
 
@@ -1116,6 +1255,7 @@
     var Cb = this.direct ? null : this.cibles();
     gl.bindFramebuffer(gl.FRAMEBUFFER, Cb ? (Cb.fbMs || Cb.fb) : null); if (Cb) gl.viewport(0, 0, this.larg, this.haut); else { gl.viewport(this.coin[0], this.coin[1], this.larg, this.haut); if (this.nVues > 1) { gl.enable(gl.SCISSOR_TEST); gl.scissor(this.coin[0], this.coin[1], this.larg, this.haut); } }
     gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (yeux) gl.depthRange(Yeux.PRES, 1);                  // (tout près de l'œil : le corps et la wing du joueur, voir passeSoi)
     this.passeCiel(this.axes);
     this.passeDecor(sim, origin, Ow, false);
 
@@ -1144,8 +1284,10 @@
     }
     // planche, foil, rider, wing
     if (this.passeCorps()) um = this.objets();
-    for (i = 0; i < this.nListe; i++) { m = this.liste[i]; if (m.os) continue; gl.uniform1f(um.uWaterY, m.eau); this.drawMesh(m.m, m.M, m.tint, m.mat); }
+    if (nage && !this.oeil.cache && this.passeCorps(true, Yeux.maillages(this).fin || Yeux.maillages(this).corps)) um = this.objets();      // dans l'eau, ce que l'on voit de soi au travers
+    for (i = 0; i < this.nListe; i++) { m = this.liste[i]; if (m.os || (m.soi && !nage)) continue; gl.uniform1f(um.uWaterY, m.eau); this.drawMesh(m.m, m.M, m.tint, m.mat); }
     gl.uniform1f(um.uWaterY, -50);
+    if (yeux) { Yeux.passeSoi(this, sim, moi, origin); um = this.uObj; }
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (this.reel && this.fixe && this.fixe.bancs) root.FoilDecor.dessinerBancs(this, origin);
 
@@ -1210,7 +1352,9 @@
     // ----- les hublots de la wing : du film transparent, on voit l'eau et le ciel au travers
     for (i = 0; i < riders.length; i++) {
       f = riders[i].fig; if (!f.hubM || !f.mHublot) continue;
-      this.objets(); this.unite(3, this.env.t, true); this.hubV = this.hubV || new Float32Array(16); this.hubV.set(f.hubM); this.hubV[12] += f.dx; this.hubV[14] += f.dz; this.drawMesh(f.mHublot, this.hubV, [1, 1, 1, 0.30], MAT.film);
+      this.objets(); this.unite(3, this.env.t, true); this.hubV = this.hubV || new Float32Array(16); this.hubV.set(f.hubM); this.hubV[12] += f.dx; this.hubV[14] += f.dz;
+      if (yeux && f === moi && !this.oeil.vole) { gl.depthRange(0, Yeux.PRES); gl.uniformMatrix4fv(this.uObj.uVP, false, this.vpPres); }
+      this.drawMesh(f.mHublot, this.hubV, [1, 1, 1, 0.30], MAT.film); if (yeux) gl.depthRange(Yeux.PRES, 1);
     }
 
     // ----- embruns
@@ -1227,7 +1371,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, this.ptBuf); gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, n * 6), gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16); gl.drawArrays(gl.POINTS, 0, n);
     }
-    gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.depthMask(true); gl.disable(gl.BLEND); if (yeux) { gl.depthRange(0, 1); Yeux.plonge(this, sim); if (!Cb) Yeux.verreDirect(this); }
     if (Cb) this.imageFinale(Cb); else if (this.nVues > 1) gl.disable(gl.SCISSOR_TEST);
   };
   // les ondes et la carte des fonds, pour les programmes qui suivent la surface de l'eau

@@ -47,6 +47,13 @@
     return o;
   }
 
+  // de combien l'avant-bras c est tordu, depuis le pouce en haut (radians ; négatif : la paume vers le bas). On va à un quart de tour de chaque côté, pas plus.
+  function torsion(q, c) {
+    var sg = c ? -1 : 1, y2 = nrm(sub(q.M[c], q.E[c])), z2 = perp(q.he[c], nrm(sub(q.M[c], q.S[c]))), w = scl(cross(y2, perp(scl(z2, -1), y2)), sg), x = sub(q.ax[c], scl(y2, dot(q.ax[c], y2))), n, t;
+    if (dot(x, x) < 0.003) return -Math.PI / 2; x = nrm(x); n = cross(x, y2); if (dot(n, q.dm[c]) < 0) n = scl(n, -1); x = scl(cross(n, y2), sg);
+    t = Math.atan2(dot(cross(w, x), y2) * sg, dot(w, x)); return (t > 0.9 ? t - 2 * Math.PI : t) + Math.PI / 2;
+  }
+
   // matrices repos → pose (3 lignes de 4 par os), écrites dans m
   var REPOS = null;
   function matrices(q, m) {
@@ -73,5 +80,5 @@
     for (i = 0; i < 39; i++) m[i] = L[Math.floor(i / 3)][i % 3]; return m;
   }
 
-  root.FoilCorps = { NOS: NOS, EP: EP, COU: COU, TET: TET, DEMI: DEMI, HAN: HAN, BRAS: BRAS, AVANT: AVANT, CUISSE: CUISSE, TIBIA: TIBIA, reperes: reperes, matrices: matrices, decoder: decoder, palette: palette };
+  root.FoilCorps = { NOS: NOS, EP: EP, COU: COU, TET: TET, DEMI: DEMI, HAN: HAN, BRAS: BRAS, AVANT: AVANT, CUISSE: CUISSE, TIBIA: TIBIA, reperes: reperes, torsion: torsion, matrices: matrices, decoder: decoder, palette: palette };
 })(typeof self !== 'undefined' ? self : this);

@@ -6,10 +6,10 @@
 (function () {
   'use strict';
   var P = window.FoilPhysics, DEG = P.DEG, KN = P.KN;
-  var VERSION = '7.4';              // écrite à l'accueil, dans les réglages et dans le diagnostic de la manette
+  var VERSION = '7.7';              // écrite à l'accueil, dans les réglages et dans le diagnostic de la manette
   document.querySelector('.acc-version').textContent = 'Version ' + VERSION;
   var KEY = 'foilgame.v2.reglages', KEY_V1 = 'foilgame.v1.reglages';
-  var DEF = { assist: 'realiste', physics: 'standard', spot: 'baie', brise: 0, choisi: 0, wind: 18, gust: 1, sea: 1, gear: 'freeride', custom: null, stance: 1, start: 'knees', sound: 1, coach: 1, help: 1, gfx: 'auto', carte: 'tout' };
+  var DEF = { assist: 'realiste', physics: 'standard', spot: 'baie', brise: 0, choisi: 0, wind: 18, gust: 1, sea: 1, gear: 'freeride', custom: null, stance: 1, start: 'knees', sound: 1, coach: 1, help: 1, gfx: 'auto', carte: 'tout', vue: 'poursuite', yeux: 'leger', aideYeux: 0, vueDite: 0 };
   var GUST = window.FoilSpots.RAFALES, SEA = window.FoilSpots.MERS;
   var ASSIST = {
     assiste: ['Assisté', 'Le rider tient la hauteur et le cap tout seul ; il se lève, remonte sur la planche et change de mains et de pieds automatiquement. Pour découvrir.'],
@@ -28,6 +28,9 @@
     haut: 'Détaillés : rendu complet à la résolution de l\'écran, quoi qu\'il arrive.',
     bas: 'Légers : eau et ciel simplifiés, résolution réduite. Pour un ordinateur sans carte graphique.'
   };
+  // la vue (js/render.js, js/yeux.js) : derrière le rider, ou à travers ses yeux ; et ce que l'écran affiche dans ce second cas
+  var VUE = { poursuite: 'Derrière toi : la caméra te suit. Sur l\'eau, croix → ou C change de vue ; il y en a trois autres.',
+              yeux: 'Par tes yeux : tes mains sur la wing, la planche sous tes pieds, ta vitesse à la montre. Stick droit ou souris : tourner la tête.' };
   // la carte (js/hud.js) : tout le plan d'eau, les abords du rider, ou masquée. La touche T et le bouton Back la font défiler.
   var CARTE = { tout: 'Carte : tout le plan d\'eau', pres: 'Carte : autour de toi', non: 'Carte masquée' }, CARTE_SUITE = { tout: 'pres', pres: 'non', non: 'tout' };
   // rappel des commandes de la manette dans les réglages : [touches, effet]. Les mains : le tableau est écrit pour le départ choisi
@@ -42,8 +45,8 @@
             ['<kbd>LB</kbd> ou <kbd>RB</kbd>', 'fléchir : pomper la planche'],
             ['<kbd>LT</kbd> <kbd>RT</kbd> <kbd>LB</kbd> <kbd>RB</kbd>', 'pomper : tout serrer, tout relâcher, en rythme'],
             ['Clic du stick gauche', 'la wing dans une main, pour surfer (encore, ou la main arrière : la reprendre)'],
-            ['Stick droit', 'la caméra, autour de toi : lâché, elle revient derrière toi (clic : tout de suite)'],
-            ['<kbd>X</kbd> <kbd>Y</kbd>', 'changer de mains / de pieds'], ['<kbd>B</kbd>', 'repartir'], ['Croix → ←', 'changer de vue / aide'],
+            ['Stick droit', 'la caméra, autour de toi : lâché, elle revient derrière toi (clic : tout de suite) ; par tes yeux, il tourne la tête'],
+            ['<kbd>X</kbd> <kbd>Y</kbd>', 'changer de mains / de pieds'], ['<kbd>B</kbd>', 'repartir'], ['Croix → ←', 'changer de vue (par tes yeux, de côté…) / aide'],
             ['<kbd>Back</kbd>', 'la carte : entière / de près / masquée'], ['Croix ↑ ↓', 'vent ±1 nœud'], ['<kbd>Start</kbd>', 'pause et réglages']];
   }
   var START = {
@@ -107,7 +110,7 @@
       if (k === 'custom') { for (var c in s.custom) if (typeof o.custom[c] === 'number') s.custom[c] = o.custom[c]; } else s[k] = o[k];
     }
     var q = new URLSearchParams(location.search);
-    ['assist', 'physics', 'gear', 'start', 'spot', 'gfx', 'carte'].forEach(function (n) { if (q.get(n)) s[n] = q.get(n); });
+    ['assist', 'physics', 'gear', 'start', 'spot', 'gfx', 'carte', 'vue', 'yeux'].forEach(function (n) { if (q.get(n)) s[n] = q.get(n); });
     if (!existe(s.spot)) s.spot = 'baie';
     if (q.get('vent')) s.brise = parseInt(q.get('vent'), 10) || 0;                   // rang du vent dans la liste d'une destination
     s.brise = LIEUX[s.spot] ? clamp(Math.round(s.brise) || 0, 0, LIEUX[s.spot].vents.length - 1) : 0;
@@ -119,6 +122,7 @@
     if (!PHYS[s.physics]) s.physics = 'standard';
     if (!GFX[s.gfx]) s.gfx = 'auto';
     if (!CARTE[s.carte]) s.carte = 'tout';
+    if (!VUE[s.vue]) s.vue = 'poursuite'; if (s.yeux !== 'complet') s.yeux = 'leger';
     if (!P.GEAR[s.gear] && s.gear !== 'custom') s.gear = 'freeride';
     if (!START[s.start]) s.start = 'knees';
     s.sea = clamp(Math.round(s.sea) || 0, 0, SEA.length - 1); s.gust = clamp(Math.round(s.gust) || 0, 0, 2);
@@ -144,7 +148,7 @@
     sim = new P.FoilSim({ assist: S.assist, gear: gearSpec(), stance: S.stance, model: S.physics, seed: (Date.now() % 2147483646) + 1 });
     input = new window.FoilInput(window);
     renderer = new window.FoilRenderer($('gl'));
-    renderer.setQualityMode(S.gfx);
+    renderer.setQualityMode(S.gfx); renderer.camMode = S.vue === 'yeux' ? 4 : 0;
     hud = new window.FoilHUD($('hud'));
   } catch (err) {
     $('menu').hidden = true; $('accueil').hidden = true; $('fatal').hidden = false;
@@ -152,6 +156,7 @@
     return;
   }
 
+  var Rendu = window.FoilRenderer;
   var state = 'menu';             // accueil | menu (les réglages) | play | pause | destinations | voyage | mode (Tour du monde ou Versus : c'est « mode » qui mène)
   var mode = null, tour = null, versus = null;             // le contrôleur en cours, et les deux, créés à la première visite
   function surLEau() { return state === 'play' || (state === 'mode' && mode.enMer()); }
@@ -229,7 +234,9 @@
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       var ac = new AC(), n = ac.sampleRate * 2, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0), b0 = 0, i;
       for (i = 0; i < n; i++) { var w = Math.random() * 2 - 1; b0 = 0.97 * b0 + 0.03 * w; d[i] = 0.55 * w + 4.0 * b0; }
-      var master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
+      var master = ac.createGain(); master.gain.value = 0.5;
+      // tout passe par ce filtre : ouvert, il ne fait rien ; la tête sous l'eau, il ne laisse que les graves (vue des yeux)
+      var masque = ac.createBiquadFilter(); masque.type = 'lowpass'; masque.frequency.value = 20000; masque.Q.value = 0.4; master.connect(masque); masque.connect(ac.destination);
       var chain = function (type, f, q) {
         var src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
         var fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
@@ -237,12 +244,15 @@
         src.connect(fl); fl.connect(gn); gn.connect(master); src.start();
         return { f: fl, g: gn };
       };
+      // ce que le rider entend, dans la vue des yeux : le vent dans chaque oreille, la toile qui bat au bout de ses bras
+      var oreille = function (cote) { var c = chain('lowpass', 420, 0.5); if (ac.createStereoPanner) { c.g.disconnect(); var p = ac.createStereoPanner(); p.pan.value = 0.85 * cote; c.g.connect(p); p.connect(master); } return c; };
+      var toile = chain('bandpass', 1050, 0.9), bat = ac.createOscillator(), batG = ac.createGain(); bat.type = 'sawtooth'; bat.frequency.value = 9; batG.gain.value = 0; bat.connect(batG); batG.connect(toile.g.gain); bat.start();
       var osc = ac.createOscillator(); osc.type = 'triangle'; osc.frequency.value = 120;
       var og = ac.createGain(); og.gain.value = 0; osc.connect(og); og.connect(master); osc.start();
-      audio = { ac: ac, master: master, wind: chain('bandpass', 700, 0.5), water: chain('lowpass', 1400, 0.7), splash: chain('bandpass', 1800, 0.4), osc: osc, og: og, sp: 0 };
+      audio = { ac: ac, master: master, wind: chain('bandpass', 700, 0.5), water: chain('lowpass', 1400, 0.7), splash: chain('bandpass', 1800, 0.4), osc: osc, og: og, sp: 0, masque: masque, gauche: oreille(-1), droite: oreille(1), toile: toile, bat: bat, batG: batG, raf: 1 };
     } catch (e) { audio = null; }
   }
-  var simSon = sim;                                        // le rider que l'on entend (en Versus, le premier joueur)
+  var simSon = sim, camSon = null;                         // le rider que l'on entend, et sa caméra (en Versus, ceux du premier joueur ; null : la caméra du moteur)
   // Les petits sons du jeu : des notes brèves. n : bip et top (compte à rebours), passage, arrivee, or, faute, chute, choix.
   var NOTES = { bip: [[523, 0, 0.16, 0.20]], top: [[1047, 0, 0.42, 0.24]], passage: [[784, 0, 0.12, 0.16], [1175, 0.09, 0.20, 0.16]], arrivee: [[659, 0, 0.14, 0.18], [880, 0.12, 0.14, 0.18], [1319, 0.24, 0.42, 0.20]],
                 or: [[523, 0, 0.14, 0.18], [659, 0.12, 0.14, 0.18], [784, 0.24, 0.14, 0.18], [1047, 0.36, 0.60, 0.24]], faute: [[311, 0, 0.16, 0.18], [233, 0.13, 0.28, 0.18]], chute: [[196, 0, 0.22, 0.14]], choix: [[660, 0, 0.05, 0.06]] };
@@ -252,6 +262,26 @@
       var ac = audio.ac, o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + q[1] + 0.005; o.type = 'triangle'; o.frequency.value = q[0];
       g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(q[3], t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t0 + q[2]); o.connect(g); g.connect(audio.master); o.start(t0); o.stop(t0 + q[2] + 0.04);
     });
+  }
+  // Par les yeux du rider, on entend aussi par ses oreilles. Le vent apparent souffle dans celle qui lui fait face, par bouffées ; il se tait quand on file
+  // avec lui. La wing qui faseye bat plus vite quand le vent forcit. Sous l'eau, tout s'étouffe, et des bulles montent.
+  function ouir(t, aw, on, now, dt) {
+    var c = camSon || renderer, o = c.camMode === 4 ? c.oeil : null, k = o ? on : 0, sec = o ? 1 - Math.min(1, o.sous || 0) : 1, a, f, i;
+    audio.masque.frequency.setTargetAtTime(sec < 0.5 ? 380 : 20000, now, sec < 0.5 ? 0.02 : 0.05);
+    a = o ? Math.sin((t.heading || 0) + (t.awa || 0) - Math.atan2(o.dir ? o.dir[0] : 0, o.dir ? -o.dir[2] : 1)) : 0;                                  // d'où vient le vent apparent, par rapport au nez : + à droite
+    audio.raf += (0.72 + 0.56 * Math.random() - audio.raf) * Math.min(1, dt * 7); f = k * 0.30 * aw * aw * audio.raf;
+    audio.gauche.g.gain.setTargetAtTime(f * (0.55 - 0.45 * a), now, 0.07); audio.droite.g.gain.setTargetAtTime(f * (0.55 + 0.45 * a), now, 0.07);
+    audio.gauche.f.frequency.setTargetAtTime(230 + 420 * aw * audio.raf, now, 0.1); audio.droite.f.frequency.setTargetAtTime(230 + 420 * aw * audio.raf, now, 0.1);
+    // la toile : tenue d'une main ou choquée, elle bat
+    f = t.posture === 'swim' || t.crashed ? 0 : clamp(Math.max(t.flag || 0, 1 - (t.sheet || 0) / 0.22), 0, 1) * clamp(((t.aws || 0) - 2.5) / 9, 0, 1);
+    audio.toile.g.gain.setTargetAtTime(k * 0.020 * f, now, 0.1); audio.batG.gain.setTargetAtTime(k * 0.024 * f, now, 0.1); audio.bat.frequency.setTargetAtTime(5 + 0.75 * (t.aws || 0) + 2 * audio.raf, now, 0.2);
+    if (!o) return;
+    if ((o.plouf || 0) !== (audio.plouf || 0) || (o.sortie || 0) !== (audio.sortie || 0)) { if (o.plouf > (audio.plouf || 0)) splash(1.2); if (o.sortie > (audio.sortie || 0)) splash(0.7); audio.plouf = o.plouf || 0; audio.sortie = o.sortie || 0; }
+    if (k && o.sous > 0.5 && Math.random() < 16 * dt) for (i = 0; i < 2; i++) bulle(now + i * 0.05);
+  }
+  function bulle(t0) {
+    var ac = audio.ac, o = ac.createOscillator(), g = ac.createGain(), f = 160 + 260 * Math.random(); o.type = 'sine'; o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * (1.7 + Math.random()), t0 + 0.09);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.16 + 0.14 * Math.random(), t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.11); o.connect(g); g.connect(audio.master); o.start(t0); o.stop(t0 + 0.13);
   }
   function updateAudio(dt) {
     if (!audio) return;
@@ -264,6 +294,7 @@
     audio.water.f.frequency.setTargetAtTime(700 + 260 * (t.speed || 0), now, 0.1);
     audio.osc.frequency.setTargetAtTime(70 + 16 * (t.speed || 0), now, 0.1);
     audio.og.gain.setTargetAtTime(on * (t.flying ? 0.018 * clamp((t.speed - 3) / 6, 0, 1) : 0), now, 0.12);
+    ouir(t, aw, on, now, dt);
     audio.sp = Math.max(0, audio.sp - dt * 2.2);
     audio.splash.g.gain.setTargetAtTime(on * audio.sp, now, 0.02);
     audio.master.gain.setTargetAtTime(S.sound ? 0.5 : 0, now, 0.05);
@@ -348,7 +379,7 @@
     var fc = conditions(S.spot, S.brise); $('destNom').textContent = LIEUX[S.spot] ? LIEUX[S.spot].nom + ' · ' + LIEUX[S.spot].spot : SPOTS[S.spot].label;
     $('spotHint').textContent = (fc.vent ? fc.vent.nom + ', ' : 'Vent ') + window.FoilDestinations.de(fc.windDir) + ' : d\'habitude ' + fc.wind + ' nœuds et ' + SEA[fc.sea].label + ' à cet endroit.';
     $('seaHint').textContent = SEA[S.sea].hint;
-    $('startHint').textContent = START[S.start];
+    $('startHint').textContent = START[S.start]; $('vueHint').textContent = VUE[S.vue]; $('vueEcran').hidden = S.vue !== 'yeux';
     // le matériel affiché est celui des réglages (en pause, il peut différer de celui qui navigue)
     $('gearHint').textContent = gearLine(P.buildGeometry(gearSpec()));
     var w = S.wind, mw = mwCache[mwKey()], txt;
@@ -430,6 +461,7 @@
     }
     applyEnv(); sim.setAssist(S.assist); sim.setModel(S.physics);
     if (key === 'gfx') renderer.setQualityMode(S.gfx);
+    if (key === 'vue') { renderer.camMode = S.vue === 'yeux' ? 4 : 0; renderer.recentrer(); }
     if (key === 'sound') { if (S.sound) initAudio(); tellSound(); }
     refreshMenu();
   }
@@ -480,10 +512,17 @@
   }
   // Départ. Une destination se charge au moment d'y aller (js/lieux/<lieu>.js, une centaine de Ko), puis son décor se construit : un écran
   // d'attente couvre ce temps-là. Les plans d'eau d'entraînement sont prêts tout de suite.
-  var attente = $('attente'), voyage = 0;
+  var attente = $('attente'), voyage = 0, corpsFin = false;
+  // La vue à travers les yeux du rider demande ses propres programmes graphiques et un corps plus fin (js/corps_yeux.js, 1,2 Mo). Les programmes
+  // se compilent au départ ; le corps arrive cinq secondes après, en arrière-plan (ou à la première utilisation, si le navigateur économise les données).
+  function appreter() {
+    window.FoilYeux.chauffer(renderer);
+    if (corpsFin || (navigator.connection && navigator.connection.saveData)) return;
+    corpsFin = true; setTimeout(function () { window.FoilYeux.charger(); }, 5000);
+  }
   function embarquer() {
     var id = S.spot, n = ++voyage;
-    if (SPOTS[id] || (Lieux.charge(id) && curSpot.reel && curSpot.lieu.id === id)) { startRun(); enRoute(); return; }
+    if (SPOTS[id] || (Lieux.charge(id) && curSpot.reel && curSpot.lieu.id === id)) { startRun(); appreter(); enRoute(); return; }
     state = 'voyage'; menu.hidden = true; accueil.hidden = true; attente.hidden = false;
     $('attLieu').textContent = LIEUX[id].nom; $('attSpot').textContent = LIEUX[id].spot; $('attMot').textContent = LIEUX[id].mot;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -496,7 +535,7 @@
           attente.hidden = true; montrerDestinations('accueil'); destinations.alerte('Le relief de « ' + LIEUX[id].nom + ' » n\'a pas pu être chargé. Vérifie ta connexion, puis réessaie.'); return;
         }
         // (une image dessinée sous l'écran d'attente : les programmes graphiques se compilent et le ciel se calcule là, pas une fois sur l'eau)
-        setTimeout(function () { if (n !== voyage) return; startRun(); renderer.draw(sim, { dt: 0.016, snap: true }); attente.hidden = true; enRoute(); }, 30);
+        setTimeout(function () { if (n !== voyage) return; startRun(); renderer.draw(sim, { dt: 0.016, snap: true }); appreter(); attente.hidden = true; enRoute(); }, 30);
       });
     }, 60);
   }
@@ -507,8 +546,23 @@
     var z = hud.zoneAide;
     if (!z || !surLEau() || ev.button > 0) return;
     if (ev.clientX < z.x || ev.clientX > z.x + z.w || ev.clientY < z.y || ev.clientY > z.y + z.h) return;
-    S.help = S.help ? 0 : 1; save();
+    aider();
   });
+  // l'aide des commandes a deux réglages : dans la vue des yeux, écran allégé, elle ne s'affiche que si on la demande là
+  function allege() { return renderer.camMode === 4 && S.yeux === 'leger'; }
+  function aider() { var k = allege() ? 'aideYeux' : 'help'; S[k] = S[k] ? 0 : 1; save(); }
+  // La souris (ou le doigt) sur l'eau : on glisse, et la caméra tourne ; dans la vue des yeux, c'est la tête. Relâchée, elle revient d'elle-même.
+  var prise = null, teteDite = false;
+  window.addEventListener('pointerdown', function (ev) {
+    var z = hud.zoneAide, c = ev.target; if (!surLEau() || ev.button > 0 || (c !== $('hud') && c !== $('gl'))) return;
+    if (z && ev.clientX >= z.x && ev.clientX <= z.x + z.w && ev.clientY >= z.y && ev.clientY <= z.y + z.h) return;
+    prise = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+  });
+  window.addEventListener('pointermove', function (ev) {
+    if (!prise || ev.pointerId !== prise.id) return; if (!surLEau()) { prise = null; return; }
+    var k = 2.4 / Math.max(320, window.innerHeight), q = state === 'mode' && mode.camera ? mode.camera() : renderer; if (q) window.FoilRenderer.prototype.tourner.call(q, (ev.clientX - prise.x) * k, (ev.clientY - prise.y) * k); prise.x = ev.clientX; prise.y = ev.clientY;
+  });
+  ['pointerup', 'pointercancel', 'blur'].forEach(function (n) { window.addEventListener(n, function () { prise = null; }); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { pause(); if (state === 'mode') mode.pause(); } });
   // Au clavier, si le jeu perd le focus (clic ailleurs dans la page qui le contient, autre fenêtre), les touches
   // n'arrivent plus : pause. On attend un instant, car la page peut rendre le focus aussitôt (ses boutons « Son »
@@ -608,7 +662,7 @@
     // Aller à un lieu (id, et le rang de son vent), puis fait(erreur). L'écran d'attente couvre le chargement et la construction du décor.
     aller: function (id, v, fait) {
       var cle = SPOTS[id] ? id : id + ':' + (v || 0), n = ++voyage, L = LIEUX[id];
-      function arrive() { var c = conditions(id, v || 0); window.FoilSpots.regler(sim.env, c.windDir, c.wind, c.gust, c.sea, L && L.houleDe !== undefined ? (L.houleDe + 180) * DEG : undefined); snap = true; last = 0; attente.hidden = true; fait(null); }
+      function arrive() { var c = conditions(id, v || 0); window.FoilSpots.regler(sim.env, c.windDir, c.wind, c.gust, c.sea, L && L.houleDe !== undefined ? (L.houleDe + 180) * DEG : undefined); appreter(); snap = true; last = 0; attente.hidden = true; fait(null); }
       if (curSpot.key === cle) { arrive(); return; }
       attente.hidden = false; $('attLieu').textContent = L ? L.nom : 'Anse-au-Vent'; $('attSpot').textContent = L ? L.spot : 'La baie'; $('attMot').textContent = L ? L.mot : 'Le hameau, son phare et sa jetée';
       setTimeout(function () {
@@ -624,7 +678,7 @@
     // l'air et l'eau d'une épreuve de js/defis.js
     meteo: function (d, s) { var L = LIEUX[d.lieu]; window.FoilSpots.regler((s || sim).env, d.dir, d.vent, d.raf, d.mer, L && L.houleDe !== undefined ? (L.houleDe + 180) * DEG : undefined); },
     reprendre: function () { last = 0; input.actArme = false; resumeAudio(); },
-    eclabousser: function (s, n, force) { burst(n, force, s); splash(clamp(force * 0.6, 0, 1)); }, embruns: spray, bruit: function (s) { simSon = s || sim; },
+    eclabousser: function (s, n, force) { burst(n, force, s); splash(clamp(force * 0.6, 0, 1)); }, embruns: spray, bruit: function (s, cam) { simSon = s || sim; camSon = cam || null; },
     quitter: function (i) { state = 'menu'; mode = null; simSon = sim; renderer.setMarks([]); renderer.recentrer(); if (curSpot !== SPOTS.baie) poserLieu(SPOTS.baie); applyEnv(); placeRider(); preparer(); montrerAccueil(i); }
   };
   function ouvrirMode(nom) {
@@ -741,7 +795,7 @@
         if (e.air > 1.5) hud.toast('Touchdown', 'info', 1.6);
         if (pending) { pending.ok = false; }
       } else if (e.type === 'crash') {
-        stats.crashes++; crashText = CRASH[e.reason] || ''; splash(1.0); input.rumble(1, 1, 450); burst(140, 1.6); pending = null;
+        stats.crashes++; crashText = CRASH[e.reason] || ''; if (renderer.camMode !== 4) splash(1.0); input.rumble(1, 1, 450); burst(140, 1.6); pending = null;
       } else if (e.type === 'tack' || e.type === 'jibe') {
         if (e.flying) pending = { type: e.type, t: 0, ok: true };
         else hud.toast(e.type === 'tack' ? 'Virement de bord (sur l\'eau)' : 'Empannage (sur l\'eau)', 'info', 2);
@@ -983,7 +1037,7 @@
       updateAudio(dt);
       return;
     }
-    if (state === 'accueil') accChauffe -= Math.min(raw, 0.25);
+    if (state === 'accueil') { accChauffe -= Math.min(raw, 0.25); if (accChauffe <= 0) window.FoilYeux.chauffer(renderer, true); }
     var enMode = state === 'mode', sailing = surLEau();
     if (enMode && mode.boucle && mode.boucle(dt, raw)) { updateAudio(dt); return; }      // (Versus : plusieurs riders, plusieurs vues)
     if (renderer.tick(raw)) { if (sailing) hud.toast('Rendu allégé pour rester fluide', 'info', 2.2); else if (!enMode) refreshMenu(); }
@@ -1007,14 +1061,14 @@
     else {
       if (pr.pause && !enMode) pause();
       else if (pr.diag && !enMode) { pause(); $('btnPadDiag').click(); }      // touche I : pause, et le diagnostic de la manette est copié
-      // La caméra : quatre vues (croix →, touche C), et le stick droit la fait tourner autour du rider. Stick vers la
+      // La caméra : cinq vues (croix →, touche C), et le stick droit la fait tourner autour du rider ; dans la vue des yeux, il tourne la tête. Stick vers la
       // droite : elle regarde plus à droite ; vers le haut : elle regarde plus haut (elle descend) ; vers le bas : elle
       // monte. Le stick lâché, elle revient derrière le rider (js/render.js, retour) ; un clic du stick, ou un changement
       // de vue, la recentre tout de suite.
-      if (pr.camera) { renderer.camMode = (renderer.camMode + 1) % 4; renderer.recentrer(); hud.toast(['Caméra : poursuite', 'Caméra : latérale', 'Caméra : haute', 'Caméra : de face'][renderer.camMode], 'info', 1.2); }
-      if (pr.camReset) { renderer.recentrer(); hud.toast('Caméra recentrée', 'info', 1.0); }
+      if (pr.camera) { S.vueDite = 1; var vq = Rendu.changerVue(renderer); hud.toast(Rendu.NOMS_VUES[vq], 'info', 1.4); if (vq === 0 || vq === 4) { S.vue = vq === 4 ? 'yeux' : 'poursuite'; save(); } if (vq === 4 && !teteDite) { teteDite = true; hud.toast(input.device === 'gamepad' ? 'Stick droit : tu tournes la tête' : 'Glisse la souris : tu tournes la tête', 'info', 3.4); } }      // (la vue de départ est la dernière choisie)
+      if (pr.camReset) { renderer.recentrer(); if (renderer.camMode !== 4) hud.toast('Caméra recentrée', 'info', 1.0); }
       if (o.camX || o.camY) renderer.orbite(o.camX, o.camY, dt);
-      if (pr.help) { S.help = S.help ? 0 : 1; save(); }
+      if (pr.help) aider();
       // la carte (touche T, bouton Back) : tout le plan d'eau, puis les abords du rider, puis masquée
       if (pr.carte) { S.carte = CARTE_SUITE[S.carte] || 'tout'; save(); hud.toast(CARTE[S.carte] + (S.carte === 'non' ? ' (' + (input.device === 'gamepad' ? 'Back' : 'T') + ' : la revoir)' : ''), 'info', 1.4); }
       if (pr.mute) { setSound(!S.sound); hud.toast(S.sound ? 'Son activé' : 'Son coupé', 'info', 1.2); }
@@ -1046,6 +1100,8 @@
       if (!enMode && !sim.fullStart && sim.crashed && sim.crashT > 2.3) { sim.respawn('stand'); }
       // statistiques
       stats.time += dt; stats.dist += (t.speed || 0) * dt;
+      // la vue par les yeux du rider : annoncée une seule fois, en vol, à qui n'a jamais changé de vue
+      if (!S.vueDite && !enMode && t.flying && stats.time > 25 && !pending) { S.vueDite = 1; save(); if (renderer.camMode !== 4) hud.toast((input.device === 'gamepad' ? 'Croix →' : 'Touche C') + ' : navigue à travers tes yeux', 'info', 4.5); }
       if (t.O) {
         if (!stats.O0) stats.O0 = [t.O[0], t.O[2]];
         stats.upwind = (t.O[0] - stats.O0[0]) * Math.sin(sim.env.windDir) - (t.O[2] - stats.O0[1]) * Math.cos(sim.env.windDir);
@@ -1087,7 +1143,7 @@
     renderer.draw(sim, view); snap = false;
     carteG.mode = S.carte; carteG.marques = curSpot.marks; carteG.terrain = curSpot.reel ? curSpot.terrain : null; carteG.centre = curSpot.depart ? (S.stance > 0 ? curSpot.depart.r : curSpot.depart.g) : null; carteG.portee = curSpot.reel ? curSpot.lieu.portee : 0; carteG.trajet = stats.trajet; carteG.dist = stats.dist; carteG.defi = enMode && sailing ? mode.defi() : null; carteG.autres = enMode && sailing ? mode.points() : null;
     carteG.vue = renderer.regard(); carteG.sommets = carteG.terrain ? carteG.terrain.sommets(curSpot.depart.r[0], curSpot.depart.r[1]) : null;      // où regarde la caméra, et les montagnes de l'horizon
-    hud.draw(sim, { state: hudState, stats: stats, ctl: ctl, device: input.device, showHelp: !!S.help, persist: persist, rollPersist: sim.assist.rollTrimK === 0, carte: carteG,
+    hud.draw(sim, { state: hudState, yeux: renderer.camMode === 4 && sailing ? S.yeux : null, stats: stats, ctl: ctl, device: input.device, showHelp: !!(sailing && allege() ? S.aideYeux : S.help), persist: persist, rollPersist: sim.assist.rollTrimK === 0, carte: carteG,
                     assistLabel: ASSIST[S.assist][0] + (S.physics === 'avance' ? ' · physique avancée' : ''), crashText: crashText, fullStart: sim.fullStart,
                     place: enMode ? mode.titre() : curSpot.label + ' · ' + SEA[S.sea].label, coachTop: enMode && sailing ? mode.hautConseil() : 0,
                     epreuve: enMode, noReset: enMode, houle: (sim.env.swellH || 0) > 0,

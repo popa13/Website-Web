@@ -35,7 +35,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 5 5v1a3 3 0 0 1-5.4 1.8L15.5 14h-7l-1.1 1.8A3 3 0 0 1 2 14v-1a5 5 0 0 1 5-5z"/><path d="M7 10.2v2.6M5.7 11.5h2.6M16.3 10.6h.01M18.2 12.4h.01"/></svg><span id="accManette">Manette</span>
     <span class="acc-aide"><kbd>↑</kbd> <kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> ou <kbd>A</kbd> pour valider</span>
   </div>
-  <div class="acc-version">Version 7.4</div>
+  <div class="acc-version">Version 7.7</div>
 </div>
 
 <!-- « Où vas-tu naviguer ? » : la carte du monde et les destinations (js/destinations.js construit tout) -->
@@ -51,7 +51,7 @@
     <header>
       <div>
         <h1 id="menuTitle">Wing Foil Simulation</h1>
-        <p class="sub" id="menuSub">Version 7.4</p>
+        <p class="sub" id="menuSub">Version 7.7</p>
       </div>
       <div class="headBtns">
         <button id="btnFull" class="ghost" type="button">Plein écran</button>
@@ -163,6 +163,21 @@
           </div>
         </div>
         <div class="row" data-row>
+          <span class="lab">Vue</span>
+          <div class="segs">
+            <button class="nav seg" data-set="vue" data-val="poursuite" type="button">Derrière toi</button>
+            <button class="nav seg" data-set="vue" data-val="yeux" type="button">Par tes yeux</button>
+          </div>
+        </div>
+        <div class="row" data-row id="vueEcran">
+          <span class="lab">Écran</span>
+          <div class="segs">
+            <button class="nav seg" data-set="yeux" data-val="leger" type="button" title="Dans la vue par tes yeux : le compas, la jauge du foil, le cap, la vitesse et la carte, sans les autres panneaux">Allégé</button>
+            <button class="nav seg" data-set="yeux" data-val="complet" type="button" title="Dans la vue par tes yeux : les mêmes instruments que dans les autres vues">Tous les instruments</button>
+          </div>
+        </div>
+        <p class="hint" id="vueHint"></p>
+        <div class="row" data-row>
           <span class="lab">Carte</span>
           <div class="segs">
             <button class="nav seg" data-set="carte" data-val="tout" type="button">Tout le plan d'eau</button>
@@ -217,7 +232,8 @@
               <tr><td><kbd>F</kbd> <kbd>G</kbd></td><td>changer de mains / de pieds</td></tr>
               <tr><td><kbd>X</kbd> <kbd>Z</kbd></td><td>tout lâcher / recentrer l'assiette et la carre</td></tr>
               <tr><td><kbd>U</kbd></td><td>la wing dans une main, pour surfer (encore, ou <kbd>E</kbd> : la reprendre)</td></tr>
-              <tr><td><kbd>R</kbd> <kbd>C</kbd> <kbd>H</kbd></td><td>repartir / caméra / aide</td></tr>
+              <tr><td><kbd>R</kbd> <kbd>C</kbd> <kbd>H</kbd></td><td>repartir / changer de vue / aide</td></tr>
+              <tr><td>Souris</td><td>glisser : regarder autour de toi</td></tr>
               <tr><td><kbd>V</kbd> <kbd>M</kbd> <kbd>T</kbd></td><td>vent +1 nœud / son / la carte</td></tr>
             </table>
           </div>
@@ -292,6 +308,7 @@
 <script src="js/corps.js"></script>
 <script src="js/vacanciers.js"></script>
 <script src="js/shaders.js"></script>
+<script src="js/yeux.js"></script>
 <script src="js/decor.js"></script>
 <script src="js/render.js"></script>
 <script src="js/hud.js"></script>
